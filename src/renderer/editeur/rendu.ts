@@ -2,8 +2,8 @@
 // d'édition. Tout changement du modèle ou d'un réglage finit ici.
 
 import { animerTransition, instantane, Instantane } from "../depliage";
-import { appliquerDevoilement, nombreDeColonnes } from "../devoilement";
 import { poserFantome } from "../sous-flux";
+import { appliquerDevoilement, nombreDeColonnes } from "../devoilement";
 import {
     bornerColonnes, dessinerApercu, majAnnee, majDevoilement, majNiveaux, majSousFlux,
     marquerSelectionApercu, poserCommandesApercu

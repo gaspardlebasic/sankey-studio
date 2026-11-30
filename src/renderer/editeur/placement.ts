@@ -4,8 +4,8 @@
 // moveNodeToCell() le range dans une cellule. Règles : docs/regles/placement.md.
 
 import { FlowNode } from "../types";
-import { wrapText } from "../engine";
 import { hierarchie } from "../../shared/agregation";
+import { wrapText } from "../engine";
 import { parentsValides } from "../../shared/modele-excel";
 import { etat } from "./etat";
 import { nodeById, truncate, viewLinks, viewNodes } from "../editor";

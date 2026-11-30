@@ -3,9 +3,9 @@
 // accolades des groupes. Règles : docs/regles/panneau-canevas.md.
 
 import { FlowLink, FlowNode, kindOf, texteAffiche } from "../types";
-import { policeDuType } from "../engine";
 import { normalizeHex, openColorPopover } from "../ui";
 import { hierarchie } from "../../shared/agregation";
+import { policeDuType } from "../engine";
 import { editColumnTitle, editLaneTitle, editNodeName } from "./edition-en-place";
 import { dom, etat } from "./etat";
 import { type LinkDir, onNodeClick, onNodeMouseDown, startLinkDrag } from "./interactions";

@@ -2,15 +2,15 @@
 // colonne par colonne, sélecteur d'année, sous-flux au survol et au clic,
 // repère de la sélection. Règles : docs/regles/apercu.md.
 
-import { depliesAuNiveau, nombreDeNiveaux, PREFIXE_RESTE } from "../../shared/agregation";
 import { commandeCliquee, instantane } from "../depliage";
+import { anneeParDefaut, anneesDistinctes } from "../../shared/annees";
+import { effacerSousFlux, fantomeDuDessin, partsPeintes, peindreSousFlux } from "../sous-flux";
+import { depliesAuNiveau, nombreDeNiveaux, PREFIXE_RESTE } from "../../shared/agregation";
 import { appliquerDevoilement, nombreDeColonnes } from "../devoilement";
 import {
     aDesNiveaux as aDesNiveauxModele, dessinerAgrege, modeleDessine, poserCommandesAgregees
 } from "../apercu-agrege";
 import { sousFlux } from "../../shared/sous-flux";
-import { anneeParDefaut, anneesDistinctes } from "../../shared/annees";
-import { effacerSousFlux, fantomeDuDessin, partsPeintes, peindreSousFlux } from "../sous-flux";
 import { dom, etat } from "./etat";
 import { buildSidebar } from "./panneau/panneau";
 import { SVGNS } from "./placement";

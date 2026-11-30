@@ -8,7 +8,8 @@ import {
     NODE_LABEL_POSITIONS, NodeTypeStyle, SankeyOptions, TailleExport, TextStyle
 } from "../types";
 import { etat } from "./etat";
-import { borneExport, newId, setStatus } from "../editor";
+import { borneExport } from "./exports";
+import { newId, setStatus } from "../editor";
 
 /* --------------------------- persistance --------------------------- */
 

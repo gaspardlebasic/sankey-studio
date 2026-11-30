@@ -6,6 +6,10 @@
 import { NODE_KINDS } from "../../types";
 import { nombreDeColonnes } from "../../devoilement";
 import { dom, etat } from "../etat";
+import {
+    libelleFilieresAffichees, oublierTaillePersonnalisee, reglerTaillePersonnalisee,
+    taillePersonnalisee
+} from "../exports";
 import { carteLiens, carteNoeuds, carteTypeDeNoeud } from "./cartes-objets";
 import {
     card, checkField, colorField, divider, fontControls, hint, numberField, rangeField,
@@ -15,10 +19,7 @@ import { buildSidebar } from "./panneau";
 import { couloirs, laneTitle, setLaneTitle } from "../placement";
 import { render } from "../rendu";
 import { persist } from "../synchro-classeur";
-import {
-    libelleFilieresAffichees, oublierTaillePersonnalisee, reglerTaillePersonnalisee, setStatus,
-    taillePersonnalisee
-} from "../../editor";
+import { setStatus } from "../../editor";
 
 /**
  * Les cartes de réglages, dans l'ordre où l'on travaille : ce qu'on dessine

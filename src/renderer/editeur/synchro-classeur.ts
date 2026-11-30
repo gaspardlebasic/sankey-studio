@@ -6,8 +6,8 @@
 // Règles : docs/regles/ecriture-excel.md.
 
 import { FlowLink, FlowNode, NodeKind, partBio } from "../types";
-import { alignerSurParents } from "../../shared/agregation";
 import { anneeDeLien, cleLienAnnee } from "../../shared/annees";
+import { alignerSurParents } from "../../shared/agregation";
 import { caps, majProgressionEcriture, pont } from "./acces-pont";
 import { anneeRetenue } from "./apercu";
 import { dom, etat } from "./etat";
