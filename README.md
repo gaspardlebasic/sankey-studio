@@ -115,7 +115,9 @@ npm run smoke   # test de fumée de bout en bout
 npm run serve   # bancs d'essai dans un navigateur, sur http://localhost:8811
 ```
 
-Instructions complètes — architecture, règles métier, pièges — dans [AGENTS.md](AGENTS.md).
+Instructions de travail — démarrage, vérification, carte du code, pièges — dans
+[AGENTS.md](AGENTS.md) ; règles métier par thème dans [docs/regles/](docs/regles/), dont
+AGENTS.md tient l'index.
 
 ## Structure
 

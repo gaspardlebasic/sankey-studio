@@ -372,4 +372,4 @@ n'est pas possible, les deux boutons du panneau sont alors le seul chemin.
 ---
 
 Publication et hébergement : [DIFFUSION.md](DIFFUSION.md). Architecture et règles du dépôt :
-[AGENTS.md](AGENTS.md).
+[AGENTS.md](AGENTS.md) et [docs/regles/](docs/regles/).

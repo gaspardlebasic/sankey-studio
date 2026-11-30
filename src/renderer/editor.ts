@@ -5533,7 +5533,7 @@ function majBoutonResync(): void {
  *
  * Les formules ne sont pas l'affaire de cette fonction, et c'est voulu :
  * `ecrireDiagramme` les relit et les repose lui-même, une par une, sur leur
- * seule cellule (AGENTS.md, « Ce que l'écriture préserve »). Passer par
+ * seule cellule (docs/regles/ecriture-excel.md, « Ce que l'écriture préserve »). Passer par
  * `pushToExcel` plutôt que d'écrire ici, c'est refuser de court-circuiter ce
  * travail-là — et hériter au passage de l'alerte qui dit une recopie défaite.
  */
