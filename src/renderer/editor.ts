@@ -2,16 +2,14 @@
 // panneau de propriétés, et bascule Édition / Aperçu Sankey.
 
 import {
-    CONTENUS_VALEUR_NOEUD, ContenuValeurNoeud, defaultFleches, defaultFormatValeurNoeud,
-    defaultOptions, defaultTypeStyle, FlowLink, FlowModel, FlowNode, kindOf,
+    CONTENUS_VALEUR_NOEUD, ContenuValeurNoeud, FlowLink, FlowModel, FlowNode, kindOf,
     MULTIPLICATEURS_VALEUR, MultiplicateurValeur, NODE_KINDS, NODE_LABEL_POSITIONS, NodeKind,
-    NodeLabelPosition, NodeTypeStyle, partBio, SankeyOptions, TailleExport, texteAffiche,
-    TextStyle
+    NodeLabelPosition, partBio, TailleExport, texteAffiche, TextStyle
 } from "./types";
 import { policeDuType, positionDuType, wrapText } from "./engine";
 import { normalizeHex, openColorPopover, openMenuPopover } from "./ui";
 import {
-    alignerSurParents, depliesAuNiveau, hierarchie, nombreDeNiveaux, PREFIXE_RESTE, projeter
+    depliesAuNiveau, hierarchie, nombreDeNiveaux, PREFIXE_RESTE, projeter
 } from "../shared/agregation";
 import { parentsValides } from "../shared/modele-excel";
 import { animerTransition, commandeCliquee, instantane, Instantane } from "./depliage";
@@ -25,16 +23,21 @@ import {
 } from "./apercu-agrege";
 import { sousFlux } from "../shared/sous-flux";
 import { resoudreEquilibrage } from "../shared/equilibrage";
-import {
-    anneeDeLien, anneeParDefaut, anneesDistinctes, cleLienAnnee, liensPourAnnee
-} from "../shared/annees";
+import { anneeDeLien, anneeParDefaut, anneesDistinctes, liensPourAnnee } from "../shared/annees";
 import {
     effacerSousFlux, fantomeDuDessin, partsPeintes, peindreSousFlux, poserFantome
 } from "./sous-flux";
+import { caps, pont } from "./editeur/acces-pont";
 import { dom, etat, type View } from "./editeur/etat";
+import { applyProject, type ProjectFile } from "./editeur/projet";
+import {
+    amorcerDepuisClasseur, type ExcelData, markAllSynced, persist,
+    planifierEnregistrementApparence, planifierEnvoiExcel, pullExcel, pushToExcel,
+    reconcileFromExcel, resynchroniser, TITRE_RESYNC, wireExcelWatchers
+} from "./editeur/synchro-classeur";
 
-const NODE_W = 132;
-const NODE_H = 38; // hauteur d'un nœud dont le nom tient sur une ligne
+export const NODE_W = 132;
+export const NODE_H = 38; // hauteur d'un nœud dont le nom tient sur une ligne
 // Étiquette d'un nœud : le nom passe à la ligne et la boîte grandit avec lui.
 const LABEL_MAX_CHARS = 18;
 const LABEL_LINE_H = 15;
@@ -86,7 +89,7 @@ function nodeH(n: FlowNode): number {
 }
 
 /** Couloir d'un nœud, ramené à un entier >= 1 (1 par défaut). */
-function laneOf(n: FlowNode): number {
+export function laneOf(n: FlowNode): number {
     const v = Math.round(n.lane);
     return isFinite(v) && v >= 1 ? v : 1;
 }
@@ -184,7 +187,7 @@ function enPlan(noeuds: FlowNode[]): FlowNode[] {
  * un ordre a changé (le classeur est alors à réécrire). Une cellule sans parent
  * n'est jamais touchée : un diagramme sans niveaux garde ses ordres.
  */
-function renumeroterEnPlan(): boolean {
+export function renumeroterEnPlan(): boolean {
     const parents = parentsValides(etat.model.nodes);
     if (!parents.size) return false;
     const cellules = new Map<string, FlowNode[]>();
@@ -462,45 +465,6 @@ function moveNodeToCell(
 
 let undoStack: string[] = [];
 let redoStack: string[] = [];
-let syncedNodeIds = new Set<string>();
-let syncedLinkIds = new Set<string>();
-let pushEnCours = false; // évite qu'une écriture Excel se relance sur elle-même
-
-interface ExcelNode {
-    id: string | null; name: string; column: number; title: string;
-    order: number; lane: number; kind: NodeKind; filiere: string; color: string | null;
-    /** La case « Ordre vertical » était vide : ce n'est pas l'ordre 0. */
-    orderAbsent?: boolean;
-    /** Parent : l'ID d'abord, sinon le nom saisi à la main (absents des vieux classeurs). */
-    parentId?: string | null; parentName?: string;
-}
-interface ExcelLink {
-    sourceId: string | null; targetId: string | null;
-    sourceName: string; targetName: string;
-    value: number; unit: string;
-    /** Année de la valeur ; "" ou absente = vaut pour toutes les années. */
-    annee?: string;
-    /** La case « Valeur du flux » est vide : le lien porte une inconnue. */
-    inconnue?: boolean;
-    /** Part du flux en bio / durable, de 0 à 1. */
-    bio?: number;
-}
-interface ExcelData {
-    nodes: ExcelNode[];
-    links: ExcelLink[];
-    /** Le classeur porte-t-il la colonne « Couloir » ? Sinon on garde les nôtres. */
-    hasLane?: boolean;
-    /** Idem pour la colonne « Type » : sans elle, on garde les types de l'app. */
-    hasKind?: boolean;
-    /** Idem pour « Parent » / « ID parent » : sans elles, on garde la hiérarchie. */
-    hasParent?: boolean;
-    /** Le tableau des liens porte-t-il « Année » ? */
-    hasAnnee?: boolean;
-    /** Idem pour « Part bio / durable » dans le tableau des liens. */
-    hasBio?: boolean;
-    /** Colonnes manquantes dans chaque tableau (pour les classeurs anciens). */
-    colonnesManquantes?: { noeuds: string[]; liens: string[] };
-}
 
 /* ------------------------------------------------------------------ */
 
@@ -722,7 +686,7 @@ function idExists(id: string): boolean {
  * fichiers…). Réattribuer un identifiant existant corrompt tout : `nodeById`
  * renvoie alors le mauvais nœud et les liens se raccrochent ailleurs.
  */
-function newId(prefix: string): string {
+export function newId(prefix: string): string {
     let id = `${prefix}${etat.idCounter++}`;
     while (idExists(id)) id = `${prefix}${etat.idCounter++}`;
     return id;
@@ -838,7 +802,7 @@ function select(type: "node" | "link" | null, id: string): void {
 
 /* ----------------------------- rendu ------------------------------- */
 
-function render(): void {
+export function render(): void {
     const wrap = dom.canvas.parentElement as HTMLElement;
     const visW = Math.max(1, wrap.clientWidth);
     const visH = Math.max(1, wrap.clientHeight);
@@ -957,7 +921,6 @@ function dessinerApercu(svgEl: SVGSVGElement, w: number, h: number, fond = "#fff
 /* ---- Sous-flux : survoler un nœud le montre, le cliquer filtre ----
    Le calcul (src/shared/sous-flux.ts) porte sur le modèle DESSINÉ — projeté,
    déjà filtré : ce que le survol montre est exactement ce que le clic garde. */
-
 
 function majSousFlux(): void {
     if (!dom.sousFluxEl) return;
@@ -1084,7 +1047,6 @@ function majNiveaux(): void {
    l'export HTML) ; le nombre de colonnes montrées, lui, est un état de la
    séance : il repart à deux à chaque entrée dans l'aperçu. */
 
-
 /** Ramène un nombre de colonnes montrées dans [2, total]. */
 function bornerColonnes(n: number, total: number): number {
     return Math.max(2, Math.min(Math.max(2, total), n));
@@ -1163,7 +1125,7 @@ function anneesCourantes(): string[] {
  * L'année retenue pour le dessin. Si le modèle ne la porte plus (changement de
  * classeur, année supprimée dans Excel), on retombe sur la plus récente.
  */
-function anneeRetenue(): string {
+export function anneeRetenue(): string {
     const annees = anneesCourantes();
     if (!annees.length) {
         etat.anneeChoisie = "";
@@ -2732,7 +2694,7 @@ function degrouper(p: FlowNode): void {
         + "Le nœud reste, avec ses flux — Suppr pour l'effacer.");
 }
 
-function buildSidebar(): void {
+export function buildSidebar(): void {
     const defilement = dom.sidebar.scrollTop;
     const actif = document.activeElement;
     const repere = actif && dom.sidebar.contains(actif) ? repereDuControle(actif) : null;
@@ -2940,7 +2902,7 @@ function buildSidebar(): void {
 }
 
 /** Un champ où un curseur de texte a un sens (et donc une position à garder). */
-function saisieEnCours(el: Element | null): boolean {
+export function saisieEnCours(el: Element | null): boolean {
     if (!el || el.tagName !== "INPUT") return false;
     const t = (el as HTMLInputElement).type;
     return t === "text" || t === "number" || t === "search";
@@ -3008,7 +2970,7 @@ let alerteRemplissage: Remplissage | null = null;
  * valeurs qu'Excel a écrasées — il peut seulement dire lesquelles, et à quoi
  * les reconnaître, tant qu'il est encore temps de restaurer une version.
  */
-function signalerRemplissage(r: Remplissage | undefined): void {
+export function signalerRemplissage(r: Remplissage | undefined): void {
     if (!r || !r.formule) return;
     const a = alerteRemplissage;
     // La même alerte deux fois de suite ne vaut pas une reconstruction du
@@ -4212,7 +4174,7 @@ function attachSnapshotOnFocus(container: HTMLElement): void {
     });
 }
 
-function setStatus(msg: string): void {
+export function setStatus(msg: string): void {
     if (dom.statusEl) dom.statusEl.textContent = msg;
 }
 function formatValue(v: number): string {
@@ -4230,423 +4192,6 @@ function toHex(c: string): string {
     return named[c.toLowerCase()] || "#6b6b6b";
 }
 
-/* --------------------------- persistance --------------------------- */
-
-/**
- * Un diagramme complet — modèle ET apparence — en un seul objet.
- *
- * Plus aucun fichier n'a cette forme : dans le complément le modèle vient des
- * tableaux et l'apparence de `document.settings`. Elle reste le format des
- * FIXTURES : c'est par là que les bancs d'essai et `tests/run.js` chargent un
- * diagramme d'un coup, sans Excel (crochet `__sankeyTest.loadProject`).
- */
-interface ProjectFile {
-    version: number;
-    model: FlowModel;
-    options: SankeyOptions;
-    idCounter: number;
-    hiddenFilieres?: string[];
-}
-
-function applyProject(p: ProjectFile): void {
-    etat.model = p.model;
-    // Compat : garantit le champ filiere sur les anciens projets
-    etat.model.nodes.forEach(n => {
-        if (n.filiere === undefined) n.filiere = "";
-        // Compat : les projets antérieurs aux couloirs n'en ont qu'un.
-        if (!(typeof n.lane === "number" && n.lane >= 1)) n.lane = 1;
-        // Compat : avant les types, tout nœud est un produit.
-        n.kind = kindOf(n);
-    });
-    etat.options = Object.assign(defaultOptions(), p.options);
-    normaliserTypesDeNoeuds();
-    normaliserPolices();
-    normaliserLiens();
-    normaliserExport();
-    normaliserCadre();
-    normaliserDevoilement();
-    normaliserFiligrane();
-    // Le compteur du fichier n'est jamais cru sur parole : on prend le plus grand
-    // entre lui et le maximum réellement utilisé.
-    etat.idCounter = Math.max(p.idCounter || 0, guessCounter());
-    const repares = repairDuplicateIds();
-    if (repares) {
-        setStatus(
-            repares + " identifiant(s) en double corrigé(s) à l'ouverture — " +
-            "vérifie les liens des nœuds concernés."
-        );
-    }
-    etat.hiddenFilieres = new Set(p.hiddenFilieres || []);
-    // Un autre projet, une autre hiérarchie : on repart du niveau agrégé.
-    etat.deplies = new Set();
-    etat.colonnesRevelees = 2;
-    etat.anneeChoisie = "";
-    etat.filtreSousFlux = [];
-    etat.selection = { type: null, id: "" };
-}
-/**
- * Complète les réglages des liens, pour la même raison : un projet écrit avant
- * l'option « Colonnes sautées » arrive sans `traversee`. Le défaut réserve une
- * place aux liens qui sautent une colonne.
- */
-function normaliserLiens(): void {
-    const L = etat.options.links;
-    const d = defaultOptions().links;
-    if (L.traversee !== "passage" && L.traversee !== "direct") {
-        L.traversee = d.traversee;
-    }
-    // Réglage venu après les premiers projets : sans lui, l'équilibrage était
-    // automatique — on garde ce comportement, mais il devient contrôlable.
-    if (typeof L.deduireInconnues !== "boolean") L.deduireInconnues = true;
-    // `Object.assign` ne fusionne que le premier niveau : un projet écrit avant
-    // le bandeau bio arrive sans `links.bio` du tout.
-    L.bio = Object.assign({}, d.bio, L.bio || {});
-    // Même chose pour les flèches, venues après : un projet d'avant n'en a pas.
-    const f = Object.assign(defaultFleches(), L.fleches || {});
-    const nombre = (v: unknown, defaut: number) => (isFinite(Number(v)) ? Number(v) : defaut);
-    L.fleches = {
-        show: f.show === true,
-        angle: Math.min(170, Math.max(10, nombre(f.angle, d.fleches.angle))),
-        separation: Math.max(0, nombre(f.separation, d.fleches.separation))
-    };
-    normaliserValeursDeLiens();
-    normaliserEtiquettesDeNoeuds();
-}
-/**
- * Complète le format des valeurs de nœuds et la couleur des étiquettes
- * extérieures : une apparence rangée avant eux arrive avec un `nodeLabels`
- * entier, qui remplace celui du défaut (`Object.assign` ne fusionne que le
- * premier niveau) — sans `valeur` ni `couleurDuNoeud`.
- */
-function normaliserEtiquettesDeNoeuds(): void {
-    const NL = etat.options.nodeLabels;
-    const d = defaultFormatValeurNoeud();
-    const v = Object.assign(defaultFormatValeurNoeud(), NL.valeur || {});
-    const n = Number(v.chiffresSignificatifs);
-    NL.valeur = {
-        contenu: CONTENUS_VALEUR_NOEUD.some(([c]) => c === v.contenu) ? v.contenu : d.contenu,
-        unitText: typeof v.unitText === "string" ? v.unitText : d.unitText,
-        multiplicateur: MULTIPLICATEURS_VALEUR.some(([m]) => m === v.multiplicateur)
-            ? v.multiplicateur : d.multiplicateur,
-        chiffresSignificatifs: isFinite(n) && n >= 1
-            ? Math.min(15, Math.max(1, Math.round(n)))
-            : d.chiffresSignificatifs
-    };
-    NL.couleurDuNoeud = NL.couleurDuNoeud === true;
-    if (!NODE_LABEL_POSITIONS.some(([p]) => p === NL.position)) NL.position = "cote";
-}
-/**
- * Complète le format des valeurs écrites sur les rubans. Une apparence rangée
- * avant ces deux réglages arrive sans eux, et `String(undefined)` finirait dans
- * le SVG. Les valeurs relues viennent du classeur : un multiplicateur inconnu
- * (apparence retouchée à la main, version plus récente) retombe sur « aucun »
- * plutôt que de ne rien diviser du tout en silence.
- */
-function normaliserValeursDeLiens(): void {
-    const V = etat.options.linkValueLabels;
-    const d = defaultOptions().linkValueLabels;
-    if (!MULTIPLICATEURS_VALEUR.some(([m]) => m === V.multiplicateur)) {
-        V.multiplicateur = d.multiplicateur;
-    }
-    const n = Number(V.chiffresSignificatifs);
-    V.chiffresSignificatifs = isFinite(n) && n >= 1
-        ? Math.min(15, Math.max(1, Math.round(n)))
-        : d.chiffresSignificatifs;
-}
-/**
- * Complète les marges du cadre. `Object.assign` ne fusionne que le premier
- * niveau : une apparence rangée avant les marges latérales arrive avec un
- * `chart` complet de deux champs, qui remplace le défaut de quatre — les deux
- * nouveaux vaudraient `undefined`, et le moteur décalerait le dessin de `NaN`
- * pixels, c'est-à-dire nulle part.
- */
-function normaliserCadre(): void {
-    const d = defaultOptions().chart;
-    const relu = (etat.options.chart || {}) as Record<string, unknown>;
-    const nombre = (v: unknown, defaut: number) => {
-        const n = Number(v);
-        return isFinite(n) ? n : defaut;
-    };
-    etat.options.chart = {
-        marginTop: nombre(relu.marginTop, d.marginTop),
-        marginBottom: nombre(relu.marginBottom, d.marginBottom),
-        marginLeft: nombre(relu.marginLeft, d.marginLeft),
-        marginRight: nombre(relu.marginRight, d.marginRight)
-    };
-}
-
-/**
- * Le dévoilement est un booléen : une apparence écrite avant son arrivée n'en
- * a pas (le défaut s'applique), mais un JSON retouché à la main pourrait en
- * mettre n'importe quoi — `"false"` compris, qui serait vrai.
- */
-function normaliserDevoilement(): void {
-    etat.options.devoilement = { show: etat.options.devoilement?.show === true };
-}
-
-/**
- * Le filigrane est venu après les premières apparences : un projet d'avant n'en
- * a pas, et le défaut s'applique (allumé, opacité 30). Un JSON retouché à la
- * main ne doit pas pouvoir y mettre `"false"` — qui serait vrai — ni une
- * opacité non numérique, que `fill-opacity` rendrait invalide.
- */
-function normaliserFiligrane(): void {
-    const d = defaultOptions().filigrane;
-    const relu = (etat.options.filigrane || {}) as Partial<SankeyOptions["filigrane"]>;
-    const o = Number(relu.opacity);
-    etat.options.filigrane = {
-        show: typeof relu.show === "boolean" ? relu.show : d.show,
-        opacity: isFinite(o) ? Math.min(100, Math.max(0, o)) : d.opacity
-    };
-}
-
-/**
- * Complète les dimensions d'export, pour la même raison qu'au-dessus : une
- * apparence écrite avant ce réglage arrive sans `exportation` du tout.
- *
- * Les tailles relues sont **contrôlées une à une** : elles viennent d'un JSON
- * du classeur, que rien n'empêche d'avoir été édité à la main ou écrit par une
- * version plus ancienne. Une hauteur nulle rendrait un export vide, sans dire
- * pourquoi ; on préfère l'ignorer et retomber sur la taille de la fenêtre.
- */
-function normaliserExport(): void {
-    const relu = (etat.options.exportation || {}).tailles;
-    const tailles: Record<string, TailleExport> = {};
-    if (relu && typeof relu === "object") {
-        Object.keys(relu).forEach(cle => {
-            const t = (relu as Record<string, Partial<TailleExport>>)[cle];
-            const w = Number(t && t.width);
-            const h = Number(t && t.height);
-            if (isFinite(w) && isFinite(h) && w > 0 && h > 0) {
-                tailles[cle] = { width: borneExport(w), height: borneExport(h) };
-            }
-        });
-    }
-    etat.options.exportation = { tailles };
-}
-
-/**
- * Complète les réglages de police d'un projet écrit avant la graisse fine et
- * les capitales. `Object.assign` ne fusionne que le premier niveau : une carte
- * relue arrive telle qu'elle a été écrite, avec l'ancien booléen `bold` et sans
- * `weight` ni `uppercase`. Sans cette traduction, un titre écrit en gras
- * reviendrait maigre et `String(undefined)` atterrirait dans le SVG.
- */
-function normaliserPolice(o: Record<string, unknown> | null | undefined, defaut: TextStyle): void {
-    if (!o) return;
-    if (typeof o.weight !== "number") {
-        o.weight = typeof o.bold === "boolean" ? (o.bold ? 700 : 400) : defaut.weight;
-    }
-    delete o.bold; // une seule source de vérité pour la graisse
-    if (typeof o.uppercase !== "boolean") o.uppercase = false;
-    if (typeof o.italic !== "boolean") o.italic = defaut.italic;
-    if (typeof o.fontFamily !== "string") o.fontFamily = defaut.fontFamily;
-    if (typeof o.fontSize !== "number") o.fontSize = defaut.fontSize;
-    if (typeof o.fontColor !== "string") o.fontColor = defaut.fontColor;
-    const opacity = Number(o.opacity);
-    o.opacity = isFinite(opacity) ? Math.min(100, Math.max(0, opacity)) : defaut.opacity;
-}
-
-/** Toutes les polices du document, celles des types de nœuds comprises. */
-function normaliserPolices(): void {
-    const d = defaultOptions();
-    (["nodeLabels", "columnHeaders", "linkValueLabels", "lanes", "filieres"] as const)
-        .forEach(cle => {
-            normaliserPolice(
-                etat.options[cle] as unknown as Record<string, unknown>,
-                d[cle] as unknown as TextStyle
-            );
-        });
-    NODE_KINDS.forEach(([kind]) => {
-        normaliserPolice(
-            etat.options.nodeTypes[kind].font as unknown as Record<string, unknown>,
-            etat.options.nodeLabels as unknown as TextStyle
-        );
-    });
-}
-
-/**
- * Complète les réglages par type de nœud : `Object.assign` ne fusionne que le
- * premier niveau, un projet écrit avant (ou pendant) l'arrivée des types peut
- * donc arriver avec un `nodeTypes` absent ou partiel.
- */
-function normaliserTypesDeNoeuds(): void {
-    const t = (etat.options.nodeTypes || {}) as Partial<SankeyOptions["nodeTypes"]>;
-    const complet = (s?: NodeTypeStyle): NodeTypeStyle => {
-        const d = defaultTypeStyle();
-        if (!s) return d;
-        return {
-            width: typeof s.width === "number" ? s.width : null,
-            font: s.font ? Object.assign({}, s.font) : null,
-            position: NODE_LABEL_POSITIONS.some(([v]) => v === s.position) ? s.position : null,
-            outline: Object.assign(d.outline, s.outline || {}),
-            mosaique: Object.assign(d.mosaique, s.mosaique || {})
-        };
-    };
-    etat.options.nodeTypes = { produit: complet(t.produit), industrie: complet(t.industrie) };
-}
-
-/**
- * Renumérote les nœuds/liens qui partagent un identifiant.
- * On garde le premier porteur (les liens existants le désignent) et on donne un
- * identifiant neuf aux suivants. Renvoie le nombre de corrections.
- */
-function repairDuplicateIds(): number {
-    let corriges = 0;
-    const vus = new Set<string>();
-    etat.model.nodes.forEach(n => {
-        if (vus.has(n.id)) {
-            n.id = newId("n");
-            corriges++;
-        }
-        vus.add(n.id);
-    });
-    const vusL = new Set<string>();
-    etat.model.links.forEach(l => {
-        if (vusL.has(l.id)) {
-            l.id = newId("l");
-            corriges++;
-        }
-        vusL.add(l.id);
-    });
-    return corriges;
-}
-
-function guessCounter(): number {
-    const ids = [...etat.model.nodes.map(n => n.id), ...etat.model.links.map(l => l.id)];
-    let max = 0;
-    ids.forEach(id => { const m = id.match(/\d+/); if (m) max = Math.max(max, +m[0]); });
-    return max + 1;
-}
-/**
- * Aucun cache local ici, et c'est délibéré : la source de vérité du modèle est
- * le classeur, sans exception. Un modèle rejoué depuis `localStorage`
- * ressusciterait des nœuds que l'utilisatrice a supprimés dans Excel.
- */
-function persist(): void {
-    etat.dirtySinceSync = true; // toute modification rend le diagramme « en avance »
-    planifierEnregistrementApparence();
-    planifierEnvoiExcel();
-}
-
-/* ----------------------- apparence (volet Excel) ----------------------- */
-
-/**
- * Ce qu'un projet garde quand le MODÈLE vit dans le classeur (docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.2).
- * C'est `ProjectFile` moins `model` — plus les surcharges de couleur des liens,
- * qui sont portées par `FlowLink` et n'existent pas dans Excel : sans cette
- * table, elles ne survivraient pas à une relecture du classeur.
- */
-interface ProjectAppearance {
-    version: number;
-    options: SankeyOptions;
-    idCounter: number;
-    hiddenFilieres: string[];
-    /** Indexé « <ID origine> <ID destination> », comme les liens eux-mêmes. */
-    colorOverrides: Record<string, string>;
-    /** Vue de présentation : les parents dépliés à l'ouverture de l'aperçu. */
-    deplies?: string[];
-}
-
-/** Surcharges relues, en attente des liens que le classeur va fournir. */
-let couleursLiensEnAttente: Record<string, string> = {};
-
-function serialiserApparence(): string {
-    const colorOverrides: Record<string, string> = {};
-    etat.model.links.forEach(l => {
-        if (l.colorOverride) colorOverrides[l.source + " " + l.target] = l.colorOverride;
-    });
-    const a: ProjectAppearance = {
-        version: 1, options: etat.options, idCounter: etat.idCounter,
-        hiddenFilieres: Array.from(etat.hiddenFilieres), colorOverrides,
-        deplies: Array.from(etat.deplies)
-    };
-    return JSON.stringify(a);
-}
-
-function appliquerApparence(json: string): void {
-    const a = JSON.parse(json) as ProjectAppearance;
-    etat.options = Object.assign(defaultOptions(), a.options);
-    normaliserTypesDeNoeuds();
-    normaliserPolices();
-    normaliserLiens();
-    normaliserExport();
-    normaliserCadre();
-    normaliserDevoilement();
-    normaliserFiligrane();
-    etat.idCounter = Math.max(a.idCounter || 0, etat.idCounter);
-    etat.hiddenFilieres = new Set(a.hiddenFilieres || []);
-    etat.deplies = new Set(Array.isArray(a.deplies) ? a.deplies : []);
-    etat.colonnesRevelees = 2;
-    // Les liens n'existent pas encore : ils viendront du classeur.
-    couleursLiensEnAttente = a.colorOverrides || {};
-}
-
-/** Rend aux liens leurs couleurs propres, une fois le classeur lu. */
-function appliquerCouleursDeLiens(): void {
-    const table = couleursLiensEnAttente;
-    if (!Object.keys(table).length) return;
-    etat.model.links.forEach(l => {
-        const c = table[l.source + " " + l.target];
-        if (c) l.colorOverride = c;
-    });
-}
-
-/* ------------------- enregistrement & synchro automatiques ------------------ */
-
-let minuteurProjet = 0;
-let minuteurExcel = 0;
-let minuteurApparence = 0;
-/**
- * La dernière apparence rangée dans le classeur. `persist()` repasse après
- * chaque écriture Excel : sans ce repère, chaque modification enregistrait
- * deux fois les mêmes réglages (`saveAsync`, qui fait travailler Excel).
- */
-let derniereApparence = "";
-
-/** Délai d'apaisement avant d'écrire vers Excel, comme `notifyTimer` (main.js:62). */
-const DELAI_ENVOI_EXCEL = 300;
-/** Pendant une saisie : l'envoi part en quittant le champ, ou après ce silence. */
-const DELAI_ENVOI_SAISIE = 2000;
-
-/** Range l'apparence dans le classeur (`document.settings`, docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.2). */
-function planifierEnregistrementApparence(): void {
-    const d = pont();
-    if (!d || typeof d.ecrireApparence !== "function") return;
-    clearTimeout(minuteurApparence);
-    minuteurApparence = setTimeout(() => {
-        const json = serialiserApparence();
-        if (json === derniereApparence) return;
-        d.ecrireApparence(json)
-            .then((r: { ok?: boolean } | undefined) => { if (!r || r.ok !== false) derniereApparence = json; })
-            .catch(() => { /* réessayé au prochain changement */ });
-    }, 800) as unknown as number;
-}
-
-/**
- * Envoi automatique vers Excel, peu après la dernière modification.
- *
- * Il n'a lieu que parce qu'écrire est GRATUIT ici : 12 ms depuis le classeur
- * ouvert, sans déclencher d'enregistrement (mesures docs/archives/RESULTATS-PHASE-0.md). Là où
- * `envoiAutomatique` est faux — Excel sans ExcelApi 1.7 — ce sont les deux
- * boutons du panneau qui font le travail.
- */
-function planifierEnvoiExcel(finDeSaisie = false): void {
-    if (!caps().envoiAutomatique || !etat.amorceFaite) return;
-    clearTimeout(minuteurExcel);
-    // Une saisie en cours attend qu'on quitte le champ (cf. `focusout` dans
-    // l'initialisation) : une frappe humaine marque des pauses, et chacune
-    // déclenchait une écriture complète — six pour un mot, chacune figeant la
-    // fenêtre le temps qu'Excel la digère. Le long délai n'est qu'un filet,
-    // pour un champ qu'on laisserait sélectionné sans plus y toucher.
-    const delai = !finDeSaisie && saisieEnCours(document.activeElement) ? DELAI_ENVOI_SAISIE : DELAI_ENVOI_EXCEL;
-    minuteurExcel = setTimeout(() => {
-        // `persist()` est aussi appelée APRÈS une écriture réussie : sans ce
-        // garde-fou, chaque écriture en programmerait une autre, sans fin.
-        if (!etat.dirtySinceSync) return;
-        pushToExcel({ silencieux: true });
-    }, delai) as unknown as number;
-}
 /* ------------------------------ Export ----------------------------- */
 
 /**
@@ -4661,7 +4206,7 @@ const EXPORT_MAX = 8000;
 const EXPORT_ECHELLE_PNG = 2;
 
 /** Dimension d'export ramenée à un entier tenable. */
-function borneExport(v: number): number {
+export function borneExport(v: number): number {
     if (!isFinite(v)) return EXPORT_MIN;
     return Math.round(Math.max(EXPORT_MIN, Math.min(EXPORT_MAX, v)));
 }
@@ -5023,785 +4568,4 @@ async function saveExport(
         quoi + " proposée sous « " + name + " » — un fichier existant, lui, "
         + "n'est pas remplacé."
     );
-}
-
-/* ------------------------------ Excel ------------------------------ */
-
-function pont(): any {
-    const brut = (window as any).pont;
-    if (!brut) return brut;
-    if (brut !== pontBrut) {
-        pontBrut = brut;
-        pontInstrumente = instrumenterPont(brut);
-    }
-    return pontInstrumente;
-}
-
-/* ------------- témoin des opérations Excel dans la barre d'état -------------
-
-   Sur Mac, Excel fige la fenêtre du complément pendant qu'il traite ce qu'on
-   lui envoie. Pour savoir QUELLE opération est en cause au moment d'un gel, le
-   témoin l'annonce AVANT de la lancer — et laisse le navigateur peindre
-   l'annonce, sans quoi le gel la cacherait — puis affiche sa durée. */
-
-
-/**
- * Les opérations qui ÉCRIVENT dans le classeur : pendant qu'elles tournent,
- * l'application est indisponible (Excel fige la fenêtre, et une modification
- * faite entre-temps partirait dans l'écriture suivante). Un voile le montre.
- * Les lectures, courtes et sans effet, n'en posent pas.
- */
-const OPERATIONS_BLOQUANTES = new Set(["writeExcel", "ajouterColonnesManquantes"]);
-let pontBrut: any = null;
-let pontInstrumente: any = null;
-/** Opérations Excel en vol, dans l'ordre de lancement. */
-const operationsEnCours: { id: number; libelle: string; bloquante: boolean }[] = [];
-let operationSuivante = 1;
-/**
- * Où en est l'écriture en vol — « insertion / retrait de lignes », puis
- * « 480 / 1 920 cellules » — poussé par le pont à chaque étape et après chaque
- * tranche envoyée à Excel (`ecrireDiagramme`). Vide sinon.
- */
-let progressionEcriture = "";
-
-/** Les étapes d'une écriture, telles que le voile les annonce. */
-const ETAPES_ECRITURE: Record<string, string> = {
-    reperage: "repérage des tableaux",
-    lecture: "relecture des tableaux",
-    lignes: "insertion / retrait de lignes",
-    verification: "vérification des formules",
-    enregistrement: "enregistrement"
-};
-/** Les mêmes, en court, pour le bilan des durées. */
-const ETAPES_COURTES: Record<string, string> = {
-    reperage: "repérage", lecture: "relecture", lignes: "lignes",
-    cellules: "cellules", verification: "vérification", enregistrement: "enregistrement"
-};
-
-function majProgressionEcriture(p: { etape?: string; faites: number; total: number }): void {
-    if (!p) return;
-    const nombre = (n: number) => n.toLocaleString("fr-FR");
-    if (p.total) progressionEcriture = `— ${nombre(p.faites)} / ${nombre(p.total)} cellules`;
-    else if (p.etape && ETAPES_ECRITURE[p.etape]) progressionEcriture = "— " + ETAPES_ECRITURE[p.etape];
-    else return;
-    afficherTemoinExcel();
-}
-
-/** « (lignes 19,5 s · cellules 0,3 s) » : où une écriture lente a passé son temps. */
-function bilanDurees(durees: Record<string, number> | undefined): string {
-    if (!durees) return "";
-    const morceaux = Object.keys(durees)
-        .filter(k => durees[k] >= 100)
-        .map(k => `${ETAPES_COURTES[k] || k} ${(durees[k] / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} s`);
-    return morceaux.length ? ` (${morceaux.join(" · ")})` : "";
-}
-
-/** Ce que dit le témoin pour chaque méthode du pont qui parle à Excel. */
-const LIBELLES_EXCEL: Record<string, (args: any[]) => string> = {
-    readExcel: () => "lecture du classeur",
-    writeExcel: a => {
-        const m = a[0] || {};
-        const n = (m.nodes || []).length;
-        const l = (m.links || []).length;
-        // Le modèle entier part, mais le complément n'écrit que ce qui diffère
-        // du classeur : ce sont des nœuds et des liens COMPARÉS.
-        return `écriture du classeur (${n} nœuds, ${l} liens comparés)`;
-    },
-    lireApparence: () => "lecture de l'apparence",
-    ecrireApparence: () => "enregistrement de l'apparence",
-    ajouterColonnesManquantes: () => "ajout des colonnes manquantes"
-};
-
-function heureCourte(): string {
-    return new Date().toLocaleTimeString("fr-FR");
-}
-
-function afficherTemoinExcel(fin?: string): void {
-    if (!dom.excelOpEl) return;
-    const enCours = operationsEnCours.length;
-    dom.excelOpEl.classList.toggle("en-cours", enCours > 0);
-    const bloquante = operationsEnCours.find(o => o.bloquante);
-    if (dom.voileEl) {
-        dom.voileEl.classList.toggle("visible", !!bloquante);
-        if (bloquante && dom.voileTexteEl) {
-            dom.voileTexteEl.textContent = "Excel : " + bloquante.libelle + "…"
-                + (progressionEcriture ? " " + progressionEcriture : "");
-        }
-    }
-    if (enCours) {
-        const premiere = operationsEnCours[0].libelle;
-        dom.excelOpEl.textContent = "Excel ⟳ " + premiere + "…"
-            + (progressionEcriture ? " " + progressionEcriture : "")
-            + (enCours > 1 ? ` (+${enCours - 1})` : "");
-    } else if (fin) {
-        dom.excelOpEl.textContent = fin;
-    }
-}
-
-/**
- * Laisse le navigateur peindre ce qu'on vient d'afficher. Le `setTimeout`
- * après l'image garantit que la peinture a eu lieu ; le second délai couvre
- * une page cachée, où `requestAnimationFrame` ne vient jamais.
- */
-function laisserPeindre(): Promise<void> {
-    return new Promise(r => {
-        let fait = false;
-        const finir = () => { if (!fait) { fait = true; r(); } };
-        requestAnimationFrame(() => setTimeout(finir, 0));
-        setTimeout(finir, 100);
-    });
-}
-
-/**
- * Le pont, dont les méthodes Excel s'annoncent dans la barre d'état. Une
- * enveloppe ordinaire plutôt qu'un `Proxy` : le pont d'Electron est un objet
- * gelé, et un `Proxy` n'a pas le droit d'y substituer une méthode.
- */
-function instrumenterPont(brut: any): any {
-    const enveloppe: any = {};
-    const noms = new Set<string>();
-    for (const k in brut) noms.add(k);
-    Object.keys(brut).forEach(k => noms.add(k));
-    noms.forEach(nom => {
-        const libelle = LIBELLES_EXCEL[nom];
-        Object.defineProperty(enveloppe, nom, {
-            enumerable: true,
-            get() {
-                const v = brut[nom];
-                if (typeof v !== "function") return v;
-                if (!libelle) return v.bind(brut);
-                return (...args: any[]) => operationExcel(
-                    libelle(args), () => v.apply(brut, args), OPERATIONS_BLOQUANTES.has(nom));
-            }
-        });
-    });
-    return enveloppe;
-}
-
-/** Annonce l'opération, la laisse se peindre, la lance, puis dit sa durée. */
-async function operationExcel<T>(
-    libelle: string, lancer: () => Promise<T>, bloquante = false
-): Promise<T> {
-    const op = { id: operationSuivante++, libelle, bloquante };
-    operationsEnCours.push(op);
-    afficherTemoinExcel();
-    await laisserPeindre();
-    const t0 = performance.now();
-    let echec = false;
-    let detail = "";
-    try {
-        const r: any = await lancer();
-        if (r && r.ok === false) echec = true;
-        // Ce qu'Excel a vraiment reçu, quand l'écriture le dit.
-        if (r && typeof r.cellules === "number") {
-            detail = r.cellules === 0 ? " · rien à écrire"
-                : ` · ${r.cellules} cellule${r.cellules > 1 ? "s" : ""} écrite${r.cellules > 1 ? "s" : ""}`;
-            detail += bilanDurees(r.durees);
-        }
-        return r;
-    } catch (e) {
-        echec = true;
-        throw e;
-    } finally {
-        const i = operationsEnCours.indexOf(op);
-        if (i >= 0) operationsEnCours.splice(i, 1);
-        progressionEcriture = "";
-        const ms = Math.round(performance.now() - t0);
-        afficherTemoinExcel(
-            `Excel ${echec ? "✗" : "✓"} ${op.libelle}${detail} — ${ms} ms · ${heureCourte()}`);
-    }
-}
-
-/**
- * Ce que la coquille qui héberge le renderer sait faire.
- *
- * Il n'y a plus qu'une coquille — le complément — mais la seam reste, parce
- * qu'elle porte encore une vraie variation : `envoiAutomatique` dépend d'un jeu
- * d'exigences SONDÉ sur le poste (`ExcelApi 1.7`), pas de la plateforme. Le
- * code d'édition demande une CAPACITÉ ; il ne teste jamais où il tourne.
- *
- * Trois implémentations : `src/addin/pont.ts` (le volet, sur le classeur),
- * `src/addin/pont-fenetre.ts` (la fenêtre d'édition, par le tunnel) et les faux
- * ponts des bancs de `tests/`.
- */
-interface Capacites {
-    /** Un classeur Excel est joignable en lecture/écriture. */
-    excel: boolean;
-    /** Écrire vers Excel à chaque modification (mesuré à 12 ms, phase 0). */
-    envoiAutomatique: boolean;
-}
-
-const SANS_CAPACITE: Capacites = { excel: false, envoiAutomatique: false };
-
-function caps(): Capacites {
-    const d = pont();
-    if (!d || !d.capacites) return SANS_CAPACITE;       // page web nue (npm run serve)
-    return Object.assign({}, SANS_CAPACITE, d.capacites);
-}
-
-/**
- * Branche l'écoute des modifications faites DANS Excel.
- *
- * Il n'y a plus ni verrou ni surveillance de fichier : le classeur est celui
- * qui est ouvert, et c'est Office qui nous signale ses tableaux qui bougent.
- */
-function wireExcelWatchers(): void {
-    const d = pont();
-    if (!d || !caps().excel) return;
-    if (typeof d.onExcelChanged === "function") d.onExcelChanged(() => onExcelFileChanged());
-    if (typeof d.onProgression === "function") d.onProgression(majProgressionEcriture);
-}
-
-function basename(p: string): string {
-    return p.split(/[\\/]/).pop() || p;
-}
-
-/** Sens diagramme → Excel : écrit la structure (les valeurs saisies sont conservées). */
-async function pushToExcel(opts?: { silencieux?: boolean; valeursDejaLues?: boolean }): Promise<void> {
-    const silencieux = !!(opts && opts.silencieux);
-    const d = pont();
-    if (!d || !caps().excel) return;
-    // Une écriture dure quelques millisecondes, mais l'utilisatrice continue
-    // d'éditer pendant ce temps. On ne jette PAS la modification suivante, on la
-    // reprogramme — sinon le dernier changement d'une salve n'arriverait jamais.
-    if (pushEnCours) {
-        planifierEnvoiExcel();
-        if (!silencieux) setStatus("Écriture vers Excel déjà en cours — celle-ci suivra.");
-        return;
-    }
-    pushEnCours = true;
-    try {
-        // Conserve les valeurs déjà saisies dans Excel pour les liens existants.
-        // Sauf quand l'appelant vient de lire le classeur (la resynchro) : le
-        // modèle porte déjà ces valeurs, et un aller-retour vers Excel se compte.
-        if (!(opts && opts.valeursDejaLues)) {
-            const rd = await d.readExcel(etat.excelPath);
-            if (rd.ok && rd.data) mergeValuesFromExcel(rd.data);
-        }
-
-        const res = await d.writeExcel(
-            { nodes: etat.model.nodes, links: etat.model.links }, etat.excelPath, undefined,
-            { save: !silencieux }
-        );
-        if (!res.ok) {
-            setStatus("Échec de l'écriture Excel : " + res.error);
-            return;
-        }
-        markAllSynced();
-        etat.dirtySinceSync = false;
-        // Avant le render : l'alerte est une carte du panneau, et elle doit
-        // apparaître dans la reconstruction qui suit, pas à la suivante.
-        signalerRemplissage(res.remplissage);
-        if (!etat.linkDrag && !etat.dragState) {
-            render();
-            buildSidebar();
-        }
-        persist();
-        etat.dirtySinceSync = false;
-        if (!silencieux) {
-            setStatus("Écrit dans le classeur — enregistre-le dans Excel quand tu veux.");
-        }
-    } finally {
-        pushEnCours = false;
-    }
-}
-
-/**
- * Démarrage dans le volet Excel : l'apparence vient du classeur, le modèle des
- * tableaux. Rien n'est envoyé vers Excel avant que cette lecture ait réussi
- * (`amorceFaite`) — la synchro montante automatique écrirait sinon un modèle
- * vide par-dessus les tableaux.
- */
-async function amorcerDepuisClasseur(): Promise<void> {
-    const d = pont();
-    if (!d) return;
-    if (typeof d.lireApparence === "function") {
-        try {
-            const json = await d.lireApparence();
-            if (json) appliquerApparence(json);
-        } catch { /* classeur sans apparence : on garde les réglages par défaut */ }
-    }
-    setStatus("Lecture du classeur…");
-    let res: { ok?: boolean; data?: ExcelData; error?: string } | null = null;
-    try {
-        res = await d.readExcel(etat.excelPath);
-    } catch (e) {
-        res = { ok: false, error: (e as Error).message };
-    }
-    if (!res || !res.ok || !res.data) {
-        render();
-        buildSidebar();
-        setStatus("Classeur illisible" + (res && res.error ? " : " + res.error : "") +
-            " — vérifie que l'onglet Diagramme porte bien les tableaux Nœuds et Liens.");
-        return;
-    }
-    
-    // Vérifier si des colonnes manquent dans le classeur (ancienne version)
-    let dataToUse = res.data;
-    const colonnesManquantes = res.data.colonnesManquantes;
-    if (colonnesManquantes && 
-        (colonnesManquantes.noeuds.length > 0 || colonnesManquantes.liens.length > 0)) {
-      
-      // Ajouter automatiquement les colonnes manquantes sans demander confirmation
-      if (typeof d.ajouterColonnesManquantes === "function") {
-        setStatus("Ajout des colonnes manquantes…");
-        const result = await d.ajouterColonnesManquantes(etat.excelPath);
-        if (result && result.ok) {
-          setStatus(`Colonnes ajoutées : ${result.message || "succès"}. Relire le classeur…`);
-          // Relire après l'ajout des colonnes
-          const res2 = await d.readExcel(etat.excelPath);
-          if (res2 && res2.ok && res2.data) {
-            dataToUse = res2.data;
-          }
-        } else {
-          setStatus(`Échec de l'ajout des colonnes : ${result?.message || "erreur inconnue"}`);
-          // Continuer quand même avec les données existantes
-        }
-      } else {
-        // La méthode n'est pas disponible, afficher un avertissement
-        setStatus(`Colonnes manquantes détectées : ${colonnesManquantes.noeuds.join(", ")} (nœuds), ${colonnesManquantes.liens.join(", ")} (liens)`);
-      }
-    }
-    
-    etat.model = { nodes: [], links: [] };
-    syncedNodeIds = new Set();
-    syncedLinkIds = new Set();
-    const assigned = reconcileFromExcel(dataToUse);
-    appliquerCouleursDeLiens();
-    markAllSynced();
-    etat.dirtySinceSync = false;
-    etat.amorceFaite = true;
-    render();
-    buildSidebar();
-    setStatus(avecAvisHierarchie(
-        `Classeur lu : ${etat.model.nodes.length} nœud(s), ${etat.model.links.length} lien(s).`));
-    // Des lignes saisies dans Excel sans identifiant viennent d'en recevoir un :
-    // il faut le leur rendre, sinon elles seront recréées à la prochaine lecture.
-    // On ATTEND cette écriture : à l'ouverture, la synchro doit être finie
-    // quand le bandeau annonce le classeur lu — les « ID parent » compris.
-    // Le classeur vient d'être lu : pas de relecture de courtoisie.
-    if (assigned) await pushToExcel({ silencieux: true, valeursDejaLues: true });
-}
-
-/** Sens Excel → App : remplace le diagramme par le contenu du classeur. */
-async function pullExcel(manual: boolean): Promise<void> {
-    const d = pont();
-    if (!d || !etat.excelPath) return;
-
-    if (manual && etat.dirtySinceSync) {
-        const ok = confirm(
-            "⚠️ Des modifications de l'application n'ont pas encore été écrites vers Excel.\n\n" +
-            "Importer depuis Excel va les écraser. Continuer ?"
-        );
-        if (!ok) return;
-    }
-
-    const res = await d.readExcel(etat.excelPath);
-    if (!res.ok || !res.data) {
-        setStatus("Lecture du classeur impossible" + (res.error ? " : " + res.error : "."));
-        return;
-    }
-    const assigned = reconcileFromExcel(res.data);
-    render();
-    buildSidebar();
-    persist();
-    etat.dirtySinceSync = false;
-    setStatus(avecAvisHierarchie("Importé depuis Excel : " + basename(etat.excelPath)));
-
-    // Réécrit si des IDs ont été attribués à des lignes saisies dans Excel
-    if (assigned) {
-        const w = await d.writeExcel({ nodes: etat.model.nodes, links: etat.model.links }, etat.excelPath);
-        if (w.ok) markAllSynced();
-        signalerRemplissage(w.remplissage);
-    }
-}
-
-/** Ce que le bouton du ruban annonce, et ce qu'il répète quand il est occupé. */
-const TITRE_RESYNC = "Recharger les données du classeur, puis les y réécrire";
-let resyncEnCours = false;
-
-/** Grise le bouton pendant l'aller-retour : deux resynchros à la fois n'ont aucun sens. */
-function majBoutonResync(): void {
-    if (!dom.resyncEl) return;
-    dom.resyncEl.disabled = resyncEnCours;
-    dom.resyncEl.title = resyncEnCours ? "Resynchronisation en cours…" : TITRE_RESYNC;
-}
-
-/**
- * Le bouton « resynchroniser » du ruban : relire, puis réécrire.
- *
- * Les deux temps comptent, et dans cet ordre. Le premier rend au diagramme ce
- * que le classeur est seul à savoir — valeurs, part bio, libellés retouchés
- * dans Excel. Le second réécrit la structure qu'on vient d'en lire : c'est lui
- * qui rend leurs identifiants aux lignes saisies à la main — sans quoi elles ne
- * se reconnaissent que par les NOMS de leurs extrémités — et qui remet les noms
- * du tableau des liens d'accord avec ceux du tableau des nœuds.
- *
- * Les formules ne sont pas l'affaire de cette fonction, et c'est voulu :
- * `ecrireDiagramme` les relit et les repose lui-même, une par une, sur leur
- * seule cellule (docs/regles/ecriture-excel.md, « Ce que l'écriture préserve »). Passer par
- * `pushToExcel` plutôt que d'écrire ici, c'est refuser de court-circuiter ce
- * travail-là — et hériter au passage de l'alerte qui dit une recopie défaite.
- */
-async function resynchroniser(): Promise<void> {
-    const d = pont();
-    if (!d || !caps().excel) {
-        setStatus("Aucun classeur joignable : rien à resynchroniser.");
-        return;
-    }
-    if (resyncEnCours) return;
-    // Relire d'abord, c'est laisser le classeur gagner. On le dit avant.
-    if (etat.dirtySinceSync && !confirm(
-        "⚠️ Des modifications de l'application n'ont pas encore été écrites vers Excel.\n\n" +
-        "Resynchroniser relit le classeur d'abord : elles seront écrasées. Continuer ?"
-    )) return;
-
-    resyncEnCours = true;
-    majBoutonResync();
-    try {
-        setStatus("Relecture du classeur…");
-        let res: { ok?: boolean; data?: ExcelData; error?: string } | null = null;
-        try {
-            res = await d.readExcel(etat.excelPath);
-        } catch (e) {
-            res = { ok: false, error: (e as Error).message };
-        }
-        if (!res || !res.ok || !res.data) {
-            setStatus("Classeur illisible" + (res && res.error ? " : " + res.error : "")
-                + " — vérifie que l'onglet Diagramme porte bien les tableaux Nœuds et Liens.");
-            return;
-        }
-        reconcileFromExcel(res.data);
-        // Une lecture réussie vaut amorce : si celle du démarrage avait échoué,
-        // ce bouton est ce qui débloque la synchro automatique.
-        etat.amorceFaite = true;
-        render();
-        buildSidebar();
-        await pushToExcel({ valeursDejaLues: true });
-        setStatus(avecAvisHierarchie(`Resynchronisé avec le classeur : ${etat.model.nodes.length} nœud(s), `
-            + `${etat.model.links.length} lien(s).`));
-    } finally {
-        resyncEnCours = false;
-        majBoutonResync();
-    }
-}
-
-/** Import automatique quand Excel est sauvegardé (respecte les modifs locales). */
-function onExcelFileChanged(): void {
-    if (etat.dirtySinceSync) {
-        setStatus(
-            "Excel a changé, mais des modifications locales sont en attente. " +
-            "Utilise « Excel → App » pour importer (elles seront écrasées)."
-        );
-    } else {
-        pullExcel(false);
-    }
-}
-
-/** Après un import, des identifiants du classeur peuvent dépasser le compteur. */
-function syncCounterWithModel(): void {
-    etat.idCounter = Math.max(etat.idCounter, guessCounter());
-}
-
-/**
- * Reporte sur un lien la valeur lue dans le classeur. Une case vide est une
- * INCONNUE : elle vaut 0 dans le modèle, et `inconnue` dit pourquoi — c'est
- * l'aperçu qui déduira la valeur (src/shared/equilibrage.ts), sans l'écrire.
- */
-function appliquerValeurExcel(l: FlowLink, E: ExcelLink): void {
-    l.value = E.value;
-    if (E.inconnue) l.inconnue = true;
-    else delete l.inconnue;
-    // Le modèle de l'éditeur ne porte jamais un calcul d'affichage : une valeur
-    // déduite est recalculée à chaque rendu, à partir des données du classeur.
-    delete l.calculee;
-}
-
-function mergeValuesFromExcel(data: ExcelData): void {
-    const idSet = new Set(etat.model.nodes.map(n => n.id));
-    const nameToId = new Map<string, string>();
-    etat.model.nodes.forEach(n => nameToId.set(n.name, n.id));
-    // La clé porte l'ANNÉE : deux valeurs du même couple ne se confondent pas.
-    const byKey = new Map(etat.model.links.map(l =>
-        [cleLienAnnee(l.source, l.target, anneeDeLien(l)), l]));
-    data.links.forEach(E => {
-        const s = E.sourceId && idSet.has(E.sourceId) ? E.sourceId : nameToId.get(E.sourceName);
-        const t = E.targetId && idSet.has(E.targetId) ? E.targetId : nameToId.get(E.targetName);
-        if (!s || !t) return;
-        const l = byKey.get(cleLienAnnee(s, t, E.annee || ""));
-        if (l) {
-            appliquerValeurExcel(l, E);
-            if (E.unit) l.unit = E.unit;
-            if (data.hasBio) l.bio = partBio(E);
-        }
-    });
-}
-
-function markAllSynced(): void {
-    syncedNodeIds = new Set(etat.model.nodes.map(n => n.id));
-    syncedLinkIds = new Set(etat.model.links.map(l =>
-        cleLienAnnee(l.source, l.target, anneeDeLien(l))));
-}
-
-function layoutNew(n: FlowNode): void {
-    n.x = 40 + (n.column - 1) * (NODE_W + 60);
-    n.y = 40 + n.order * (NODE_H + 30);
-}
-
-/**
- * Fusionne les données Excel dans le modèle (par ID). Les valeurs et éditions
- * d'Excel font autorité ; les lignes sans ID sont créées (ID attribué) ; les
- * lignes disparues d'Excel mais déjà synchronisées sont supprimées.
- * Renvoie true si le classeur doit être réécrit : un ID ou un ordre vertical a
- * été attribué à une ligne qui ne le portait pas encore.
- */
-/**
- * Ce que la dernière relecture a trouvé à redire à la hiérarchie : parents
- * introuvables, enfants réalignés. Vide si rien. Ajouté au bandeau d'état.
- */
-let avisHierarchie = "";
-function avecAvisHierarchie(message: string): string {
-    return avisHierarchie ? message + " " + avisHierarchie : message;
-}
-
-/**
- * Rattache chaque nœud relu à son parent : l'ID d'abord, sinon le NOM dans la
- * même filière — « Parent » se saisit à la main, « ID parent » est notre
- * affaire. Puis réaligne les enfants sur la cellule de leur parent (cas A).
- * Renvoie true s'il faut réécrire (ID parent à poser, enfant déplacé).
- */
-function resoudreParents(data: ExcelData, lus: [ExcelNode, FlowNode][]): boolean {
-    avisHierarchie = "";
-    let aReecrire = false;
-    // Sans les colonnes, le classeur ne dit rien de la hiérarchie : on garde la
-    // nôtre (cf. hasLane), et seul le réalignement peut avoir à se faire.
-    if (data.hasParent) {
-        const vivants = new Set(etat.model.nodes.map(n => n.id));
-        const parNom = new Map<string, string>();
-        etat.model.nodes.forEach(n => {
-            const cle = (n.filiere || "") + "\u0000" + n.name;
-            if (!parNom.has(cle)) parNom.set(cle, n.id);
-        });
-        const nomDe = new Map(etat.model.nodes.map(n => [n.id, n.name]));
-        const introuvables: string[] = [];
-        lus.forEach(([E, n]) => {
-            /* « Parent » est ce que l'utilisatrice saisit ; « ID parent » sert à
-               suivre un parent RENOMMÉ dans Excel. D'où trois cas :
-               - « Parent » nomme un nœud de la filière : c'est lui — retaper le
-                 nom range le nœud ailleurs —, sauf si l'ID désigne un homonyme
-                 (même nom) : l'ID départage alors ;
-               - « Parent » ne nomme personne : l'ID, s'il vit encore, l'emporte
-                 (le parent a changé de nom) et le nom se réécrit ;
-               - « Parent » vide : l'ID seul fait foi (saisi ou calculé à la main),
-                 et le nom se remplit. Sortir un nœud de son groupe depuis Excel,
-                 c'est donc vider les DEUX cases. */
-            const parId = E.parentId && vivants.has(E.parentId) ? E.parentId : null;
-            const nomSaisi = (E.parentName || "").trim();
-            let p: string | null = null;
-            if (nomSaisi) {
-                const parLeNom = parNom.get((n.filiere || "") + "\u0000" + nomSaisi) || null;
-                if (parId && nomDe.get(parId) === nomSaisi) p = parId;
-                else if (parLeNom) p = parLeNom;
-                else if (parId) p = parId;
-                else introuvables.push(`« ${nomSaisi} » (parent de ${n.name})`);
-            } else {
-                p = parId;
-            }
-            if (p === n.id) p = null;
-            // Le classeur doit porter l'ID ET le nom à jour : l'un ou l'autre
-            // décalé, et on réécrit.
-            if ((E.parentId || null) !== p) aReecrire = true;
-            // Un nom introuvable reste tel quel : le réécrire effacerait la saisie.
-            const introuvable = !!nomSaisi && !p;
-            if (!introuvable && nomSaisi !== (p ? nomDe.get(p) || "" : "")) aReecrire = true;
-            n.parent = p;
-        });
-        if (introuvables.length) {
-            avisHierarchie = "Parent introuvable dans sa filière : " + introuvables.join(", ") + ".";
-        }
-    }
-    const bouges = alignerSurParents(etat.model.nodes);
-    // Les ordres se renumérotent en plan : l'ordre d'un enfant ne vaut qu'entre
-    // frères et sœurs, l'empilement de la vue d'édition lit un ordre continu.
-    if (renumeroterEnPlan()) aReecrire = true;
-    if (bouges.length) {
-        aReecrire = true;
-        avisHierarchie = (avisHierarchie ? avisHierarchie + " " : "")
-            + "Replacé dans la colonne de son parent : " + bouges.map(n => n.name).join(", ") + ".";
-    }
-    return aReecrire;
-}
-
-/**
- * L'ordre vertical retenu pour chaque ligne du classeur.
- *
- * Une case « Ordre vertical d'affichage » VIDE n'est pas l'ordre 0 : c'est une
- * ligne ajoutée à la main dans Excel, qui n'a encore rien dit de sa place. La
- * lire comme 0 la mêlait aux nœuds déjà en place, puis l'écriture tranchait à
- * égalité par le NOM — le placement fait à la main dans l'app se retrouvait
- * alphabétisé. On range donc ces lignes À LA SUITE de leur cellule (colonne ×
- * couloir), dans l'ordre où le classeur les donne. Un nœud déjà présent dans
- * la même cellule garde son ordre : c'est celui de l'app, il fait autorité.
- *
- * `assigned` est vrai dès qu'un ordre a été attribué : le classeur ne le
- * connaît pas encore, il faut le lui écrire.
- */
-function resoudreOrdresExcel(
-    data: ExcelData, nodesById: Map<string, FlowNode>
-): { ordres: Map<ExcelNode, number>; assigned: boolean } {
-    const cle = (column: number, lane: number) => column + " " + lane;
-    const laneDe = (E: ExcelNode): number => {
-        if (data.hasLane) return Math.max(1, Math.round(E.lane) || 1);
-        const n = E.id ? nodesById.get(E.id) : undefined;
-        return n ? laneOf(n) : 1;
-    };
-
-    // Le plus grand ordre connu de chaque cellule, pour ranger à la suite.
-    const max = new Map<string, number>();
-    const noter = (k: string, o: number) => {
-        max.set(k, Math.max(max.has(k) ? max.get(k)! : -1, o));
-    };
-    etat.model.nodes.forEach(n => noter(cle(n.column, laneOf(n)), n.order));
-
-    const ordres = new Map<ExcelNode, number>();
-    // 1. Les ordres explicites, et ceux qu'un nœud déjà en place garde.
-    data.nodes.forEach(E => {
-        const existant = E.id ? nodesById.get(E.id) : undefined;
-        const lane = laneDe(E);
-        if (!E.orderAbsent) {
-            ordres.set(E, E.order);
-            noter(cle(E.column, lane), E.order);
-        } else if (existant && existant.column === E.column && laneOf(existant) === lane) {
-            ordres.set(E, existant.order);
-            noter(cle(E.column, lane), existant.order);
-        }
-    });
-    // 2. Les lignes sans ordre : à la suite de leur cellule, dans l'ordre du
-    //    classeur. C'est ce qui garde la liste telle qu'elle a été saisie.
-    let assigned = false;
-    data.nodes.forEach(E => {
-        if (ordres.has(E)) return;
-        const k = cle(E.column, laneDe(E));
-        const o = (max.has(k) ? max.get(k)! : -1) + 1;
-        max.set(k, o);
-        ordres.set(E, o);
-        assigned = true;
-    });
-    return { ordres, assigned };
-}
-
-function reconcileFromExcel(data: ExcelData): boolean {
-    const nodesById = new Map(etat.model.nodes.map(n => [n.id, n]));
-    const { ordres, assigned: ordresAssignes } = resoudreOrdresExcel(data, nodesById);
-    let assigned = ordresAssignes;
-
-    const excelNodeIds = new Set<string>();
-    const newSyncedNodes = new Set<string>();
-
-    const lus: [ExcelNode, FlowNode][] = [];
-    data.nodes.forEach(E => {
-        let id = E.id;
-        if (id && nodesById.has(id)) {
-            const n = nodesById.get(id)!;
-            lus.push([E, n]);
-            n.name = E.name; n.column = E.column; n.title = E.title;
-            n.order = ordres.get(E)!; n.filiere = E.filiere; n.color = E.color;
-            if (data.hasLane) n.lane = E.lane;
-            if (data.hasKind) n.kind = E.kind;
-            excelNodeIds.add(id); newSyncedNodes.add(id);
-        } else {
-            if (!id) { id = newId("n"); assigned = true; }
-            else { excelNodeIds.add(id); }
-            const n: FlowNode = {
-                id, name: E.name, column: E.column, title: E.title,
-                lane: data.hasLane ? E.lane : 1,
-                kind: data.hasKind ? E.kind : "produit",
-                order: ordres.get(E)!, filiere: E.filiere, color: E.color, x: 0, y: 0
-            };
-            layoutNew(n);
-            etat.model.nodes.push(n);
-            nodesById.set(id, n);
-            lus.push([E, n]);
-            newSyncedNodes.add(id);
-        }
-    });
-
-    etat.model.nodes = etat.model.nodes.filter(n => {
-        if (excelNodeIds.has(n.id) || newSyncedNodes.has(n.id)) return true;
-        return !syncedNodeIds.has(n.id); // supprimé dans Excel si déjà synchronisé
-    });
-    if (resoudreParents(data, lus)) assigned = true;
-
-    const idSet = new Set(etat.model.nodes.map(n => n.id));
-    const nameToId = new Map<string, string>();
-    etat.model.nodes.forEach(n => nameToId.set(n.name, n.id));
-
-    // Un lien est identifié par le couple (idOrigine, idDestination) ET son
-    // année : deux valeurs du même couple pour deux années sont deux lignes.
-    const cle = (s: string, t: string, a?: string | null) => cleLienAnnee(s, t, a || "");
-    const linksByKey = new Map(etat.model.links.map(l =>
-        [cle(l.source, l.target, anneeDeLien(l)), l]));
-    const excelKeys = new Set<string>();
-    const newSyncedLinks = new Set<string>();
-
-    data.links.forEach(E => {
-        // Résout les IDs (colonnes ID) sinon retombe sur les noms.
-        const s = E.sourceId && idSet.has(E.sourceId) ? E.sourceId : nameToId.get(E.sourceName);
-        const t = E.targetId && idSet.has(E.targetId) ? E.targetId : nameToId.get(E.targetName);
-        if (!s || !t || s === t) return; // extrémités inconnues ou identiques
-        // Une ligne de lien saisie dans Excel n'a pas ses colonnes ID : il faut
-        // les lui rendre TOUT DE SUITE. Tant qu'elles sont vides, ce lien ne se
-        // reconnaît que par les NOMS de ses extrémités — le repli fragile, celui
-        // qui confond deux homonymes et leur dispute leur formule.
-        if (E.sourceId !== s || E.targetId !== t) assigned = true;
-        const annee = E.annee || "";
-        const key = cle(s, t, annee);
-        if (excelKeys.has(key)) return; // pas de doublon de lien (couple + année)
-        excelKeys.add(key);
-
-        const existing = linksByKey.get(key);
-        if (existing) {
-            appliquerValeurExcel(existing, E);
-            existing.unit = E.unit;
-            // Sans la colonne, le classeur ne dit rien de la part bio : on garde
-            // celle de l'app plutôt que de tout remettre à zéro (cf. hasLane).
-            if (data.hasBio) existing.bio = partBio(E);
-            newSyncedLinks.add(key);
-        } else {
-            const l: FlowLink = {
-                id: newId("l"), source: s, target: t, value: E.value, unit: E.unit,
-                bio: data.hasBio ? partBio(E) : 0
-            };
-            if (annee) l.annee = annee;
-            if (E.inconnue) l.inconnue = true;
-            etat.model.links.push(l);
-            linksByKey.set(key, l);
-            newSyncedLinks.add(key);
-        }
-    });
-
-    etat.model.links = etat.model.links.filter(l => {
-        const key = cle(l.source, l.target, anneeDeLien(l));
-        if (excelKeys.has(key)) return true;
-        return !syncedLinkIds.has(key); // supprimé dans Excel si déjà synchronisé
-    });
-    // Nettoyage des liens dont un nœud a disparu + déduplication finale.
-    const seen = new Set<string>();
-    etat.model.links = etat.model.links.filter(l => {
-        if (!idSet.has(l.source) || !idSet.has(l.target)) return false;
-        const key = cle(l.source, l.target, anneeDeLien(l));
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-    });
-
-    syncedNodeIds = newSyncedNodes;
-    syncedLinkIds = newSyncedLinks; // clés de couple + année
-    // L'année retenue peut avoir disparu du classeur : on retombe sur la plus
-    // récente, et le sélecteur se remet en accord au prochain rendu.
-    anneeRetenue();
-
-    // Le classeur peut contenir des identifiants au-delà du compteur courant.
-    syncCounterWithModel();
-    return assigned;
 }
