@@ -129,8 +129,8 @@ await test("anti-rebond : arreter() annule l'action en attente", async () => {
 
 /* ------------------------ branchement des tableaux ------------------------ */
 
-const NODE_COLS = require("../src/shared/modele-excel.js").NODE_COLS;
-const LINK_COLS = require("../src/shared/modele-excel.js").LINK_COLS;
+const NODE_COLS = require("../src/shared/modele-excel.ts").NODE_COLS;
+const LINK_COLS = require("../src/shared/modele-excel.ts").LINK_COLS;
 
 function classeurAvecIntrus() {
   return monterClasseur([

@@ -18,7 +18,7 @@ const fs = require("fs");
 const esbuild = require("esbuild");
 
 const { monterClasseur } = require("./faux-office.js");
-const { buildModelRows, NODE_COLS, LINK_COLS } = require("../src/shared/modele-excel.js");
+const { buildModelRows, NODE_COLS, LINK_COLS } = require("../src/shared/modele-excel.ts");
 
 // L'adaptateur est en TypeScript et en modules ES : on le regroupe en CommonJS
 // pour l'exécuter ici. Au passage, ça prouve qu'il se bundle.

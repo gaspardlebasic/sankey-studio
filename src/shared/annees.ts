@@ -1,4 +1,3 @@
-"use strict";
 /**
  * Dimension ANNÉE des valeurs de liens — règles pures, partagées par
  * l'éditeur (aperçu, panneau, exports) et la visionneuse HTML.
@@ -9,8 +8,15 @@
  * par année. L'aperçu n'en dessine qu'une à la fois.
  *
  * Rien ici ne touche au DOM ni à Office.js : le module est chargé tel quel par
- * Node et regroupé par esbuild. Types dans annees.d.ts.
+ * Node (effacement des types) et regroupé par esbuild.
  */
+
+/** Ce que les règles de l'année lisent d'un lien. */
+export interface LienDate {
+  source: string;
+  target: string;
+  annee?: string | number | null;
+}
 
 /**
  * L'année portée par une cellule du classeur, ramenée à un libellé court.
@@ -23,7 +29,7 @@
  * On ne devine pas au-delà : un texte qui ne contient pas d'année est rendu
  * tel quel, pour que l'utilisatrice voie dans le sélecteur ce qu'elle a écrit.
  */
-function anneeDepuisCellule(v) {
+export function anneeDepuisCellule(v: unknown): string {
   if (v === null || v === undefined) return "";
   if (v instanceof Date) {
     return isFinite(v.getTime()) ? String(v.getFullYear()) : "";
@@ -53,12 +59,12 @@ function anneeDepuisCellule(v) {
 }
 
 /** L'année d'un lien, ou "" quand il n'en porte pas. */
-function anneeDeLien(l) {
+export function anneeDeLien(l: { annee?: string | number | null } | null | undefined): string {
   return anneeDepuisCellule(l && l.annee);
 }
 
 /** Compare deux libellés d'année : numérique quand c'est possible. */
-function comparerAnnee(a, b) {
+export function comparerAnnee(a: string, b: string): number {
   const na = Number(a), nb = Number(b);
   if (a !== "" && b !== "" && isFinite(na) && isFinite(nb)) return na - nb;
   return String(a).localeCompare(String(b), "fr", { numeric: true, sensitivity: "base" });
@@ -68,8 +74,8 @@ function comparerAnnee(a, b) {
  * Les années distinctes d'un ensemble de liens, de la plus ancienne à la plus
  * récente. Une case vide n'est pas une année : elle vaut « toutes les années ».
  */
-function anneesDistinctes(liens) {
-  const vues = new Set();
+export function anneesDistinctes(liens: readonly LienDate[] | null | undefined): string[] {
+  const vues = new Set<string>();
   (liens || []).forEach(l => {
     const a = anneeDeLien(l);
     if (a) vues.add(a);
@@ -78,12 +84,12 @@ function anneesDistinctes(liens) {
 }
 
 /** L'année choisie par défaut : la plus récente. */
-function anneeParDefaut(annees) {
+export function anneeParDefaut(annees: readonly string[] | null | undefined): string {
   return annees && annees.length ? annees[annees.length - 1] : "";
 }
 
 /** Clé d'une ligne de lien : le couple ET l'année. */
-function cleLienAnnee(source, target, annee) {
+export function cleLienAnnee(source: string, target: string, annee?: string | null): string {
   return String(source) + "\u0000" + String(target) + "\u0000" + (annee || "");
 }
 
@@ -100,18 +106,18 @@ function cleLienAnnee(source, target, annee) {
  * Sans année demandée (aucune colonne, ou colonne vide), tous les liens sont
  * rendus tels quels : le diagramme d'avant la dimension année ne bouge pas.
  */
-function liensPourAnnee(liens, annee) {
+export function liensPourAnnee<T extends LienDate>(liens: readonly T[] | null | undefined, annee: string): T[] {
   const tous = liens || [];
   if (!annee) return tous.slice();
-  const ordre = [];
-  const parCouple = new Map();
+  const ordre: string[] = [];
+  const parCouple = new Map<string, { exact: T | null; commune: T | null }>();
   tous.forEach(l => {
     const couple = String(l.source) + "\u0000" + String(l.target);
     if (!parCouple.has(couple)) {
       parCouple.set(couple, { exact: null, commune: null });
       ordre.push(couple);
     }
-    const place = parCouple.get(couple);
+    const place = parCouple.get(couple)!;
     const a = anneeDeLien(l);
     if (a === annee) {
       if (!place.exact) place.exact = l;
@@ -119,16 +125,12 @@ function liensPourAnnee(liens, annee) {
       if (!place.commune) place.commune = l;
     }
   });
-  const out = [];
+  const out: T[] = [];
   ordre.forEach(couple => {
-    const place = parCouple.get(couple);
+    const place = parCouple.get(couple)!;
     const l = place.exact || place.commune;
     if (l) out.push(l);
   });
   return out;
 }
 
-module.exports = {
-  anneeDepuisCellule, anneeDeLien, comparerAnnee,
-  anneesDistinctes, anneeParDefaut, cleLienAnnee, liensPourAnnee
-};

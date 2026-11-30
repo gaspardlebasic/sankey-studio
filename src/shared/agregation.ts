@@ -1,4 +1,3 @@
-"use strict";
 /**
  * Niveaux d'agrégation — PROJETER le modèle sur un état de dépliage.
  *
@@ -24,33 +23,74 @@
  * esbuild dans le complément comme dans l'export HTML.
  */
 
-const { parentsValides, toNum } = require("./modele-excel.js");
+import { parentsValides, toNum } from "./modele-excel.ts";
+import type { NoeudModele } from "./modele-excel.ts";
+
+/** Ce que la projection lit d'un lien du modèle. */
+interface LienAgregeable {
+  id?: string; source: string; target: string; value: number;
+  unit?: string; bio?: number;
+  /** La valeur du lien a été déduite par équilibrage (affichage en italique). */
+  calculee?: boolean;
+}
+
+interface Hierarchie {
+  parents: Map<string, string>;
+  enfants: Map<string, string[]>;
+  ascendants(id: string): string[];
+  profondeur(id: string): number;
+  descendDe(a: string, b: string): boolean;
+}
+
+type NoeudAffiche<N> = N & {
+  order: number;
+  color: string | null;
+  /** Le nœud a des enfants : il porte un ⊕ (replié). */
+  depliable: boolean;
+  /** Le parent déplié qui encadre ce nœud, ou null. */
+  parentAffiche: string | null;
+  /** Nœud « (non détaillé) », jamais écrit dans le classeur. */
+  virtuel?: boolean;
+};
+
+interface LienAffiche {
+  id: string; source: string; target: string; value: number; unit: string; bio: number;
+  /** La valeur affichée vient, au moins en partie, de l'équilibrage des nœuds. */
+  calculee?: boolean;
+  /** Les liens du modèle dont une part propre se retrouve ici. */
+  liens: (string | undefined)[];
+}
+
+/** Un parent déplié et les nœuds affichés qu'il encadre (à toute profondeur). */
+export interface Cadre { id: string; name: string; profondeur: number; membres: string[]; }
+
+interface Incoherence<L> { lien: L; total: number; detail: number; }
 
 /** Préfixe de l'identifiant d'un nœud « (non détaillé) » : `nd:<id du parent>`. */
-const PREFIXE_RESTE = "nd:";
+export const PREFIXE_RESTE: string = "nd:";
 const NOM_RESTE = "(non détaillé)";
 
 /** Une hiérarchie lue une fois : parents valides, enfants, profondeur. */
-function hierarchie(nodes) {
+export function hierarchie(nodes: NoeudModele[]): Hierarchie {
   const parents = parentsValides(nodes);
-  const enfants = new Map();
+  const enfants = new Map<string, string[]>();
   for (const n of nodes) {
     const p = parents.get(n.id);
     if (p === undefined) continue;
     if (!enfants.has(p)) enfants.set(p, []);
-    enfants.get(p).push(n.id);
+    enfants.get(p)!.push(n.id);
   }
   /** Le nœud lui-même, puis ses parents jusqu'à la racine. */
-  const ascendants = id => {
+  const ascendants = (id: string): string[] => {
     const out = [id];
     let p = parents.get(id);
     while (p !== undefined) { out.push(p); p = parents.get(p); }
     return out;
   };
   /** 0 pour une racine. */
-  const profondeur = id => ascendants(id).length - 1;
+  const profondeur = (id: string): number => ascendants(id).length - 1;
   /** `a` est-il `b` ou l'un de ses descendants ? */
-  const descendDe = (a, b) => ascendants(a).indexOf(b) >= 0;
+  const descendDe = (a: string, b: string): boolean => ascendants(a).indexOf(b) >= 0;
   return { parents, enfants, ascendants, profondeur, descendDe };
 }
 
@@ -59,14 +99,15 @@ function hierarchie(nodes) {
  * parent s'éclate dans sa propre cellule). Modifie les nœuds en place et rend
  * ceux qui ont bougé — l'appelant les signale et réécrit le classeur.
  */
-function alignerSurParents(nodes) {
+export function alignerSurParents<N extends NoeudModele>(nodes: N[]): N[] {
   const h = hierarchie(nodes);
   const parId = new Map(nodes.map(n => [n.id, n]));
-  const bouges = [];
+  const bouges: N[] = [];
   for (const n of nodes) {
     const chaine = h.ascendants(n.id);
     if (chaine.length < 2) continue;
-    const racine = parId.get(chaine[chaine.length - 1]);
+    // La chaîne ne passe que par des parents valides, donc présents.
+    const racine = parId.get(chaine[chaine.length - 1])!;
     const lane = racine.lane === undefined ? n.lane : racine.lane;
     if (n.column !== racine.column || n.lane !== lane) {
       n.column = racine.column;
@@ -85,8 +126,8 @@ function alignerSurParents(nodes) {
  * Deux couvreurs incomparables (A → parent de Q, et parent de A → Q) : le plus
  * proche gagne — somme des écarts de profondeur —, puis le premier du tableau.
  */
-function couvreurs(links, h) {
-  const out = new Array(links.length).fill(-1);
+function couvreurs(links: LienAgregeable[], h: Hierarchie): number[] {
+  const out = new Array<number>(links.length).fill(-1);
   links.forEach((l, i) => {
     let meilleur = -1, ecart = Infinity;
     links.forEach((m, j) => {
@@ -120,17 +161,22 @@ function couvreurs(links, h) {
  *  - `cadres` : un par parent déplié — `{ id, name, profondeur, membres }`,
  *    `membres` étant les nœuds affichés qu'il contient, à toute profondeur.
  */
-function projeter(model, deplies) {
+export function projeter<N extends NoeudModele, L extends LienAgregeable>(
+  model: { nodes: N[]; links: L[] },
+  deplies: Set<string> | string[] | true | null | undefined
+): {
+  nodes: NoeudAffiche<N>[]; links: LienAffiche[]; incoherences: Incoherence<L>[]; cadres: Cadre[];
+} {
   const nodes = model.nodes;
   const h = hierarchie(nodes);
   const parId = new Map(nodes.map(n => [n.id, n]));
-  const estDeplie = id =>
-    h.enfants.has(id) && (deplies === true || (deplies && (
-      typeof deplies.has === "function" ? deplies.has(id) : deplies.indexOf(id) >= 0)));
+  const estDeplie = (id: string): boolean =>
+    h.enfants.has(id) && (deplies === true || (!!deplies && (
+      Array.isArray(deplies) ? deplies.indexOf(id) >= 0 : deplies.has(id))));
 
   // Nœud affiché qui représente `id` : le plus haut ascendant replié. Si tout
   // est déplié jusqu'à `id` compris, c'est son reste « (non détaillé) ».
-  const representant = id => {
+  const representant = (id: string): string => {
     const chaine = h.ascendants(id).reverse();   // racine d'abord
     for (const a of chaine) if (!estDeplie(a)) return a;
     return PREFIXE_RESTE + id;
@@ -139,12 +185,12 @@ function projeter(model, deplies) {
   /* ---- les flux ---- */
   const liens = model.links.filter(l => parId.has(l.source) && parId.has(l.target));
   const couvreur = couvreurs(liens, h);
-  const detail = new Array(liens.length).fill(0);
+  const detail = new Array<number>(liens.length).fill(0);
   couvreur.forEach((j, i) => { if (j >= 0) detail[j] += toNum(liens[i].value, 0); });
 
-  const incoherences = [];
-  const flux = new Map();                         // "s t" -> lien affiché
-  const restesUtiles = new Set();
+  const incoherences: Incoherence<L>[] = [];
+  const flux = new Map<string, LienAffiche>();    // "s t" -> lien affiché
+  const restesUtiles = new Set<string>();
   liens.forEach((l, i) => {
     const total = toNum(l.value, 0);
     let propre = total;
@@ -177,45 +223,45 @@ function projeter(model, deplies) {
   });
 
   /* ---- les nœuds affichés, rangés dans leur cellule ---- */
-  const affiches = [];
-  const couleurDe = id => {
+  const affiches: NoeudAffiche<N>[] = [];
+  const couleurDe = (id: string): string | null => {
     for (const a of h.ascendants(id)) {
-      const c = parId.get(a).color;
+      const c = parId.get(a)!.color;
       if (c) return c;
     }
     return null;
   };
-  const comparerOrdre = (a, b) =>
-    toNum(parId.get(a).order, 0) - toNum(parId.get(b).order, 0);
-  const cellules = new Map();
+  const comparerOrdre = (a: string, b: string) =>
+    toNum(parId.get(a)!.order, 0) - toNum(parId.get(b)!.order, 0);
+  const cellules = new Map<string, string[]>();
   for (const n of nodes) {
     if (h.parents.has(n.id)) continue;
     // Une cellule est colonne × couloir, toutes filières confondues : c'est la
     // portée de l'ordre vertical, et l'aperçu non séparé les range ensemble.
     const cle = n.column + "\u0000" + (n.lane || 1);
     if (!cellules.has(cle)) cellules.set(cle, []);
-    cellules.get(cle).push(n.id);
+    cellules.get(cle)!.push(n.id);
   }
   // Un cadre par parent déplié : les nœuds affichés qu'il contient, à toute
   // profondeur. `chaine` = les parents dépliés qui encadrent, du plus large au
   // plus proche.
-  const cadres = new Map();
-  const ajouterAuxCadres = (chaine, id) => {
+  const cadres = new Map<string, Cadre>();
+  const ajouterAuxCadres = (chaine: string[], id: string) => {
     chaine.forEach((p, i) => {
       if (!cadres.has(p)) {
-        cadres.set(p, { id: p, name: parId.get(p).name, profondeur: i, membres: [] });
+        cadres.set(p, { id: p, name: parId.get(p)!.name, profondeur: i, membres: [] });
       }
-      cadres.get(p).membres.push(id);
+      cadres.get(p)!.membres.push(id);
     });
   };
   for (const racines of cellules.values()) {
     let rang = 0;
-    const poser = (id, chaine) => {
-      const n = parId.get(id);
+    const poser = (id: string, chaine: string[]): void => {
+      const n = parId.get(id)!;
       const encadrant = chaine.length ? chaine[chaine.length - 1] : null;
       if (estDeplie(id)) {
         const dedans = chaine.concat([id]);
-        h.enfants.get(id).slice().sort(comparerOrdre).forEach(e => poser(e, dedans));
+        h.enfants.get(id)!.slice().sort(comparerOrdre).forEach(e => poser(e, dedans));
         if (restesUtiles.has(PREFIXE_RESTE + id)) {
           affiches.push(Object.assign({}, n, {
             id: PREFIXE_RESTE + id, name: NOM_RESTE, order: rang++,
@@ -225,7 +271,7 @@ function projeter(model, deplies) {
         }
         return;
       }
-      const racine = parId.get(h.ascendants(id).pop());
+      const racine = parId.get(h.ascendants(id).pop()!)!;
       affiches.push(Object.assign({}, n, {
         column: racine.column, lane: racine.lane, order: rang++,
         color: couleurDe(id), depliable: h.enfants.has(id), parentAffiche: encadrant
@@ -245,22 +291,18 @@ function projeter(model, deplies) {
  * Les nœuds à déplier pour montrer `niveau` niveaux (1 = tout replié) : ceux
  * dont la profondeur est inférieure à `niveau - 1`.
  */
-function depliesAuNiveau(nodes, niveau) {
+export function depliesAuNiveau(nodes: NoeudModele[], niveau: number): Set<string> {
   const h = hierarchie(nodes);
-  const out = new Set();
+  const out = new Set<string>();
   for (const id of h.enfants.keys()) if (h.profondeur(id) < niveau - 1) out.add(id);
   return out;
 }
 
 /** Nombre de niveaux de la hiérarchie (1 = aucun parent). */
-function nombreDeNiveaux(nodes) {
+export function nombreDeNiveaux(nodes: NoeudModele[]): number {
   const h = hierarchie(nodes);
   let max = 0;
   for (const n of nodes) max = Math.max(max, h.profondeur(n.id));
   return max + 1;
 }
 
-module.exports = {
-  PREFIXE_RESTE,
-  hierarchie, alignerSurParents, projeter, depliesAuNiveau, nombreDeNiveaux
-};

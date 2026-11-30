@@ -36,7 +36,7 @@ seulement.
 ## Dimension année (colonne « Année », facultative, en fin du tableau des liens)
 
 Plusieurs lignes d'un même couple (origine, destination), une par année : **la même flèche**,
-une valeur par année. Règles pures dans `src/shared/annees.js`.
+une valeur par année. Règles pures dans `src/shared/annees.ts`.
 
 - **Lecture** (`anneeDepuisCellule`) : entier (« 2024 »), texte (« 2024-2025 » → première année)
   ou **date** (numéro de série Excel : 45 000 → 2023). Case vide ≠ année 0 : pas de champ

@@ -1,6 +1,6 @@
 // Sous-flux d'un nœud, peint PAR-DESSUS l'aperçu au survol.
 //
-// Le calcul vit dans src/shared/sous-flux.js (pur) ; ici, on ne fait que le
+// Le calcul vit dans src/shared/sous-flux.ts (pur) ; ici, on ne fait que le
 // montrer sur un dessin déjà en place. Comme le repère de sélection et les
 // ⊕ / ⊖, rien de tout ça n'est connu du moteur : il fait aussi les exports, où
 // un survol n'a rien à faire. Le tracé de chaque bande est repris de la
@@ -11,7 +11,7 @@
 // Ne connaît ni l'éditeur ni Excel.
 
 import { cheminBande, GeometrieRuban } from "./engine";
-import { cleLien, Retenu } from "../shared/sous-flux.js";
+import { cleLien, Retenu } from "../shared/sous-flux";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 /** Classe posée sur le SVG le temps du survol : elle estompe tout le dessin. */

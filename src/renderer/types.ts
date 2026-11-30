@@ -48,14 +48,14 @@ export interface FlowLink {
     /**
      * Année de la valeur. Plusieurs liens peuvent décrire le même couple
      * (origine, destination) pour des années différentes : c'est la même flèche
-     * du diagramme, avec une valeur par année (`src/shared/annees.js`). Absente
+     * du diagramme, avec une valeur par année (`src/shared/annees.ts`). Absente
      * ou vide = la valeur vaut pour toutes les années.
      */
     annee?: string;
     /**
      * La valeur est INCONNUE : la case « Valeur du flux » du classeur est vide.
      * `value` vaut alors 0 dans le modèle ; l'aperçu déduit la valeur quand le
-     * nœud n'a qu'une seule inconnue (`src/shared/equilibrage.js`) et l'écrit en
+     * nœud n'a qu'une seule inconnue (`src/shared/equilibrage.ts`) et l'écrit en
      * italique, sans jamais la réécrire dans le classeur.
      */
     inconnue?: boolean;

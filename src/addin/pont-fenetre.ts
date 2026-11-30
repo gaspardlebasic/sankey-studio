@@ -18,7 +18,7 @@
  */
 
 import { Mandataire, type Accueil } from "./protocole.js";
-import type { Modele } from "../shared/modele-excel.js";
+import type { Modele } from "../shared/modele-excel";
 import type { Progression } from "./excel-office.js";
 
 /** Le rappel du renderer pour « le classeur a changé ». */

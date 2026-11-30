@@ -8,7 +8,7 @@ import {
   nomDuClasseur, ajouterColonnesManquantes
 } from "./excel-onlyoffice";
 import type { DonneesExcel, ResultatAjoutColonnes } from "./types";
-import type { Modele } from "../shared/modele-excel.js";
+import type { Modele } from "../shared/modele-excel";
 
 export interface PontOnlyOffice {
   capacites: {

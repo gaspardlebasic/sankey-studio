@@ -21,7 +21,7 @@
 - Parent d'une autre filière, inconnu, ou pris dans une **boucle** : ignoré (`parentsValides`) —
   sinon `rangerEnPlan` perdrait les membres de la boucle.
 
-## Projection (`projeter`, `src/shared/agregation.js`, pur)
+## Projection (`projeter`, `src/shared/agregation.ts`, pur)
 
 - **Un flux agrégé est un total** : le détail en fait partie, le reste va à un nœud virtuel
   `nd:<id du parent>` « (non détaillé) », grisé (`COULEUR_RESTE`), jamais écrit dans Excel. Un
@@ -68,7 +68,7 @@
 - Le champ « Regroupé dans » prend lui-même son `snapshot()` : celui du focus ne part pas
   toujours.
 
-## Valeurs inconnues et équilibrage (`src/shared/equilibrage.js`, pur)
+## Valeurs inconnues et équilibrage (`src/shared/equilibrage.ts`, pur)
 
 - Une case « Valeur du flux » **vide** est une **inconnue**, jamais un zéro. À un nœud, entrées =
   sorties : s'il n'a **qu'une** inconnue, elle se déduit, s'écrit **en italique**

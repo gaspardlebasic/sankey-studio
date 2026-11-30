@@ -1,4 +1,4 @@
-import type { Cellule, FormulePreservee, Modele, NodeKind } from "../shared/modele-excel.js";
+import type { Cellule, FormulePreservee, Modele, NodeKind } from "../shared/modele-excel";
 
 export interface NoeudExcel {
   id: string | null;

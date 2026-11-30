@@ -44,7 +44,7 @@ arrivée à M ; en aval, si N → P pèse y % de ce qui **arrive** en P, on reti
 sortie de P, jusqu'au bout. Plusieurs chemins s'additionnent ; un lien qui contourne le nœud
 n'est pas retenu.
 
-- Calcul **pur** (`src/shared/sous-flux.js`, `tests/sous-flux.test.js`) sur le modèle
+- Calcul **pur** (`src/shared/sous-flux.ts`, `tests/sous-flux.test.js`) sur le modèle
   **dessiné** (`modeleDessine` / `blocsDessines` : projeté, filières empilées, année choisie) —
   on filtre ce qu'on voit.
 - **Survol** (`sous-flux.ts`, posé après coup ; le moteur n'en sait rien) : chaque ruban concerné

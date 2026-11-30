@@ -1,6 +1,6 @@
 /**
  * Équilibrage des nœuds : une valeur de flux inconnue (case « Valeur du flux »
- * vide) se déduit quand le nœud n'en porte qu'une (src/shared/equilibrage.js).
+ * vide) se déduit quand le nœud n'en porte qu'une (src/shared/equilibrage.ts).
  * Pur : aucun Excel, aucun DOM.
  *
  * On éprouve aussi ce que la déduction NE fait pas : deux inconnues, des unités
@@ -8,9 +8,9 @@
  * et l'écriture dans le classeur — qui doit laisser la case VIDE.
  */
 "use strict";
-const { resoudreEquilibrage } = require("../src/shared/equilibrage.js");
-const { projeter } = require("../src/shared/agregation.js");
-const { buildModelRows } = require("../src/shared/modele-excel.js");
+const { resoudreEquilibrage } = require("../src/shared/equilibrage.ts");
+const { projeter } = require("../src/shared/agregation.ts");
+const { buildModelRows } = require("../src/shared/modele-excel.ts");
 
 let ok = 0;
 const echecs = [];

@@ -1,10 +1,10 @@
 /**
- * Sous-flux d'un nœud (src/shared/sous-flux.js) : la part de chaque lien qui
+ * Sous-flux d'un nœud (src/shared/sous-flux.ts) : la part de chaque lien qui
  * passe par lui, en amont et en aval, flux supposés mélangés dans chaque nœud.
  * Pur : aucun DOM.
  */
 "use strict";
-const { sousFlux, filtrerSousFlux, filtrerChaine, cleLien } = require("../src/shared/sous-flux.js");
+const { sousFlux, filtrerSousFlux, filtrerChaine, cleLien } = require("../src/shared/sous-flux.ts");
 
 let ok = 0;
 const echecs = [];

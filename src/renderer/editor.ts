@@ -14,9 +14,9 @@ import {
 import { openColorPopover, openMenuPopover, normalizeHex } from "./ui";
 import {
     projeter, alignerSurParents, depliesAuNiveau, nombreDeNiveaux, hierarchie, PREFIXE_RESTE
-} from "../shared/agregation.js";
-import { parentsValides } from "../shared/modele-excel.js";
-import type { Cadre } from "../shared/agregation.js";
+} from "../shared/agregation";
+import { parentsValides } from "../shared/modele-excel";
+import type { Cadre } from "../shared/agregation";
 import { commandeCliquee, instantane, animerTransition, Instantane } from "./depliage";
 import { appliquerDevoilement, nombreDeColonnes } from "./devoilement";
 import { calquesDevoilement, construirePptx } from "./export-pptx";
@@ -26,11 +26,11 @@ import {
 import {
     dessinerAgrege, poserCommandesAgregees, aDesNiveaux as aDesNiveauxModele, modeleDessine
 } from "./apercu-agrege";
-import { sousFlux } from "../shared/sous-flux.js";
-import { resoudreEquilibrage } from "../shared/equilibrage.js";
+import { sousFlux } from "../shared/sous-flux";
+import { resoudreEquilibrage } from "../shared/equilibrage";
 import {
     anneesDistinctes, anneeParDefaut, anneeDeLien, liensPourAnnee, cleLienAnnee
-} from "../shared/annees.js";
+} from "../shared/annees";
 import {
     peindreSousFlux, effacerSousFlux, partsPeintes, fantomeDuDessin, poserFantome
 } from "./sous-flux";
@@ -521,7 +521,7 @@ let anneeChoisie = "";
 /**
  * Filtre de SOUS-FLUX de l'aperçu : les nœuds cliqués, dans l'ordre. Vide, on
  * dessine tout. Chaque clic resserre le filtre sur ce qui reste à l'écran
- * (src/shared/sous-flux.js) — c'est ce que le survol venait de montrer.
+ * (src/shared/sous-flux.ts) — c'est ce que le survol venait de montrer.
  * Un état de séance, comme le dévoilement : rien n'est rangé, et il se défait
  * en quittant l'aperçu.
  */
@@ -1031,7 +1031,7 @@ function dessinerApercu(svgEl: SVGSVGElement, w: number, h: number, fond = "#fff
 }
 
 /* ---- Sous-flux : survoler un nœud le montre, le cliquer filtre ----
-   Le calcul (src/shared/sous-flux.js) porte sur le modèle DESSINÉ — projeté,
+   Le calcul (src/shared/sous-flux.ts) porte sur le modèle DESSINÉ — projeté,
    déjà filtré : ce que le survol montre est exactement ce que le clic garde. */
 
 /** Le témoin de la barre d'outils : le chemin des nœuds cliqués, et ✕. */
@@ -3175,7 +3175,7 @@ function buildAlerteRecopieVive(a: Remplissage): HTMLElement {
 /**
  * Le bilan des inconnues de flux, nœud par nœud. Une case « Valeur du flux »
  * laissée vide est une inconnue : l'aperçu la déduit quand le nœud n'en a
- * qu'une (src/shared/equilibrage.js) et l'écrit en italique. Les nœuds qui
+ * qu'une (src/shared/equilibrage.ts) et l'écrit en italique. Les nœuds qui
  * gardent une inconnue indéterminée sont nommés ici — sans cela, le chiffre
  * manquant dans l'aperçu n'aurait aucune explication.
  */
@@ -5600,7 +5600,7 @@ function syncCounterWithModel(): void {
 /**
  * Reporte sur un lien la valeur lue dans le classeur. Une case vide est une
  * INCONNUE : elle vaut 0 dans le modèle, et `inconnue` dit pourquoi — c'est
- * l'aperçu qui déduira la valeur (src/shared/equilibrage.js), sans l'écrire.
+ * l'aperçu qui déduira la valeur (src/shared/equilibrage.ts), sans l'écrire.
  */
 function appliquerValeurExcel(l: FlowLink, E: ExcelLink): void {
     l.value = E.value;

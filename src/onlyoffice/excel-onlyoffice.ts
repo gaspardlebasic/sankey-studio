@@ -3,16 +3,16 @@
  * sous ONLYOFFICE Spreadsheet Editor via window.Asc.plugin.callCommand.
  *
  * Le schéma — colonnes, ordre de tri, types, préservation des formules —
- * provient de src/shared/modele-excel.js (source de vérité unique).
+ * provient de src/shared/modele-excel.ts (source de vérité unique).
  */
 
 import {
   NODE_COLS, LINK_COLS, LINK_COL_ANNEE, LINK_COL_BIO, LINK_COLS_ECRITES,
   NODE_START, LINK_START,
   buildModelRows, toInt, toNum, typeDepuisTexte, partBioDepuisTexte
-} from "../shared/modele-excel.js";
-import { anneeDepuisCellule } from "../shared/annees.js";
-import type { FormulePreservee, Modele } from "../shared/modele-excel.js";
+} from "../shared/modele-excel";
+import { anneeDepuisCellule } from "../shared/annees";
+import type { FormulePreservee, Modele } from "../shared/modele-excel";
 import type {
   DonneesExcel, NoeudExcel, LienExcel, OptionsEcriture,
   ResultatEcriture, Initialisation, ResultatAjoutColonnes, ColonnesManquantes

@@ -1,4 +1,3 @@
-"use strict";
 /**
  * Sous-flux d'un nœud — la part de chaque lien du diagramme qui passe PAR lui.
  *
@@ -22,12 +21,20 @@
  * esbuild dans le complément.
  */
 
+import type { FlowLink, FlowModel } from "../renderer/types";
+
+/** Ce qui passe d'un lien par le nœud visé : le flux retenu et sa fraction du lien. */
+export interface Retenu {
+  valeur: number;
+  part: number;
+}
+
 /** Clé d'un lien : le couple (origine, destination), qui l'identifie. */
-function cleLien(source, target) {
+export function cleLien(source: string, target: string): string {
   return source + "\u0000" + target;
 }
 
-function valeur(l) {
+function valeur(l: FlowLink): number {
   const v = Number(l.value);
   return isFinite(v) && v > 0 ? v : 0;
 }
@@ -40,17 +47,17 @@ function valeur(l) {
  * aval  : part(v) = retenu entrant dans v / total entrant dans v
  * Le nœud de départ a une part de 1.
  */
-function parcourir(liens, focus, sens) {
+function parcourir(liens: FlowLink[], focus: string, sens: "amont" | "aval"): Map<string, number> {
   const amont = sens === "amont";
-  const proche = l => (amont ? l.target : l.source);   // côté déjà parcouru
-  const loin = l => (amont ? l.source : l.target);     // côté à parcourir
-  const versLoin = new Map();     // nœud -> liens qui s'en éloignent du focus
-  const total = new Map();        // nœud -> total du côté qui fait la part
+  const proche = (l: FlowLink) => (amont ? l.target : l.source);   // côté déjà parcouru
+  const loin = (l: FlowLink) => (amont ? l.source : l.target);     // côté à parcourir
+  const versLoin = new Map<string, FlowLink[]>();  // nœud -> liens qui s'en éloignent du focus
+  const total = new Map<string, number>();         // nœud -> total du côté qui fait la part
   for (const l of liens) {
     if (l.source === l.target) continue;
     const p = proche(l);
     if (!versLoin.has(p)) versLoin.set(p, []);
-    versLoin.get(p).push(l);
+    versLoin.get(p)!.push(l);
     const t = loin(l);              // le total de t se lit du côté du focus
     total.set(t, (total.get(t) || 0) + valeur(l));
   }
@@ -60,13 +67,13 @@ function parcourir(liens, focus, sens) {
   const atteints = new Set([focus]);
   const pile = [focus];
   while (pile.length) {
-    const v = pile.pop();
+    const v = pile.pop()!;
     for (const l of versLoin.get(v) || []) {
       const t = loin(l);
       if (!atteints.has(t)) { atteints.add(t); pile.push(t); }
     }
   }
-  const attente = new Map();
+  const attente = new Map<string, number>();
   for (const v of atteints) {
     for (const l of versLoin.get(v) || []) {
       const t = loin(l);
@@ -74,11 +81,11 @@ function parcourir(liens, focus, sens) {
     }
   }
 
-  const retenu = new Map();       // nœud -> flux retenu (côté du focus)
-  const parLien = new Map();      // cleLien -> valeur retenue
-  const traites = new Set();
+  const retenu = new Map<string, number>();   // nœud -> flux retenu (côté du focus)
+  const parLien = new Map<string, number>();  // cleLien -> valeur retenue
+  const traites = new Set<string>();
   const prets = [focus];
-  const traiter = v => {
+  const traiter = (v: string) => {
     traites.add(v);
     const part = v === focus ? 1 : Math.min(1, (retenu.get(v) || 0) / (total.get(v) || 1));
     for (const l of versLoin.get(v) || []) {
@@ -93,7 +100,7 @@ function parcourir(liens, focus, sens) {
       if (reste === 0 && !traites.has(t)) prets.push(t);
     }
   };
-  while (prets.length) traiter(prets.pop());
+  while (prets.length) traiter(prets.pop()!);
   // Une boucle laisse des nœuds en attente pour toujours : on les traite
   // tels quels, avec ce qu'ils ont reçu. Un diagramme de flux n'en a pas,
   // mais un classeur peut en porter une par erreur — il ne doit pas tout figer.
@@ -107,12 +114,12 @@ function parcourir(liens, focus, sens) {
  * est le flux retenu et `part` sa fraction du lien (0 < part <= 1). Les liens
  * dont rien ne passe par le nœud n'y figurent pas.
  */
-function sousFlux(model, focus) {
+export function sousFlux(model: FlowModel, focus: string): Map<string, Retenu> {
   const liens = (model && model.links) || [];
-  const brut = new Map();
+  const brut = new Map<string, number>();
   for (const l of liens) brut.set(cleLien(l.source, l.target), valeur(l));
-  const out = new Map();
-  const ajouter = parLien => {
+  const out = new Map<string, Retenu>();
+  const ajouter = (parLien: Map<string, number>) => {
     parLien.forEach((v, cle) => {
       if (!(v > 0)) return;
       const b = brut.get(cle) || 0;
@@ -133,10 +140,10 @@ function sousFlux(model, focus) {
  * valeur retenue, et les nœuds qu'ils touchent (plus le focus lui-même), dans
  * l'ordre du modèle. Un nœud absent du modèle laisse le modèle tel quel.
  */
-function filtrerSousFlux(model, focus) {
+export function filtrerSousFlux(model: FlowModel, focus: string): FlowModel {
   if (!model.nodes.some(n => n.id === focus)) return model;
   const retenus = sousFlux(model, focus);
-  const links = [];
+  const links: FlowLink[] = [];
   const gardes = new Set([focus]);
   for (const l of model.links) {
     const r = retenus.get(cleLien(l.source, l.target));
@@ -152,8 +159,7 @@ function filtrerSousFlux(model, focus) {
  * Filtres successifs : le sous-flux du premier nœud, puis, dans ce qui reste,
  * celui du suivant… C'est ce que fait un clic dans un diagramme déjà filtré.
  */
-function filtrerChaine(model, chaine) {
+export function filtrerChaine(model: FlowModel, chaine: string[] | null | undefined): FlowModel {
   return (chaine || []).reduce((m, id) => filtrerSousFlux(m, id), model);
 }
 
-module.exports = { cleLien, sousFlux, filtrerSousFlux, filtrerChaine };

@@ -15,7 +15,7 @@ import {
   lireDiagramme, ecrireDiagramme, ecouterTableaux, ajouterColonnesManquantes,
   type DonneesExcel, type EvenementTableau, type ResultatAjoutColonnes, type Progression
 } from "./excel-office.js";
-import type { Modele } from "../shared/modele-excel.js";
+import type { Modele } from "../shared/modele-excel";
 import { FiltreEcho, AntiRebond } from "./synchro.js";
 
 /** Clé de l'apparence dans le classeur (`document.settings`). */

@@ -1,4 +1,3 @@
-"use strict";
 /**
  * Équilibrage des nœuds — déduire les valeurs de flux inconnues.
  *
@@ -27,19 +26,68 @@
  * regroupé par esbuild dans le complément comme dans l'export HTML.
  */
 
+/** Un lien à équilibrer : une valeur, une unité, et le drapeau « inconnue ». */
+interface LienEquilibrable {
+  source: string;
+  target: string;
+  value: number;
+  unit?: string;
+  /** La valeur est absente du classeur (case « Valeur du flux » vide). */
+  inconnue?: boolean;
+  /** La valeur affichée a été déduite de l'équilibre du nœud. */
+  calculee?: boolean;
+}
+
+type Etat = "aucune" | "resolue" | "indeterminee" | "boucle" | "unites" | "desequilibre" | "isole" | "conflit";
+
+/** Ce que l'équilibrage dit d'un nœud. */
+interface EtatNoeudEquilibre {
+  id: string;
+  inconnuesEntrantes: number;
+  inconnuesSortantes: number;
+  /** Inconnues du nœud AU DÉPART (avant propagation). */
+  inconnues: number;
+  /** Inconnues du nœud déduites, y compris celles débloquées par propagation. */
+  resolues: number;
+  etat: Etat;
+  /** Valeur déduite pour l'unique inconnue, quand le nœud n'en avait qu'une. */
+  valeur?: number;
+}
+
+interface ResumeEquilibrage {
+  /** Nœuds qui touchent au moins une inconnue. */
+  noeuds: number;
+  /** Flux distincts dont la valeur manque (un lien touché par ses deux bouts ne compte qu'une fois). */
+  inconnues: number;
+  /** Inconnues déduites par l'équilibre entrées = sorties. */
+  resolues: number;
+  /** Nœuds qui gardent une inconnue non déduite. */
+  indeterminees: number;
+}
+
+interface ResultatEquilibrage<M> {
+  /** Le modèle, avec les valeurs déduites (le modèle reçu n'est pas modifié). */
+  model: M;
+  noeuds: EtatNoeudEquilibre[];
+  resume: ResumeEquilibrage;
+}
+
+/** Les flux qui arrivent à un nœud et ceux qui en partent. */
+interface Incidents { ent: LienEquilibrable[]; sor: LienEquilibrable[]; }
+
 /** Ce que vaut une valeur de flux connue : un nombre fini et positif, sinon 0. */
-function valeurConnue(l) {
+function valeurConnue(l: LienEquilibrable | null | undefined): number {
   const v = Number(l && l.value);
   return isFinite(v) && v > 0 ? v : 0;
 }
 
 /** Une cellule « Valeur du flux » vide : le lien porte une inconnue. */
-function estInconnue(l) {
+function estInconnue(l: LienEquilibrable | null | undefined): boolean {
   return !!(l && l.inconnue);
 }
 
 /** L'unité d'un lien, ramenée à une forme comparable (casse et espaces exclus). */
-function uniteDe(l) {
+function uniteDe(l: LienEquilibrable | null | undefined): string {
   return String((l && l.unit) || "").trim().toLowerCase();
 }
 
@@ -51,8 +99,12 @@ function uniteDe(l) {
  * Une unité vide ne contredit rien : elle se lit dans celle des autres. Deux
  * unités non vides différentes, si.
  */
-function unitesCompatibles(liens, inconnue, valeurs) {
-  const vues = new Set();
+function unitesCompatibles(
+  liens: LienEquilibrable[],
+  inconnue: LienEquilibrable,
+  valeurs: Map<LienEquilibrable, number>
+): boolean {
+  const vues = new Set<string>();
   for (const l of liens) {
     if (l === inconnue) continue;
     if (estInconnue(l) && !valeurs.has(l)) continue;   // inconnue non résolue
@@ -68,7 +120,7 @@ function unitesCompatibles(liens, inconnue, valeurs) {
 }
 
 /** Les inconnues d'un nœud, chacune une fois (une boucle se voit des deux côtés). */
-function inconnuesDuNoeud(ent, sor) {
+function inconnuesDuNoeud(ent: LienEquilibrable[], sor: LienEquilibrable[]): LienEquilibrable[] {
   return Array.from(new Set(ent.concat(sor).filter(estInconnue)));
 }
 
@@ -83,8 +135,12 @@ function inconnuesDuNoeud(ent, sor) {
  * raisons des nœuds bloqués, et `suspect` : le premier lien déduit qu'un nœud
  * contredit (ses flux connus ne s'équilibrent plus avec cette valeur).
  */
-function propager(nodes, links, interdits) {
-  const incidents = new Map();
+function propager(
+  nodes: { id: string }[],
+  links: LienEquilibrable[],
+  interdits: Set<LienEquilibrable>
+) {
+  const incidents = new Map<string, Incidents>();
   nodes.forEach(n => incidents.set(n.id, { ent: [], sor: [] }));
   for (const l of links) {
     const s = incidents.get(l.source);
@@ -93,28 +149,28 @@ function propager(nodes, links, interdits) {
     if (t) t.ent.push(l);
   }
 
-  const listes = new Map();
+  const listes = new Map<string, LienEquilibrable[]>();
   nodes.forEach(n => {
-    const { ent, sor } = incidents.get(n.id);
+    const { ent, sor } = incidents.get(n.id)!;
     listes.set(n.id, inconnuesDuNoeud(ent, sor));
   });
 
-  const valeurs = new Map();      // lien inconnu -> valeur déduite
-  const solveur = new Map();      // lien inconnu -> id du nœud qui l'a déduit
-  const raisons = new Map();      // id de nœud -> pourquoi il est bloqué
-  const impossibles = new Map();  // id de nœud -> reste négatif calculé
-  const restantes = new Map();    // id -> inconnues non résolues (interdites comprises)
-  const aResoudre = new Map();    // id -> inconnues encore déductibles (hors interdites)
+  const valeurs = new Map<LienEquilibrable, number>();  // lien inconnu -> valeur déduite
+  const solveur = new Map<LienEquilibrable, string>();  // lien inconnu -> id du nœud qui l'a déduit
+  const raisons = new Map<string, Etat>();              // id de nœud -> pourquoi il est bloqué
+  const impossibles = new Map<string, number>();        // id de nœud -> reste négatif calculé
+  const restantes = new Map<string, number>();          // id -> inconnues non résolues (interdites comprises)
+  const aResoudre = new Map<string, number>();          // id -> inconnues encore déductibles (hors interdites)
 
   for (const n of nodes) {
-    const list = listes.get(n.id);
+    const list = listes.get(n.id)!;
     restantes.set(n.id, list.length);
     aResoudre.set(n.id, list.filter(l => !interdits.has(l)).length);
   }
 
-  const file = [];
-  const enFile = new Set();
-  const enfiler = id => {
+  const file: string[] = [];
+  const enFile = new Set<string>();
+  const enfiler = (id: string) => {
     if (enFile.has(id) || aResoudre.get(id) !== 1) return;
     enFile.add(id);
     file.push(id);
@@ -122,20 +178,20 @@ function propager(nodes, links, interdits) {
   nodes.forEach(n => enfiler(n.id));
 
   /** Somme des flux qui ont une valeur ; `u` (l'inconnue à déduire) est exclue. */
-  const somme = (liste, u) => liste.reduce((t, l) => {
+  const somme = (liste: LienEquilibrable[], u: LienEquilibrable | null): number => liste.reduce((t, l) => {
     if (l === u) return t;
-    if (valeurs.has(l)) return t + valeurs.get(l);
+    if (valeurs.has(l)) return t + valeurs.get(l)!;
     if (estInconnue(l)) return t;                 // encore inconnue : ne compte pas
     return t + valeurConnue(l);
   }, 0);
 
   while (file.length) {
-    const id = file.shift();
+    const id = file.shift()!;
     enFile.delete(id);
     if (aResoudre.get(id) !== 1) continue;        // débloqué entre-temps
 
-    const { ent, sor } = incidents.get(id);
-    const restantesListe = listes.get(id).filter(l => !valeurs.has(l));
+    const { ent, sor } = incidents.get(id)!;
+    const restantesListe = listes.get(id)!.filter(l => !valeurs.has(l));
     if (restantesListe.length !== 1) continue;
     const u = restantesListe[0];
 
@@ -167,8 +223,8 @@ function propager(nodes, links, interdits) {
     // Le lien est maintenant connu AUX DEUX BOUTS : chacun peut avoir gagné
     // sa dernière inconnue et se remettre dans la file.
     for (const bout of new Set([u.source, u.target])) {
-      restantes.set(bout, restantes.get(bout) - 1);
-      aResoudre.set(bout, aResoudre.get(bout) - 1);
+      restantes.set(bout, restantes.get(bout)! - 1);
+      aResoudre.set(bout, aResoudre.get(bout)! - 1);
       enfiler(bout);
     }
   }
@@ -177,12 +233,12 @@ function propager(nodes, links, interdits) {
      S'il ne le fait pas, un des chiffres déduits est faux : les deux bouts se
      contredisent. On désigne le lien déduit par l'AUTRE bout — celui du nœud
      lui-même s'équilibrait au moment où il l'a calculé. */
-  let suspect = null;
+  let suspect: LienEquilibrable | null = null;
   for (const n of nodes) {
-    const list = listes.get(n.id);
+    const list = listes.get(n.id)!;
     if (!list.length) continue;
     if (list.some(l => !valeurs.has(l))) continue; // il reste une inconnue : pas de bilan
-    const { ent, sor } = incidents.get(n.id);
+    const { ent, sor } = incidents.get(n.id)!;
     /* Une source ou un puits n'a de flux que d'un côté : son « équilibre »
        n'est pas une contrainte, et un chiffre venu de l'autre bout n'y est pas
        contredit. Seul un nœud qui a des flux DES DEUX CÔTÉS peut se plaindre. */
@@ -222,14 +278,16 @@ function propager(nodes, links, interdits) {
  *   - « isole »        : aucun flux connu en face, rien à quoi l'égaler ;
  *   - « conflit »      : ses deux extrémités déduisent des valeurs différentes.
  */
-function resoudreEquilibrage(model) {
+export function resoudreEquilibrage<M extends { nodes: { id: string }[]; links: LienEquilibrable[] }>(
+  model: M
+): ResultatEquilibrage<M> {
   const nodes = Array.isArray(model && model.nodes) ? model.nodes : [];
   const links = Array.isArray(model && model.links) ? model.links : [];
 
   const inconnues = links.filter(estInconnue);
-  const aucun = () => ({
+  const aucun = (): ResultatEquilibrage<M> => ({
     model,
-    noeuds: nodes.map(n => ({
+    noeuds: nodes.map((n): EtatNoeudEquilibre => ({
       id: n.id, inconnuesEntrantes: 0, inconnuesSortantes: 0,
       inconnues: 0, resolues: 0, etat: "aucune"
     })),
@@ -240,7 +298,7 @@ function resoudreEquilibrage(model) {
   /* Propagation, puis recalcul sans les liens qu'un nœud contredit. Chaque tour
      interdit un lien de plus : le nombre de tours est borné par le nombre
      d'inconnues, et l'on ne propage jamais un chiffre faux. */
-  const interdits = new Set();
+  const interdits = new Set<LienEquilibrable>();
   let passe = propager(nodes, links, interdits);
   let garde = 0;
   while (passe.suspect && garde++ <= inconnues.length) {
@@ -248,10 +306,10 @@ function resoudreEquilibrage(model) {
     passe = propager(nodes, links, interdits);
   }
 
-  const noeuds = nodes.map(n => {
+  const noeuds = nodes.map((n): EtatNoeudEquilibre => {
     const list = passe.listes.get(n.id) || [];
     const initial = list.length;
-    const { ent, sor } = passe.incidents.get(n.id);
+    const { ent, sor } = passe.incidents.get(n.id)!;
     const incEnt = ent.filter(estInconnue);
     const incSor = sor.filter(estInconnue);
     if (!initial) {
@@ -263,13 +321,13 @@ function resoudreEquilibrage(model) {
 
     const resolues = list.filter(l => passe.valeurs.has(l)).length;
     const restantes = initial - resolues;
-    let etat;
+    let etat: Etat;
     if (restantes === 0) etat = "resolue";
     else if (list.some(l => interdits.has(l))) etat = "conflit";
     else if (restantes === 1) etat = passe.raisons.get(n.id) || "indeterminee";
     else etat = "indeterminee";
 
-    const resultat = {
+    const resultat: EtatNoeudEquilibre = {
       id: n.id,
       inconnuesEntrantes: incEnt.length,
       inconnuesSortantes: incSor.length,
@@ -287,7 +345,7 @@ function resoudreEquilibrage(model) {
     return resultat;
   });
 
-  const resume = {
+  const resume: ResumeEquilibrage = {
     noeuds: noeuds.filter(e => e.inconnues > 0).length,
     // Une inconnue touche deux nœuds : le bilan global compte les FLUX, pas
     // les bouts.
@@ -308,4 +366,3 @@ function resoudreEquilibrage(model) {
   return { model: Object.assign({}, model, { links: liens }), noeuds, resume };
 }
 
-module.exports = { resoudreEquilibrage };

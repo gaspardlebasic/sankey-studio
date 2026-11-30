@@ -7,11 +7,11 @@
 
 import { FlowModel, FlowNode, SankeyOptions } from "./types";
 import { renderSankey, renderSankeyGroups } from "./engine";
-import { projeter } from "../shared/agregation.js";
-import type { Cadre } from "../shared/agregation.js";
-import { resoudreEquilibrage } from "../shared/equilibrage.js";
+import { projeter } from "../shared/agregation";
+import type { Cadre } from "../shared/agregation";
+import { resoudreEquilibrage } from "../shared/equilibrage";
 import { poserCommandes } from "./depliage";
-import { filtrerChaine } from "../shared/sous-flux.js";
+import { filtrerChaine } from "../shared/sous-flux";
 
 /** Teinte du nœud « (non détaillé) » : un reste, pas une catégorie. */
 const COULEUR_RESTE = "#bdbdbd";
@@ -29,7 +29,7 @@ function equilibrageActif(options?: SankeyOptions): boolean {
 /**
  * Ce que l'aperçu dessine. Sans hiérarchie, le modèle TEL QUEL — c'est ce qui
  * garantit qu'un diagramme sans parent s'affiche au pixel près comme avant.
- * Avec, sa projection (src/shared/agregation.js) : un parent déplié cède sa
+ * Avec, sa projection (src/shared/agregation.ts) : un parent déplié cède sa
  * place à ses enfants, et la part de ses flux qu'ils ne détaillent pas va à son
  * « (non détaillé) », grisé.
  *
@@ -85,7 +85,7 @@ function groupesParFiliere(m: FlowModel): { nom: string; model: FlowModel }[] {
 /**
  * Ce que l'aperçu dessine réellement : un bloc, ou un par filière, pour un état
  * de dépliage et un filtre de sous-flux (`filtre` : les nœuds cliqués, dans
- * l'ordre — cf. src/shared/sous-flux.js). Sans filtre, exactement ce qu'on
+ * l'ordre — cf. src/shared/sous-flux.ts). Sans filtre, exactement ce qu'on
  * dessinait avant.
  *
  * Le filtre porte sur le modèle AFFICHÉ — projeté, filières empilées comprises :

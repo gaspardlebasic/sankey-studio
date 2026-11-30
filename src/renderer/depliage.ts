@@ -1,7 +1,7 @@
 // Dépliage interactif d'un Sankey agrégé (docs/archives/PLAN-AGREGATION.md, étape 2).
 //
 // Ce module ne connaît ni l'éditeur ni Excel : il prend un SVG déjà peint par
-// le moteur, et la projection qui l'a produit (src/shared/agregation.js). Il y
+// le moteur, et la projection qui l'a produit (src/shared/agregation.ts). Il y
 // pose les commandes — ⊕ sur un nœud replié, cadre ⊖ autour des enfants d'un
 // parent déplié — et anime le passage d'un état à l'autre. L'aperçu du
 // complément et l'export HTML interactif (étape 4) s'en servent tous les deux.

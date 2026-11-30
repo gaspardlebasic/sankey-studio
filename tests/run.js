@@ -3179,7 +3179,7 @@ test("aperçu : le repère de sélection suit le libellé et disparaît avec lui
   egal(r.restant, 0, "et retire le repère");
 });
 
-/* Sous-flux (src/shared/sous-flux.js) sur le diagramme d'essai, filière
+/* Sous-flux (src/shared/sous-flux.ts) sur le diagramme d'essai, filière
    Lentilles. Lentilles sèches reçoit tout ce que Tri envoie vers elle (260),
    et Tri sort 320 (260 + 60 vers Exportation) : en amont, chaque arrivée à Tri
    compte pour 260 / 320. En aval, Trempage n'est nourri que par elle : ses

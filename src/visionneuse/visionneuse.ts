@@ -19,10 +19,10 @@ import { appliquerDevoilement, nombreDeColonnes } from "../renderer/devoilement"
 import {
     peindreSousFlux, effacerSousFlux, partsPeintes, fantomeDuDessin, poserFantome
 } from "../renderer/sous-flux";
-import { sousFlux } from "../shared/sous-flux.js";
-import { anneesDistinctes, anneeParDefaut, liensPourAnnee } from "../shared/annees.js";
-import { depliesAuNiveau, nombreDeNiveaux, PREFIXE_RESTE } from "../shared/agregation.js";
-import type { Cadre } from "../shared/agregation.js";
+import { sousFlux } from "../shared/sous-flux";
+import { anneesDistinctes, anneeParDefaut, liensPourAnnee } from "../shared/annees";
+import { depliesAuNiveau, nombreDeNiveaux, PREFIXE_RESTE } from "../shared/agregation";
+import type { Cadre } from "../shared/agregation";
 
 /** Ce que l'export écrit dans la page (`<script id="sankey-donnees">`). */
 export interface DonneesVisionneuse {

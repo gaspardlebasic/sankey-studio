@@ -1,7 +1,7 @@
 # Modèle de données et colonnes du classeur
 
 > **Quand la lire** : avant de toucher au modèle (`types.ts`), au schéma du classeur
-> (`modele-excel.js`), à la lecture des tableaux ou aux identifiants.
+> (`modele-excel.ts`), à la lecture des tableaux ou aux identifiants.
 
 ## Le modèle
 
@@ -41,7 +41,7 @@ Un onglet `Diagramme`, deux tableaux (ListObjects) côte à côte **sur la même
 - une colonne vide (`GAP = 1`), puis **Liens** (M..U) : Filière · Origine · Destination ·
   Valeur du flux · Unité · ID origine · ID destination · Part bio / durable · Année
 
-`src/shared/modele-excel.js` est **la seule description du classeur** que le complément écrit :
+`src/shared/modele-excel.ts` est **la seule description du classeur** que le complément écrit :
 ne jamais la dupliquer. Pur, sans Office.js, éprouvable en Node.
 
 - **Lecture ET écriture par nom d'en-tête, jamais par position** (largeurs et adresses varient

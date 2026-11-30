@@ -101,13 +101,13 @@ des bancs, des outils de mesure et des pièges : [docs/regles/tests.md](docs/reg
 
 | Tu touches à … | Lis |
 |---|---|
-| Schéma du classeur (`src/shared/modele-excel.js` : `NODE_COLS`, `LINK_COLS`, `LINK_COLS_ECRITES`, `buildModelRows`, `rangerEnPlan`), `types.ts` (`FlowNode`, `FlowLink`), lecture (`lireDiagramme`, `readDiagram`, `typeDepuisTexte`, `partBioDepuisTexte`, `resoudreOrdresExcel`), identifiants (`newId`, `repairDuplicateIds`), `ajouterColonnesManquantes`, intitulés de colonne | [docs/regles/modele-excel.md](docs/regles/modele-excel.md) |
+| Schéma du classeur (`src/shared/modele-excel.ts` : `NODE_COLS`, `LINK_COLS`, `LINK_COLS_ECRITES`, `buildModelRows`, `rangerEnPlan`), `types.ts` (`FlowNode`, `FlowLink`), lecture (`lireDiagramme`, `readDiagram`, `typeDepuisTexte`, `partBioDepuisTexte`, `resoudreOrdresExcel`), identifiants (`newId`, `repairDuplicateIds`), `ajouterColonnesManquantes`, intitulés de colonne | [docs/regles/modele-excel.md](docs/regles/modele-excel.md) |
 | Écriture et synchro (`src/addin/excel-office.ts` : `ecrireDiagramme`, `poser`, `envoyerLesLots`, `ecrireLesDifferences`, `poserLesFormules`, `verifierColonneValeur`, `lignesDeRemplissage`, `colonneDuCorps`, `initialiserClasseur` ; `src/addin/synchro.ts` ; dans `editor.ts` : `pushToExcel`, `planifierEnvoiExcel`, `persist`, `reconcileFromExcel`, `amorcerDepuisClasseur`, `resynchroniser`, `buildAlertePanel`) — coût des `sync`, colonne calculée, formules, colonnes de l'utilisatrice | [docs/regles/ecriture-excel.md](docs/regles/ecriture-excel.md) |
 | Mise en page : colonnes / couches, ordre, couloirs (`layoutGrid`, `placerParCouloirs`), tri par valeur (`trierColonneParValeur`), filières empilées (`renderSankeyGroups`, `denseColonnes`, `mesurerEchelle`), liens traversants (`disposer`, `decomposer`, `planifierPassages`, `planifierEscales`, `rankAtY`), `nodeH`, `margesDuCadre` | [docs/regles/placement.md](docs/regles/placement.md) |
 | Nœuds : création (`addNode`, `addLinkedNode`, `dupliquerNoeud`), types (`kind`, `nodeTypes`, largeur, contour, mosaïque), étiquettes (`nodeLabels`, position, `reserveExterieure`, valeur et part), polices (`TextStyle`, `fontControls`, `normaliserPolice`, `texteAffiche`) | [docs/regles/noeuds.md](docs/regles/noeuds.md) |
-| Liens : tracé (`ribbonPath`, `bandePath`, `pointeRuban`), part bio (`gBio`), flèches (`links.fleches`), dimension année (`src/shared/annees.js`, `liensPourAnnee`, `anneeChoisie`), format des valeurs (`formatValeurLien`) | [docs/regles/liens.md](docs/regles/liens.md) |
-| Niveaux d'agrégation (`parent`, `resoudreParents`, `parentsValides`, `renumeroterEnPlan`, Ctrl+G), `src/shared/agregation.js` (`projeter`), `depliage.ts` (⊕ / ⊖, `animerTransition`), `apercu-agrege.ts` (`modeleAffiche`), équilibrage des inconnues (`src/shared/equilibrage.js`) | [docs/regles/agregation.md](docs/regles/agregation.md) |
-| Mode Aperçu : sélection par le libellé, dévoilement (`devoilement.ts`, `data-layer`), sous-flux (`src/shared/sous-flux.js`, `src/renderer/sous-flux.ts`, `filtreSousFlux`, fantôme) | [docs/regles/apercu.md](docs/regles/apercu.md) |
+| Liens : tracé (`ribbonPath`, `bandePath`, `pointeRuban`), part bio (`gBio`), flèches (`links.fleches`), dimension année (`src/shared/annees.ts`, `liensPourAnnee`, `anneeChoisie`), format des valeurs (`formatValeurLien`) | [docs/regles/liens.md](docs/regles/liens.md) |
+| Niveaux d'agrégation (`parent`, `resoudreParents`, `parentsValides`, `renumeroterEnPlan`, Ctrl+G), `src/shared/agregation.ts` (`projeter`), `depliage.ts` (⊕ / ⊖, `animerTransition`), `apercu-agrege.ts` (`modeleAffiche`), équilibrage des inconnues (`src/shared/equilibrage.ts`) | [docs/regles/agregation.md](docs/regles/agregation.md) |
+| Mode Aperçu : sélection par le libellé, dévoilement (`devoilement.ts`, `data-layer`), sous-flux (`src/shared/sous-flux.ts`, `src/renderer/sous-flux.ts`, `filtreSousFlux`, fantôme) | [docs/regles/apercu.md](docs/regles/apercu.md) |
 | Exports PNG / SVG (taille, nom daté, écrasement), PowerPoint (`export-pptx.ts`), page HTML (`exportHtml`, `export-html.ts`, `src/visionneuse/`), filigrane (`filigrane.ts`) | [docs/regles/exports.md](docs/regles/exports.md) |
 | Panneau (`buildSidebar`, `buildAppearance`, `card`, `textField`, ordre des cartes), barre d'outils, surcouches `ui.ts`, gestes du canevas (sélection au `mousedown`, points de liaison, pastille couleur) | [docs/regles/panneau-canevas.md](docs/regles/panneau-canevas.md) |
 | Coquille du complément (`src/addin/` : `pont.ts`, `pont-fenetre.ts`, `protocole.ts`, `courtier-volet.ts`, `fenetre.ts`, `index.ts`, `date-build.ts`), capacités (`caps()`), apparence dans `document.settings`, manifeste, sonde, icône | [docs/regles/coquille.md](docs/regles/coquille.md) |
@@ -129,16 +129,16 @@ produit `dist/addin` (le produit) et `dist/renderer` (l'éditeur nu, banc d'essa
 | `src/renderer/types.ts` · `ui.ts` | Types du modèle et `SankeyOptions` ; surcouches (couleurs, menus). |
 | `src/renderer/depliage.ts` · `apercu-agrege.ts` · `devoilement.ts` · `sous-flux.ts` | ⊕ / ⊖ ; dessin à niveaux ; dévoilement ; survol du sous-flux. |
 | `src/renderer/export-pptx.ts` · `export-html.ts` · `filigrane.ts` · `src/visionneuse/` | Exports PowerPoint et HTML (et le code de la page exportée) ; marque BASIC. |
-| `src/shared/*.js` | Règles pures, éprouvées en Node : `modele-excel` (**schéma du classeur, source unique**), `agregation`, `equilibrage`, `sous-flux`, `annees`. |
+| `src/shared/*.ts` | Règles pures, éprouvées en Node (qui les charge tel quel, cf. [tests.md](docs/regles/tests.md)) : `modele-excel` (**schéma du classeur, source unique**), `agregation`, `equilibrage`, `sous-flux`, `annees`. |
 | `src/addin/excel-office.ts` · `synchro.ts` | Adaptateur Office.js (lecture / écriture par nom d'en-tête) ; auto-écho et anti-rebond. |
 | `src/addin/pont.ts` · `pont-fenetre.ts` · `protocole.ts` · `courtier-volet.ts` | `window.desktop` du volet et de la fenêtre ; le tunnel ; cycle de vie de la fenêtre. |
 | `src/addin/index.ts` · `fenetre.ts` · `date-build.ts` · `manifest*.xml` · `sonde.*` | Volet ; fenêtre ; date de construction ; manifestes ; sonde de mesure. |
-| `src/onlyoffice/` | Plugin ONLYOFFICE, même schéma (`modele-excel.js`). |
+| `src/onlyoffice/` | Plugin ONLYOFFICE, même schéma (`modele-excel.ts`). |
 | `scripts/` · `tests/` | Installation, service, manifeste de production, cache, icône, smoke ; lanceur, bancs, suites. |
 
 ## Pièges transverses
 
-- **Ne jamais dupliquer une règle dans le code** : schéma du classeur (`modele-excel.js`), tri
+- **Ne jamais dupliquer une règle dans le code** : schéma du classeur (`modele-excel.ts`), tri
   des lignes (`buildModelRows`), dessin agrégé (`apercu-agrege.ts`), coquille des surcouches
   (`ui.ts`) n'existent qu'une fois — une copie diverge sans qu'on le voie.
 - **Aucun appel à Office.js dans `src/renderer/`** : tout passe par `window.desktop` et `caps()`.

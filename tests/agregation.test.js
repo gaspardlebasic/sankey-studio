@@ -1,7 +1,7 @@
 /**
  * Niveaux d'agrégation : projection du modèle sur un état de dépliage
- * (src/shared/agregation.js) et rangement en plan du classeur
- * (src/shared/modele-excel.js). Pur : aucun Excel, aucun DOM.
+ * (src/shared/agregation.ts) et rangement en plan du classeur
+ * (src/shared/modele-excel.ts). Pur : aucun Excel, aucun DOM.
  *
  * La règle éprouvée ici est celle de docs/archives/PLAN-AGREGATION.md : un flux agrégé est un
  * TOTAL, le détail en fait partie, le reste va à « (non détaillé) ».
@@ -9,8 +9,8 @@
 "use strict";
 const {
   projeter, alignerSurParents, depliesAuNiveau, nombreDeNiveaux, PREFIXE_RESTE
-} = require("../src/shared/agregation.js");
-const { buildModelRows, parentsValides, NODE_COLS } = require("../src/shared/modele-excel.js");
+} = require("../src/shared/agregation.ts");
+const { buildModelRows, parentsValides, NODE_COLS } = require("../src/shared/modele-excel.ts");
 
 let ok = 0;
 const echecs = [];

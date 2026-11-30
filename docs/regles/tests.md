@@ -63,6 +63,20 @@ Ce qu'aucun banc ne prouve : `displayDialogAsync`, les limites réelles du canal
 ruban. Seulement **dans Excel** — macOS (`docs/archives/RESULTATS-ESSAI-MAC.md`) et Windows
 (`docs/RESULTATS-PHASE-6.md`).
 
+## Les règles partagées (`src/shared/*.ts`) en Node
+
+Les suites les chargent **sans compilation** (`require("../src/shared/x.ts")`) : Node ≥ 22.18
+efface lui-même les types (`tests/lancer.mjs` refuse de tourner en deçà, `engines` le dit).
+D'où trois contraintes, que `tsc` ne voit pas mais que les suites font échouer :
+
+- **syntaxe effaçable seulement** : ni `enum`, ni `namespace`, ni propriétés de paramètre ;
+- un type s'importe par **`import type`** (un `import { T }` cherche `T` à l'exécution) ;
+- entre modules partagés, le chemin porte **`.ts`** (Node ne devine pas l'extension) ;
+  ailleurs, l'import reste sans extension (`"../shared/annees"`).
+
+`src/shared/package.json` (`"type": "module"`) dit à Node que ce sont des modules ES : sans
+lui, chaque chargement réanalyse le fichier et l'annonce. Electron ne charge pas ces modules.
+
 ## Outils de mesure (`tests/helpers.js`)
 
 `typeField`, `noeudsRecouverts`, `noeudsTraversesEdition`, `mesurerBio`, `mesurerSousFlux`,

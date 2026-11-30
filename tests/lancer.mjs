@@ -33,6 +33,15 @@ import { createRequire } from "module";
 import { dirname, join, relative } from "path";
 import { fileURLToPath } from "url";
 
+// Les suites chargent src/shared/*.ts tels quels : il faut que Node efface les
+// types lui-même (22.18 et après). En deçà, l'erreur serait une extension
+// « inconnue », sans rapport apparent avec la version.
+const [majeure, mineure] = process.versions.node.split(".").map(Number);
+if (majeure < 22 || (majeure === 22 && mineure < 18)) {
+  console.error(`Node ${process.versions.node} : les tests demandent Node 22.18 ou plus récent.`);
+  process.exit(1);
+}
+
 const ICI = dirname(fileURLToPath(import.meta.url));
 const RACINE = join(ICI, "..");
 

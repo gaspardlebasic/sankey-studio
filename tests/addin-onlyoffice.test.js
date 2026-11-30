@@ -11,7 +11,7 @@ const fs = require("fs");
 const esbuild = require("esbuild");
 
 const { monterClasseurOnlyOffice, FauxEnvironnementOnlyOffice } = require("./faux-onlyoffice.js");
-const { NODE_COLS, LINK_COLS } = require("../src/shared/modele-excel.js");
+const { NODE_COLS, LINK_COLS } = require("../src/shared/modele-excel.ts");
 
 // Compilation temporaire de l'adaptateur TypeScript en CommonJS pour Node
 const sortie = path.join(os.tmpdir(), `sankey-onlyoffice-${process.pid}.cjs`);

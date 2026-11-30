@@ -2,7 +2,7 @@
  * Adaptateur Office.js — lecture/écriture du diagramme dans le classeur OUVERT.
  *
  * Le schéma — colonnes, ordre de tri, types, préservation des formules — n'est
- * PAS redéfini ici : il vient de src/shared/modele-excel.js.
+ * PAS redéfini ici : il vient de src/shared/modele-excel.ts.
  *
  * Deux règles gouvernent tout ce fichier :
  *
@@ -23,11 +23,11 @@ import {
   NODE_COLS, LINK_COLS, LINK_COL_ANNEE, LINK_COL_BIO, LINK_COLS_ECRITES,
   NODE_START, LINK_START, GAP,
   buildModelRows, toInt, toNum, typeDepuisTexte, partBioDepuisTexte
-} from "../shared/modele-excel.js";
-import { anneeDepuisCellule } from "../shared/annees.js";
+} from "../shared/modele-excel";
+import { anneeDepuisCellule } from "../shared/annees";
 import type {
   Cellule, FormulePreservee, Modele, NodeKind
-} from "../shared/modele-excel.js";
+} from "../shared/modele-excel";
 
 /* ------------------------------ contrat ------------------------------ */
 /* Ces formes sont consommées telles quelles par le renderer (editor.ts).  */
@@ -397,7 +397,7 @@ export async function lireDiagramme(nomFeuille?: string): Promise<DonneesExcel |
         const brutValeur = aValeur ? col(ligne, "Valeur du flux") : undefined;
         /* Une case VIDE n'est pas un zéro : c'est une inconnue. Le modèle la
            garde vide et l'aperçu la déduit de l'équilibre du nœud s'il le peut
-           (src/shared/equilibrage.js) — sans jamais la réécrire ici. */
+           (src/shared/equilibrage.ts) — sans jamais la réécrire ici. */
         const inconnue = aValeur && (brutValeur === null || brutValeur === undefined
           || (typeof brutValeur === "string" && brutValeur.trim() === ""));
         const lien: LienExcel = {
