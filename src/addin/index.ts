@@ -13,7 +13,7 @@
  *  - `DialogApi 1.2` absent — repli de compatibilité : l'éditeur reste dans le
  *    volet, comme avant la phase 4. Étroit, mais entier.
  *
- * L'ORDRE est tout, dans les deux cas : le renderer lit `window.desktop` dès
+ * L'ORDRE est tout, dans les deux cas : le renderer lit `window.pont` dès
  * `createApp` (capacités, nom du classeur). On ne démarre donc qu'une fois
  * Office prêt ET le pont posé. Un simple `<script>` avant le bundle ne
  * suffirait pas : `Office.onReady` est asynchrone.
@@ -118,7 +118,7 @@ function montrerCourtier(pont: Pont, nomClasseur: string, evenements: boolean): 
  * Ce bouton vit dans le VOLET, pas dans la fenêtre d'édition, et c'est
  * délibéré. Il touche au classeur, donc à Office.js, que seul le volet tient ;
  * le faire depuis la fenêtre voudrait dire élargir le contrat
- * `window.desktop` — qui décrit ce dont le RENDERER a besoin — et faire
+ * `window.pont` — qui décrit ce dont le RENDERER a besoin — et faire
  * traverser le tunnel à une opération que le renderer n'utilisera jamais. Le
  * volet est aussi le seul des deux à être visible à ce moment-là : la fenêtre
  * n'est pas encore ouverte.

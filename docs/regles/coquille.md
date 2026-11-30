@@ -1,4 +1,4 @@
-# La coquille du complément, le contrat `window.desktop`, le tunnel volet ↔ fenêtre
+# La coquille du complément, le contrat `window.pont`, le tunnel volet ↔ fenêtre
 
 > **Quand la lire** : avant de toucher à `src/addin/` (volet, fenêtre, ponts, tunnel,
 > manifeste, sonde) ou à `caps()`. Contexte : `docs/archives/PLAN-COMPLEMENT-EXCEL.md`.
@@ -10,7 +10,7 @@ Le **volet** tient Office.js et le classeur ; une **fenêtre d'édition** sépar
 
 - `index.ts` (volet) : `Office.onReady` → pont → volet courtier (sans `DialogApi 1.2` : éditeur
   dans le volet). Sans diagramme (`diagrammePresent()`), il propose **« Préparer le classeur »**
-  (`initialiserClasseur()`) — dans le VOLET, car il touche à Office.js et `window.desktop` ne
+  (`initialiserClasseur()`) — dans le VOLET, car il touche à Office.js et `window.pont` ne
   décrit que les besoins du *renderer*.
 - `fenetre.ts` / `fenetre.html` : `Office.onReady` → écoute du volet → poignée de main →
   `createApp`.
@@ -18,9 +18,9 @@ Le **volet** tient Office.js et le classeur ; une **fenêtre d'édition** sépar
   traduction des codes d'erreur d'Office.
 - `build.mjs` produit `dist/addin` : **deux pages, deux bundles hachés, construits ensemble**.
 
-## Le contrat `window.desktop`
+## Le contrat `window.pont`
 
-- Toute la surface Excel passe par **un seul accesseur**, `window.desktop` : `pont.ts` (volet,
+- Toute la surface Excel passe par **un seul accesseur**, `window.pont` : `pont.ts` (volet,
   sur Office.js) et `pont-fenetre.ts` (fenêtre, par le tunnel). Les bancs en posent de faux
   (`tests/pont-essai.js`, pages de `tests/`). **Aucun appel à Office.js dans `src/renderer/`.**
 - **Le renderer ne teste jamais la plateforme : il demande une CAPACITÉ** (`caps()`). Deux, et

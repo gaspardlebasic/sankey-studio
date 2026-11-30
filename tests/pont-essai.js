@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * `window.desktop` pour les BANCS ELECTRON (`tests/run.js`, `scripts/smoke.js`).
+ * `window.pont` pour les BANCS ELECTRON (`tests/run.js`, `scripts/smoke.js`).
  *
  * Ce n'est pas une coquille du produit : Sankey Studio est un complément Excel,
  * et son seul vrai pont est `src/addin/pont.ts`. Electron ne sert plus ici que
@@ -15,7 +15,7 @@
 
 const { contextBridge, ipcRenderer } = require("electron");
 
-contextBridge.exposeInMainWorld("desktop", {
+contextBridge.exposeInMainWorld("pont", {
   capacites: {
     excel: true,
     envoiAutomatique: true

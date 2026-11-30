@@ -1,5 +1,5 @@
 /**
- * Pont ONLYOFFICE — expose `window.desktop` pour que le renderer (src/renderer/editor.ts)
+ * Pont ONLYOFFICE — expose `window.pont` pour que le renderer (src/renderer/editor.ts)
  * fonctionne de manière transparente dans ONLYOFFICE Spreadsheet Editor.
  */
 
@@ -77,11 +77,11 @@ function construirePontOnlyOffice(nomFichier: string): PontOnlyOffice {
 }
 
 /**
- * Monte `window.desktop` avec le pont ONLYOFFICE.
+ * Monte `window.pont` avec le pont ONLYOFFICE.
  */
 export async function installerPontOnlyOffice(): Promise<{ pont: PontOnlyOffice; nomClasseur: string }> {
   const nomFichier = await nomDuClasseur();
   const pont = construirePontOnlyOffice(nomFichier);
-  (window as any).desktop = pont;
+  (window as any).pont = pont;
   return { pont, nomClasseur: nomFichier };
 }

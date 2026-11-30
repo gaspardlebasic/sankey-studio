@@ -124,14 +124,14 @@ produit `dist/addin` (le produit) et `dist/renderer` (l'éditeur nu, banc d'essa
 
 | Fichier | Rôle |
 |---|---|
-| `src/renderer/editor.ts` | L'éditeur : état, panneau, gestes, synchro, exports, undo/redo. Ne connaît d'Excel que `window.desktop`. |
+| `src/renderer/editor.ts` | L'éditeur : état, panneau, gestes, synchro, exports, undo/redo. Ne connaît d'Excel que `window.pont`. |
 | `src/renderer/engine.ts` | Moteur de rendu Sankey (porté du visuel Power BI) ; sert l'aperçu ET tous les exports. |
 | `src/renderer/types.ts` · `ui.ts` | Types du modèle et `SankeyOptions` ; surcouches (couleurs, menus). |
 | `src/renderer/depliage.ts` · `apercu-agrege.ts` · `devoilement.ts` · `sous-flux.ts` | ⊕ / ⊖ ; dessin à niveaux ; dévoilement ; survol du sous-flux. |
 | `src/renderer/export-pptx.ts` · `export-html.ts` · `filigrane.ts` · `src/visionneuse/` | Exports PowerPoint et HTML (et le code de la page exportée) ; marque BASIC. |
 | `src/shared/*.ts` | Règles pures, éprouvées en Node (qui les charge tel quel, cf. [tests.md](docs/regles/tests.md)) : `modele-excel` (**schéma du classeur, source unique**), `agregation`, `equilibrage`, `sous-flux`, `annees`. |
 | `src/addin/excel-office.ts` · `synchro.ts` | Adaptateur Office.js (lecture / écriture par nom d'en-tête) ; auto-écho et anti-rebond. |
-| `src/addin/pont.ts` · `pont-fenetre.ts` · `protocole.ts` · `courtier-volet.ts` | `window.desktop` du volet et de la fenêtre ; le tunnel ; cycle de vie de la fenêtre. |
+| `src/addin/pont.ts` · `pont-fenetre.ts` · `protocole.ts` · `courtier-volet.ts` | `window.pont` du volet et de la fenêtre ; le tunnel ; cycle de vie de la fenêtre. |
 | `src/addin/index.ts` · `fenetre.ts` · `date-build.ts` · `manifest*.xml` · `sonde.*` | Volet ; fenêtre ; date de construction ; manifestes ; sonde de mesure. |
 | `src/onlyoffice/` | Plugin ONLYOFFICE, même schéma (`modele-excel.ts`). |
 | `scripts/` · `tests/` | Installation, service, manifeste de production, cache, icône, smoke ; lanceur, bancs, suites. |
@@ -141,7 +141,7 @@ produit `dist/addin` (le produit) et `dist/renderer` (l'éditeur nu, banc d'essa
 - **Ne jamais dupliquer une règle dans le code** : schéma du classeur (`modele-excel.ts`), tri
   des lignes (`buildModelRows`), dessin agrégé (`apercu-agrege.ts`), coquille des surcouches
   (`ui.ts`) n'existent qu'une fois — une copie diverge sans qu'on le voie.
-- **Aucun appel à Office.js dans `src/renderer/`** : tout passe par `window.desktop` et `caps()`.
+- **Aucun appel à Office.js dans `src/renderer/`** : tout passe par `window.pont` et `caps()`.
 - **Décider sur ce qui est peint** (couches de d3, abscisses des nœuds), jamais sur les numéros
   de colonne : d3 tasse les couches.
 - **Un réglage nouveau doit laisser un diagramme d'avant au pixel près** (valeur `null` / défaut

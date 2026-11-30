@@ -12,7 +12,7 @@
 
     npm run serve   puis   http://localhost:8811/volet-essai.html
 
-  Il pose un faux `window.desktop` — les mêmes capacités que src/addin/pont.ts,
+  Il pose un faux `window.pont` — les mêmes capacités que src/addin/pont.ts,
   au-dessus d'un classeur en mémoire — AVANT le bundle, exactement comme le fait
   la vraie coquille. Ce qu'on vient y vérifier : le modèle vient du classeur (ni
   exemple ni cache local), le panneau ne propose pas de connecter un classeur,
@@ -68,7 +68,7 @@
 
   function copie(o) { return JSON.parse(JSON.stringify(o)); }
 
-  window.desktop = {
+  window.pont = {
     // Les mêmes capacités que src/addin/pont.ts.
     capacites: { excel: true, envoiAutomatique: true },
     nomClasseur: "flux lait essai.xlsx",

@@ -1,5 +1,5 @@
 /**
- * Pont Office.js — `window.desktop` tel que le VOLET le pose, au-dessus du
+ * Pont Office.js — `window.pont` tel que le VOLET le pose, au-dessus du
  * classeur ouvert. Le renderer (src/renderer/editor.ts) ne connaît que ce
  * contrat.
  *
@@ -168,7 +168,7 @@ export type Pont = ReturnType<typeof construirePont>;
 /* ------------------------------ montage ------------------------------ */
 
 /**
- * Pose `window.desktop` puis branche l'écoute du classeur. À appeler APRÈS
+ * Pose `window.pont` puis branche l'écoute du classeur. À appeler APRÈS
  * `Office.onReady` et AVANT `createApp` : le renderer lit ses capacités dès
  * son démarrage.
  *
@@ -181,7 +181,7 @@ export async function installerPont(): Promise<{ pont: Pont; nomClasseur: string
   const nomClasseur = await nomDuClasseur();
   const evenements = supporte(JEU_EVENEMENTS);
   const pont = construirePont(nomClasseur, evenements);
-  (window as any).desktop = pont;
+  (window as any).pont = pont;
 
   if (evenements) {
     // Une salve de frappes ne provoque qu'une relecture ; nos propres écritures

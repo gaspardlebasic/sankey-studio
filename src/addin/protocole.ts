@@ -6,7 +6,7 @@
  * `document.settings`. Le volet garde donc Office.js et devient **courtier** ;
  * la fenêtre, qui héberge l'éditeur, lui passe commande.
  *
- * CE QUI TRAVERSE, et c'est peu : quatre méthodes du contrat `window.desktop`
+ * CE QUI TRAVERSE, et c'est peu : quatre méthodes du contrat `window.pont`
  * (`readExcel`, `writeExcel`, `lireApparence`, `ecrireApparence`), un évènement
  * (« le classeur a changé ») et une poignée de main. Tout le reste — l'export
  * d'image, par exemple — reste local à la fenêtre : ces méthodes-là n'ont
@@ -144,7 +144,7 @@ export class Mandataire {
         this.accueilli = null;
     }
 
-    /** Un appel du contrat `window.desktop`, exécuté par le volet. */
+    /** Un appel du contrat `window.pont`, exécuté par le volet. */
     appeler(methode: string, ...args: unknown[]): Promise<unknown> {
         if (this.rompu) return Promise.reject(new Error(this.rompu));
         return new Promise((resoudre, rejeter) => {

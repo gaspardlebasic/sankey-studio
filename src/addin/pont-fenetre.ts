@@ -1,5 +1,5 @@
 /**
- * `window.desktop` vu depuis la FENÊTRE D'ÉDITION (phase 4).
+ * `window.pont` vu depuis la FENÊTRE D'ÉDITION (phase 4).
  *
  * La seconde implémentation du contrat, après `src/addin/pont.ts` (le volet) —
  * et de loin la plus mince : une fenêtre de dialogue Office n'a pas `Excel.run`,
@@ -75,13 +75,13 @@ function construirePontFenetre(mandataire: Mandataire, accueil: Accueil) {
 }
 
 /**
- * Poignée de main, puis `window.desktop`. À appeler après `Office.onReady` et
+ * Poignée de main, puis `window.pont`. À appeler après `Office.onReady` et
  * AVANT `createApp` — même règle d'ordre que dans le volet, pour la même
  * raison : les capacités sont lues au démarrage du renderer.
  */
 export async function installerPontFenetre(mandataire: Mandataire): Promise<Accueil> {
   const accueil = await mandataire.bonjour();
-  (window as any).desktop = construirePontFenetre(mandataire, accueil);
+  (window as any).pont = construirePontFenetre(mandataire, accueil);
   mandataire.surPousse((nom, donnee) => {
     if (nom === "excel" && rappelChangement) rappelChangement();
     if (nom === "progression" && rappelProgression && donnee) {

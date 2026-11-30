@@ -2,7 +2,7 @@
 /**
  * Tests du tunnel entre le volet et la fenêtre d'édition (phase 4) :
  *   - src/addin/protocole.ts    — poignée de main, appels, poussées, versions ;
- *   - src/addin/pont-fenetre.ts — le contrat `window.desktop` côté fenêtre.
+ *   - src/addin/pont-fenetre.ts — le contrat `window.pont` côté fenêtre.
  *
  * Ce qui est éprouvé ici, c'est ce qu'une fenêtre de dialogue Office impose et
  * que les deux autres ponts n'ont pas : le canal peut être branché en retard,
@@ -27,7 +27,7 @@ function bundler(entree, suffixe) {
   return require(sortie);
 }
 
-// pont-fenetre pose `window.desktop` : il lui faut un `window`.
+// pont-fenetre pose `window.pont` : il lui faut un `window`.
 global.window = global.window || {};
 
 const proto = bundler("src/addin/protocole.ts", "protocole");
@@ -287,7 +287,7 @@ await test("le contrat est posé avec les capacités du volet", async () => {
   const c = relier(fauxPont());
   const accueil = await pontFenetre.installerPontFenetre(c.mandataire);
   egal(accueil.nomClasseur, "Flux lait.xlsx", "la poignée de main a eu lieu");
-  const d = global.window.desktop;
+  const d = global.window.pont;
   egal(d.nomClasseur, "Flux lait.xlsx", "le nom du classeur est là avant createApp");
   egal(d.capacites.excel, true, "les capacités viennent du volet");
   egal(d.capacites.envoiAutomatique, true,
@@ -298,7 +298,7 @@ await test("une lecture traverse jusqu'au pont du volet", async () => {
   const pont = fauxPont();
   const c = relier(pont);
   await pontFenetre.installerPontFenetre(c.mandataire);
-  const r = await global.window.desktop.readExcel();
+  const r = await global.window.pont.readExcel();
   egal(r.ok, true, "la lecture aboutit");
   egal(r.data.hasLane, true, "hasLane survit au voyage — c'est la compat des vieux classeurs");
 });
@@ -308,7 +308,7 @@ await test("un tunnel qui expire rend un échec, il ne lève pas", async () => {
   pont.readExcel = () => new Promise(() => { /* jamais */ });
   const c = relier(pont, { delai: 20000 });
   await pontFenetre.installerPontFenetre(c.mandataire);
-  const promesse = global.window.desktop.readExcel();
+  const promesse = global.window.pont.readExcel();
   await c.horloge.avancer(20000);
   const r = await promesse;
   egal(r.ok, false, "l'éditeur reçoit un échec en bonne et due forme");
@@ -320,7 +320,7 @@ await test("une poussée du volet réveille le rappel du renderer", async () => 
   const c = relier(fauxPont());
   await pontFenetre.installerPontFenetre(c.mandataire);
   let reveils = 0;
-  global.window.desktop.onExcelChanged(() => reveils++);
+  global.window.pont.onExcelChanged(() => reveils++);
   c.courtier.pousser("excel");
   await respirer();
   egal(reveils, 1, "la modification faite dans Excel arrive jusqu'à l'éditeur");

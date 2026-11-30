@@ -585,7 +585,7 @@ export function createApp(root: HTMLElement): void {
     canvas = root.querySelector("#canvas") as unknown as SVGSVGElement;
     sidebar = root.querySelector("#sidebar") as HTMLElement;
     statusEl = root.querySelector("#status") as HTMLElement;
-    // Témoin des opérations Excel, à droite de la barre d'état (cf. desktop()).
+    // Témoin des opérations Excel, à droite de la barre d'état (cf. pont()).
     const barre = root.querySelector("#statusbar");
     if (barre) {
         excelOpEl = document.createElement("span");
@@ -608,7 +608,7 @@ export function createApp(root: HTMLElement): void {
     // Le modèle vient du classeur (amorcerDepuisClasseur), et de lui seul. Ni
     // cache local ni exemple — les envoyer dans le classeur de l'utilisatrice
     // détruirait ses tableaux.
-    excelPath = (desktop() && desktop().nomClasseur) || "Classeur Excel";
+    excelPath = (pont() && pont().nomClasseur) || "Classeur Excel";
 
     canvas.addEventListener("click", onApercuClick);
     // Survoler un nœud de l'aperçu peint son sous-flux sur le diagramme entier.
@@ -4702,7 +4702,7 @@ const DELAI_ENVOI_SAISIE = 2000;
 
 /** Range l'apparence dans le classeur (`document.settings`, docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.2). */
 function planifierEnregistrementApparence(): void {
-    const d = desktop();
+    const d = pont();
     if (!d || typeof d.ecrireApparence !== "function") return;
     clearTimeout(minuteurApparence);
     minuteurApparence = setTimeout(() => {
@@ -5118,8 +5118,8 @@ async function saveExport(
 
 /* ------------------------------ Excel ------------------------------ */
 
-function desktop(): any {
-    const brut = (window as any).desktop;
+function pont(): any {
+    const brut = (window as any).pont;
     if (!brut) return brut;
     if (brut !== pontBrut) {
         pontBrut = brut;
@@ -5328,7 +5328,7 @@ interface Capacites {
 const SANS_CAPACITE: Capacites = { excel: false, envoiAutomatique: false };
 
 function caps(): Capacites {
-    const d = desktop();
+    const d = pont();
     if (!d || !d.capacites) return SANS_CAPACITE;       // page web nue (npm run serve)
     return Object.assign({}, SANS_CAPACITE, d.capacites);
 }
@@ -5340,7 +5340,7 @@ function caps(): Capacites {
  * qui est ouvert, et c'est Office qui nous signale ses tableaux qui bougent.
  */
 function wireExcelWatchers(): void {
-    const d = desktop();
+    const d = pont();
     if (!d || !caps().excel) return;
     if (typeof d.onExcelChanged === "function") d.onExcelChanged(() => onExcelFileChanged());
     if (typeof d.onProgression === "function") d.onProgression(majProgressionEcriture);
@@ -5353,7 +5353,7 @@ function basename(p: string): string {
 /** Sens diagramme → Excel : écrit la structure (les valeurs saisies sont conservées). */
 async function pushToExcel(opts?: { silencieux?: boolean; valeursDejaLues?: boolean }): Promise<void> {
     const silencieux = !!(opts && opts.silencieux);
-    const d = desktop();
+    const d = pont();
     if (!d || !caps().excel) return;
     // Une écriture dure quelques millisecondes, mais l'utilisatrice continue
     // d'éditer pendant ce temps. On ne jette PAS la modification suivante, on la
@@ -5407,7 +5407,7 @@ async function pushToExcel(opts?: { silencieux?: boolean; valeursDejaLues?: bool
  * vide par-dessus les tableaux.
  */
 async function amorcerDepuisClasseur(): Promise<void> {
-    const d = desktop();
+    const d = pont();
     if (!d) return;
     if (typeof d.lireApparence === "function") {
         try {
@@ -5479,7 +5479,7 @@ async function amorcerDepuisClasseur(): Promise<void> {
 
 /** Sens Excel → App : remplace le diagramme par le contenu du classeur. */
 async function pullExcel(manual: boolean): Promise<void> {
-    const d = desktop();
+    const d = pont();
     if (!d || !excelPath) return;
 
     if (manual && dirtySinceSync) {
@@ -5538,7 +5538,7 @@ function majBoutonResync(): void {
  * travail-là — et hériter au passage de l'alerte qui dit une recopie défaite.
  */
 async function resynchroniser(): Promise<void> {
-    const d = desktop();
+    const d = pont();
     if (!d || !caps().excel) {
         setStatus("Aucun classeur joignable : rien à resynchroniser.");
         return;

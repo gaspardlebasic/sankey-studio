@@ -45,7 +45,7 @@ commandes : il découvre les `tests/*.test.js`, lance Electron comme il faut par
      rien).
    - Suites pures : `agregation`, `equilibrage`, `sous-flux`, `cache-excel`, `addin-onlyoffice`.
 5. **`tests/volet-essai.html`** (`npm run serve` puis `/volet-essai.html`) — le renderer **sous les
-   capacités du complément**, sans Excel : faux `window.desktop` au-dessus d'un classeur en
+   capacités du complément**, sans Excel : faux `window.pont` au-dessus d'un classeur en
    mémoire ; `window.__volet` donne le journal, l'apparence rangée et `modifierDansExcel()`. Pour
    l'amorce, la synchro automatique, le panneau.
 6. **`tests/fenetre-essai.html`** — volet courtier + **vraie** fenêtre d'édition dans un iframe

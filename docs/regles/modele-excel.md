@@ -77,5 +77,8 @@ ne jamais la dupliquer. Pur, sans Office.js, éprouvable en Node.
   **insère des colonnes entières** — au bord droit du tableau des liens avant de l'élargir (sinon
   il avalerait une colonne voisine de l'utilisatrice), et entre les deux tableaux pour garder une
   colonne vide (« Parent » + « ID parent » en demandent deux, les vieux classeurs n'en ont
-  qu'une). Insertion de colonnes entières autorisée par l'utilisatrice. ONLYOFFICE **lit** ces
-  colonnes mais ne les ajoute pas : son ajout écrit à l'aveugle et écraserait le tableau voisin.
+  qu'une). Insertion de colonnes entières autorisée par l'utilisatrice. ONLYOFFICE **lit**
+  « Parent » / « ID parent » mais ne les ajoute pas : son `ajouterColonnesManquantes`
+  (`src/onlyoffice/excel-onlyoffice.ts`) n'ajoute que « Couloir » et « Type », en écrivant
+  l'en-tête à l'aveugle à droite du tableau des nœuds — sans insérer de colonne, il prendrait
+  la colonne vide puis le tableau voisin.
