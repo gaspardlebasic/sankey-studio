@@ -1,6 +1,6 @@
 /**
  * Pont Office.js — `window.pont` tel que le VOLET le pose, au-dessus du
- * classeur ouvert. Le renderer (src/renderer/editor.ts) ne connaît que ce
+ * classeur ouvert. Le renderer (src/renderer/editeur/acces-pont.ts) ne connaît que ce
  * contrat.
  *
  * Ce que le complément ne fait PAS, et pourquoi (docs/archives/PLAN-COMPLEMENT-EXCEL.md §4) :

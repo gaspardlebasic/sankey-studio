@@ -1,5 +1,5 @@
 /**
- * Pont ONLYOFFICE — expose `window.pont` pour que le renderer (src/renderer/editor.ts)
+ * Pont ONLYOFFICE — expose `window.pont` pour que le renderer (src/renderer/editeur/acces-pont.ts)
  * fonctionne de manière transparente dans ONLYOFFICE Spreadsheet Editor.
  */
 

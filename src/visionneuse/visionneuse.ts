@@ -286,7 +286,7 @@ function demarrer(): void {
         if (filtre.length === precedent.length && filtre.every((x, i) => x === precedent[i])) return;
         /* Resserrer : le global s'efface (fantôme) pendant que le sous-flux
            grandit depuis ses bandes du survol. Desserrer : ce qui revient
-           apparaît en fondu. Même mécanique que l'aperçu (editor.ts). */
+           apparaît en fondu. Même mécanique que l'aperçu (editeur/apercu.ts). */
         const resserre = id !== null && filtre[filtre.length - 1] === id;
         const transition: Transition = {
             avant: instantane(svg!, cadres, resserre ? partsPeintes(svg!) : undefined),

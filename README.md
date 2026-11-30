@@ -124,7 +124,8 @@ AGENTS.md tient l'index.
 - `src/addin/` — le complément : volet, fenêtre d'édition, adaptateur Office.js, tunnel,
   manifestes, sonde.
 - `src/renderer/` — l'éditeur : `engine.ts` (rendu Sankey, porté du visuel Power BI),
-  `editor.ts` (état, interactions, panneau), `types.ts`, `ui.ts`, `index.html`, `styles.css`.
+  `editor.ts` (point d'entrée) et `editeur/` (état, canevas, panneau, synchro, exports), `types.ts`,
+  `ui.ts`, `index.html`, `styles.css`.
 - `src/shared/modele-excel.ts` — le schéma du classeur, source de vérité unique.
 - `tests/` — suites Node, bancs HTML, et les bancs Electron (Electron sert de navigateur
   pilotable, ce n'est pas le produit).

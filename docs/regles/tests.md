@@ -102,3 +102,5 @@ le mot-clé `export` (ou le code). Piège : les suites qui compilent un module T
 `esbuild` (`entryPoints: [...]`) sont invisibles pour knip ; un export que seul un tel test
 consomme porte la balise JSDoc `@luParTest <suite>` (exclue par `"tags"`) — aujourd'hui
 `DATE_BUILD` et `DECLENCHEUR_NOUS`. Vérifier par `grep` dans `tests/` avant de retirer un export.
+Autre piège : `export const B = A` (deux noms exportés pour une même valeur) est un « doublon » ;
+l'assumer par la balise JSDoc `@alias` sur `A` (cf. `NODE_H` / `PASSAGE_H` dans `editeur/placement.ts`).

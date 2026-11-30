@@ -30,7 +30,8 @@ import type {
 } from "../shared/modele-excel";
 
 /* ------------------------------ contrat ------------------------------ */
-/* Ces formes sont consommées telles quelles par le renderer (editor.ts).  */
+/* Ces formes sont consommées telles quelles par le renderer             */
+/* (src/renderer/editeur/synchro-classeur.ts).                           */
 
 interface NoeudExcel {
   id: string | null; name: string; column: number; title: string;
@@ -38,7 +39,7 @@ interface NoeudExcel {
   /**
    * La case « Ordre vertical d'affichage » était VIDE. Ce n'est pas l'ordre 0 :
    * c'est une ligne saisie à la main, à ranger à la suite de sa cellule (cf.
-   * resoudreOrdresExcel dans editor.ts).
+   * resoudreOrdresExcel dans src/renderer/editeur/synchro-classeur.ts).
    */
   orderAbsent?: boolean;
   /** Parent (niveaux d'agrégation) : l'ID d'abord, sinon le nom saisi à la main. */

@@ -54,7 +54,7 @@ ne jamais la dupliquer. Pur, sans Office.js, éprouvable en Node.
   l'éditeur n'est jamais réordonné.
 - **À placement égal, l'ordre du modèle tranche — jamais l'alphabet** : une liste saisie dans
   Excel garde l'ordre de ses lignes. Une case « Ordre vertical » **vide** n'est pas l'ordre 0 :
-  `lireDiagramme` la marque (`orderAbsent`), `resoudreOrdresExcel` (`editor.ts`) range la ligne
+  `lireDiagramme` la marque (`orderAbsent`), `resoudreOrdresExcel` (`editeur/synchro-classeur.ts`) range la ligne
   à la suite de sa cellule (colonne × couloir), puis l'écriture pose cet ordre.
 - **Colonnes facultatives** : `readDiagram` renvoie `hasLane`, `hasKind`, `hasParent`, `hasBio`.
   Si le classeur n'a pas la colonne, la réconciliation **garde** ce que l'app connaît au lieu

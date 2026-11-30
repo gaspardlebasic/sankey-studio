@@ -1,7 +1,7 @@
 # Placement : colonnes, ordre, couloirs, filières empilées, traversées
 
 > **Quand la lire** : avant de toucher à la mise en page — colonnes, ordre, couloirs, filières
-> empilées, liens traversants, marges (`engine.ts`, `layoutGrid` et voisins dans `editor.ts`).
+> empilées, liens traversants, marges (`engine.ts`, `layoutGrid` et voisins dans `editeur/placement.ts`).
 
 ## Colonnes et ordre
 

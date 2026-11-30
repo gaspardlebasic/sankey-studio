@@ -133,7 +133,7 @@ async function lireTableaux() {
     log("Colonnes nœuds : " + f.noeuds.cols.join(" | "));
     log("Colonnes liens : " + f.liens.cols.join(" | "));
 
-    // Compat des vieux classeurs : ExcelData.hasLane / hasKind (editor.ts:238)
+    // Compat des vieux classeurs : ExcelData.hasLane / hasKind (editeur/synchro-classeur.ts)
     var hasLane = f.noeuds.cols.indexOf("Couloir") >= 0;
     var hasKind = f.noeuds.cols.indexOf("Type") >= 0;
     log("hasLane = " + hasLane + " · hasKind = " + hasKind +

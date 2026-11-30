@@ -111,7 +111,7 @@ export class Mandataire {
 
     /**
      * Se présente au volet et attend ses capacités. Le renderer les lit de
-     * façon SYNCHRONE dès `createApp` (`editor.ts:caps`) : rien ne peut démarrer
+     * façon SYNCHRONE dès `createApp` (`editeur/acces-pont.ts:caps`) : rien ne peut démarrer
      * avant cette réponse. Le « bonjour » est répété, car rien ne garantit que
      * le volet écoutait déjà quand la fenêtre a fini de charger.
      */

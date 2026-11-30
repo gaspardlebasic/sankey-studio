@@ -1,7 +1,8 @@
 # Synchro et écriture dans Excel
 
 > **Quand la lire** : avant de toucher à l'écriture ou à la synchro (`excel-office.ts`,
-> `synchro.ts`, `pushToExcel` et voisins dans `editor.ts`). Tests : `addin-office`, `addin-synchro`.
+> `synchro.ts`, `pushToExcel` et voisins dans `src/renderer/editeur/synchro-classeur.ts`). Tests :
+> `addin-office`, `addin-synchro`.
 
 ## Les deux sens
 
