@@ -66,7 +66,11 @@ Sur un Excel sans `DialogApi 1.2`, l'éditeur reste dans le volet.
   **Couleur par lien** possible, sinon le lien prend celle de son nœud d'origine.
 - **Palette de la charte** : chaque champ couleur propose les 17 couleurs du design system
   (wheat, peach, buckwheat, …) en versions claire et foncée.
-- **Export image** : ⇩ PNG (2×) et ⇩ SVG, sur le fond transparent.
+- **Filigrane** : la marque BASIC s'affiche en bas à gauche du dessin, par défaut. La carte
+  **« Filigrane »** l'allume ou l'éteint et règle son opacité ; elle suit dans **tous les
+  exports** — PNG, SVG, PowerPoint et page HTML.
+- **Export image** : ⇩ PNG (2×) et ⇩ SVG, sur le fond transparent ; export **PowerPoint** et
+  **page HTML interactive**.
 - **Enregistrer** (Cmd+S) range l'**apparence** dans le classeur (`document.settings`). Le
   diagramme, lui, est déjà dans les tableaux.
 

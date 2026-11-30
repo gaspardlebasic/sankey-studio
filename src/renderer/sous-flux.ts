@@ -171,6 +171,9 @@ export function fantomeDuDessin(svg: SVGSVGElement): SVGGElement {
     fantome.setAttribute("pointer-events", "none");
     const garde = (el: Element): boolean => {
         if (el.classList.contains(CLASSE_CALQUE)) return false;
+        // Le filigrane est le même des deux côtés du filtre : le recopier dans
+        // le fantôme le ferait s'effacer puis revenir sous le nouveau dessin.
+        if (el.matches("[data-filigrane]")) return false;
         if (el.matches("rect[data-id], rect[data-outline-for], g[data-label-for], .link-value")) {
             return el.classList.contains(CLASSE_ETEINT);
         }

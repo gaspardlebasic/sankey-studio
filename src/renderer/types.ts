@@ -392,6 +392,17 @@ export interface SankeyOptions {
         marginRight: number;
     };
     /**
+     * Marque BASIC posée en filigrane dans le coin bas gauche du dessin.
+     *
+     * Elle naît avec le dessin (moteur), donc l'aperçu, les exports PNG / SVG /
+     * PowerPoint et la page HTML la portent tous. Le tracé est gravé dans
+     * `filigrane.ts` : aucune image liée ne manquerait dans un fichier exporté.
+     */
+    filigrane: {
+        show: boolean;
+        opacity: number; // 0..100
+    };
+    /**
      * Dimensions du canevas d'export, **une par combinaison de filières
      * affichées**. Un diagramme de trois filières n'a pas la forme du même
      * diagramme réduit à une seule : la taille qui lui va se règle une fois,
@@ -533,6 +544,12 @@ export function defaultOptions(): SankeyOptions {
             marginBottom: 0,
             marginLeft: 0,
             marginRight: 0
+        },
+        // Allumé d'emblée : la marque fait partie de la visualisation demandée,
+        // et le réglage est là pour qui veut l'éteindre.
+        filigrane: {
+            show: true,
+            opacity: 30
         },
         exportation: {
             tailles: {}

@@ -2748,7 +2748,8 @@ test("marges du graphique : le haut décale le rendu", "complexe", async p => {
     const hautDuRendu = async () => {
       document.querySelectorAll('#toolbar .segmented .seg')[1].click();
       await sleep(300);
-      const g = document.querySelector('#canvas > g');
+      // Le groupe du dessin, pas le filigrane posé devant lui.
+      const g = document.querySelector('#canvas > g:not([data-filigrane])');
       const m = (g.getAttribute('transform') || 'translate(0,0)').match(/translate\\(0,([-\\d.]+)\\)/);
       document.querySelectorAll('#toolbar .segmented .seg')[0].click();
       await sleep(150);
@@ -4054,7 +4055,8 @@ test("export : « Taille de la fenêtre » rend ce qui est à l'écran, marges c
       const doc = new DOMParser().parseFromString(texte, 'image/svg+xml');
       // Le fichier n'a pas de géométrie peinte à interroger : l'abscisse d'un
       // nœud s'y lit dans le groupe qui porte les marges, translation comprise.
-      const g = doc.documentElement.querySelector('g[transform]');
+      // Le premier groupe transformé est le filigrane : on l'écarte.
+      const g = doc.documentElement.querySelector('g[transform]:not([data-filigrane])');
       const tx = Number((g.getAttribute('transform').match(/translate\\(([-\\d.]+)/) || [])[1]);
       const fichier = {
         width: Number(doc.documentElement.getAttribute('width')),
@@ -4228,6 +4230,247 @@ test("export : le fichier prend le nom des filières affichées", "complexe", as
        "une seule filière affichée donne son nom au fichier");
   egal(sansDate(r.deux), "Blé tendre - Lentilles.png",
        "deux filières affichées se retrouvent toutes les deux dans le nom");
+});
+
+test("filigrane : la marque se peint en bas à gauche, et le réglage l'éteint", "complexe", async p => {
+  // La fixture n'a pas de réglage `filigrane` : c'est aussi l'épreuve de
+  // compatibilité — un projet d'avant reçoit le défaut (allumé, opacité 30).
+  const r = await p(`
+    await versApercu();
+    const svg = document.querySelector('#canvas');
+    const marque = () => svg.querySelector('[data-filigrane]');
+    const g = marque();
+    if (!g) throw new Error('filigrane absent de l aperçu');
+    const cadre = () => {
+      const sr = svg.getBoundingClientRect();
+      const br = marque().getBoundingClientRect();
+      return { gauche: br.left - sr.left, bas: sr.bottom - br.bottom,
+               largeurRelative: br.width / sr.width };
+    };
+    const c0 = cadre();
+    const avant = {
+      // Le fond, puis la marque, puis le dessin : elle passe SOUS les rubans.
+      rang: [...svg.children].indexOf(g),
+      gauche: c0.gauche, bas: c0.bas, largeurRelative: c0.largeurRelative,
+      opacite: g.getAttribute('fill-opacity'),
+      clics: g.getAttribute('pointer-events'),
+      traces: g.querySelectorAll('path').length
+    };
+    await cocher('Filigrane', 'Afficher la marque BASIC en bas à gauche');
+    const champsEteint = [...(await carteDuPanneau('Filigrane')).querySelectorAll('.field span')]
+      .map(s => s.textContent.trim());
+    const eteint = { peint: !!marque(), champs: champsEteint };
+    await cocher('Filigrane', 'Afficher la marque BASIC en bas à gauche');
+    const champsAllume = [...(await carteDuPanneau('Filigrane')).querySelectorAll('.field span')]
+      .map(s => s.textContent.trim());
+    await reglerCarte('Filigrane', 'Opacité', '55');
+    const c1 = cadre();
+    // Par filière : une seule marque pour la page, pas une par diagramme.
+    await basculerFiliere('Blé tendre');
+    await cocher('Empilement par filière', 'Un Sankey par filière');
+    const empile = {
+      marques: document.querySelectorAll('#canvas [data-filigrane]').length,
+      dessins: document.querySelectorAll('#canvas > g').length - 1
+    };
+    await cocher('Empilement par filière', 'Un Sankey par filière');
+    await basculerFiliere('Blé tendre');
+    return { avant, eteint, champsAllume, empile,
+             rallume: { peint: !!marque(),
+                        opacite: marque() ? marque().getAttribute('fill-opacity') : null,
+                        bas: c1.bas } };
+  `);
+  egal(r.avant.rang, 1, "la marque vient juste après le fond, donc sous le dessin");
+  attendu(Math.abs(r.avant.gauche - 16) < 2,
+    `elle est à 16 px du bord gauche (obtenu ${r.avant.gauche.toFixed(1)})`);
+  attendu(Math.abs(r.avant.bas - 16) < 2,
+    `et à 16 px du bas (obtenu ${r.avant.bas.toFixed(1)})`);
+  attendu(r.avant.largeurRelative > 0.1 && r.avant.largeurRelative < 0.25,
+    `elle occupe une part raisonnable de la largeur (${r.avant.largeurRelative.toFixed(3)})`);
+  egal(r.avant.opacite, "0.3", "l'opacité par défaut la fond dans le fond");
+  egal(r.avant.clics, "none", "elle ne mange aucun clic");
+  egal(r.avant.traces, 7, "les sept tracés de la marque sont peints");
+  egal(r.eteint.peint, false, "décocher le réglage la retire du dessin");
+  attendu(!r.eteint.champs.includes("Opacité"),
+    `l'opacité disparaît avec la marque (champs : ${r.eteint.champs.join(', ')})`);
+  attendu(r.champsAllume.includes("Opacité"),
+    `recocher fait revenir le réglage d'opacité (champs : ${r.champsAllume.join(', ')})`);
+  egal(r.rallume.peint, true, "recocher la fait revenir");
+  egal(r.rallume.opacite, "0.55", "l'opacité réglée est bien celle qui est peinte");
+  attendu(Math.abs(r.rallume.bas - 16) < 2, "régler l'opacité ne déplace pas la marque");
+  egal(r.empile.marques, 1, "en mode « un Sankey par filière », une seule marque pour la page");
+  egal(r.empile.dessins, 2, "et les deux diagrammes empilés sont bien là");
+});
+
+test("filigrane : l'export SVG le porte, et le PNG le rastérise", "complexe", async p => {
+  const r = await p(`
+    await versApercu();
+    const c = capterExport();
+    let svg;
+    try {
+      await ouvrirMenuExport('SVG');
+      await choisirDansMenu('Taille de la fenêtre');
+      const texte = await c.fichiers[0].blob.text();
+      const doc = new DOMParser().parseFromString(texte, 'image/svg+xml');
+      const g = doc.querySelector('[data-filigrane]');
+      const tr = g ? (g.getAttribute('transform') || '') : '';
+      const m = tr.match(/translate\\(([-\\d.]+),([-\\d.]+)\\) scale\\(([-\\d.]+)\\)/);
+      const W = Number(doc.documentElement.getAttribute('width'));
+      const H = Number(doc.documentElement.getAttribute('height'));
+      const k = m ? Number(m[3]) : 0;
+      svg = {
+        present: !!g,
+        traces: g ? g.querySelectorAll('path').length : 0,
+        opacite: g ? g.getAttribute('fill-opacity') : null,
+        gauche: m ? Number(m[1]) : null,
+        bas: m ? H - (Number(m[2]) + 300 * k) : null,
+        largeur: 1400 * k, W, H
+      };
+      // Deux PNG identiques au réglage près : leur différence EST le filigrane.
+      await ouvrirMenuExport('PNG');
+      await choisirDansMenu('Taille de la fenêtre');
+      await cocher('Filigrane', 'Afficher la marque BASIC en bas à gauche');
+      await ouvrirMenuExport('PNG');
+      await choisirDansMenu('Taille de la fenêtre');
+    } finally { c.rendre(); }
+
+    const charger = blob => new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = () => res(img);
+        img.onerror = () => rej(new Error('PNG illisible'));
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(blob);
+    });
+    const ctxDe = img => {
+      const cv = document.createElement('canvas');
+      cv.width = img.naturalWidth;
+      cv.height = img.naturalHeight;
+      cv.getContext('2d').drawImage(img, 0, 0);
+      return cv.getContext('2d');
+    };
+    const avec = ctxDe(await charger(c.fichiers[1].blob));
+    const sans = ctxDe(await charger(c.fichiers[2].blob));
+    // Le PNG est rastérisé au double : la boîte du filigrane l'est aussi.
+    const echelle = avec.canvas.width / svg.W;
+    const hauteurMarque = svg.largeur * 300 / 1400;
+    const zone = {
+      x: Math.max(0, Math.round((svg.gauche - 3) * echelle)),
+      y: Math.max(0, Math.round((svg.H - svg.bas - hauteurMarque - 3) * echelle)),
+      w: Math.min(avec.canvas.width, Math.round((svg.largeur + 6) * echelle)),
+      h: Math.min(avec.canvas.height, Math.round((hauteurMarque + 6) * echelle))
+    };
+    const a = avec.getImageData(zone.x, zone.y, zone.w, zone.h).data;
+    const b = sans.getImageData(zone.x, zone.y, zone.w, zone.h).data;
+    let differents = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1])
+              + Math.abs(a[i + 2] - b[i + 2]) + Math.abs(a[i + 3] - b[i + 3]);
+      if (d > 24) differents++;
+    }
+    return { svg, zone, echelle,
+             taillePng: { w: avec.canvas.width, h: avec.canvas.height },
+             differents };
+  `);
+  egal(r.svg.present, true, "le SVG exporté porte la marque");
+  egal(r.svg.traces, 7, "avec ses sept tracés");
+  egal(r.svg.opacite, "0.3", "et l'opacité du réglage");
+  attendu(Math.abs(r.svg.gauche - 16) < 0.5, `elle part à 16 px du bord gauche (${r.svg.gauche})`);
+  attendu(Math.abs(r.svg.bas - 16) < 0.5, `et se termine à 16 px du bas (${r.svg.bas})`);
+  egal(r.echelle, 2, "le PNG est bien rastérisé au double");
+  attendu(r.differents > 500,
+    `le PNG avec marque diffère du PNG sans marque dans son coin bas gauche `
+    + `(${r.differents} pixels sur ${r.zone.w} × ${r.zone.h})`);
+});
+
+test("filigrane : l'export PowerPoint et la page HTML le portent aussi", "complexe", async p => {
+  const r = await p(`
+    await versApercu();
+    const c = capterExport();
+    try {
+      await ouvrirMenuExport('PPT');
+      await choisirDansMenu('Diapositive 16:9');
+      await sleep(1500);
+      [...document.querySelectorAll('#toolbar button')]
+        .find(b => b.textContent.includes('HTML')).click();
+      await sleep(700);
+    } finally { c.rendre(); }
+
+    // .pptx : zip stocké, lu à la main comme le test de dévoilement.
+    const buf = new Uint8Array(await c.fichiers[0].blob.arrayBuffer());
+    const dv = new DataView(buf.buffer);
+    const fichiers = {};
+    let o = 0;
+    while (o + 4 <= buf.length && dv.getUint32(o, true) === 0x04034b50) {
+      const taille = dv.getUint32(o + 18, true);
+      const ln = dv.getUint16(o + 26, true), le = dv.getUint16(o + 28, true);
+      const nom = new TextDecoder().decode(buf.subarray(o + 30, o + 30 + ln));
+      const debut = o + 30 + ln + le;
+      fichiers[nom] = buf.subarray(debut, debut + taille);
+      o = debut + taille;
+    }
+    const xml = nom => new DOMParser().parseFromString(
+      new TextDecoder().decode(fichiers[nom]), 'application/xml');
+    const P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+    const slide = xml('ppt/slides/slide1.xml');
+    const rels = xml('ppt/slides/_rels/slide1.xml.rels');
+    const cibles = {};
+    [...rels.getElementsByTagName('Relationship')].forEach(x =>
+      cibles[x.getAttribute('Id')] = x.getAttribute('Target'));
+    const pics = [...slide.getElementsByTagNameNS(P, 'pic')].map(pic => ({
+      nom: pic.getElementsByTagNameNS(P, 'cNvPr')[0].getAttribute('name'),
+      media: 'ppt/' + cibles[pic.getElementsByTagNameNS(
+        'http://schemas.microsoft.com/office/drawing/2016/SVG/main', 'svgBlip')[0]
+        .getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')
+        ].replace('../', '')
+    }));
+    const fond = pics.find(x => x.nom === 'Fond');
+    const docFond = new DOMParser().parseFromString(
+      new TextDecoder().decode(fichiers[fond.media]), 'image/svg+xml');
+    const gFond = docFond.querySelector('[data-filigrane]');
+    const tr = gFond ? (gFond.getAttribute('transform') || '') : '';
+    const m = tr.match(/translate\\(([-\\d.]+),([-\\d.]+)\\) scale\\(([-\\d.]+)\\)/);
+    const H = Number(docFond.documentElement.getAttribute('height'));
+
+    // Page HTML : le vrai dessin, dans une iframe comme les autres tests.
+    const html = await c.fichiers[1].blob.text();
+    const cadre = document.createElement('iframe');
+    cadre.style.cssText = 'position:fixed;left:0;top:0;width:900px;height:600px;';
+    document.body.appendChild(cadre);
+    cadre.srcdoc = html;
+    await new Promise(res => cadre.onload = res);
+    await sleep(350);
+    const d = cadre.contentDocument;
+    const svgHtml = d.getElementById('diagramme');
+    const gHtml = svgHtml.querySelector('[data-filigrane]');
+    let htmlBox = null;
+    if (gHtml) {
+      const sr = svgHtml.getBoundingClientRect();
+      const br = gHtml.getBoundingClientRect();
+      htmlBox = { gauche: br.left - sr.left, bas: sr.bottom - br.bottom,
+                  traces: gHtml.querySelectorAll('path').length };
+    }
+    cadre.remove();
+    await versEdition();
+    return {
+      fond: { nom: fond ? fond.nom : null, present: !!gFond,
+              traces: gFond ? gFond.querySelectorAll('path').length : 0,
+              bas: m ? H - (Number(m[2]) + 300 * Number(m[3])) : null },
+      html: { present: !!gHtml, box: htmlBox }
+    };
+  `);
+  egal(r.fond.nom, "Fond", "le filigrane vit dans le calque « Fond », visible d'emblée");
+  egal(r.fond.present, true, "le SVG de ce calque porte la marque");
+  egal(r.fond.traces, 7, "avec ses sept tracés");
+  attendu(Math.abs(r.fond.bas - 16) < 0.5,
+    `et il est posé à 16 px du bas de la diapositive (${r.fond.bas})`);
+  egal(r.html.present, true, "la page HTML dessine la marque");
+  egal(r.html.box ? r.html.box.traces : 0, 7, "avec ses sept tracés");
+  attendu(r.html.box && Math.abs(r.html.box.gauche - 16) < 2,
+    `dans le coin bas gauche (gauche : ${r.html.box ? r.html.box.gauche : 'absente'})`);
+  attendu(r.html.box && Math.abs(r.html.box.bas - 16) < 2,
+    `à 16 px du bas (bas : ${r.html.box ? r.html.box.bas : 'absent'})`);
 });
 
 test("export : deux exports du même diagramme ne proposent jamais le même nom", "complexe", async p => {

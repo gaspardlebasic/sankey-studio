@@ -1099,6 +1099,36 @@ réparer un `tsc` qui a fait échouer la publication. Pour republier l'arbre de 
   dans le classeur, rien d'autre : le diagramme, lui, vit déjà dans les tableaux. Ni « Enregistrer
   sous… » ni « Ouvrir » : il n'y a pas de fichier projet. Ni diagramme d'exemple : un modèle qui
   ne viendrait pas du classeur finirait par l'écraser.
+- **Filigrane : la marque BASIC, en bas à gauche du dessin** (demandé le 2026-11-30). Le tracé
+  est **gravé** dans `src/renderer/filigrane.ts` (les sept tracés du SVG de la maison,
+  repère 1400 × 300) et non lu dans un fichier : chaque export embarque sa propre copie du
+  dessin, une image liée manquerait ailleurs. Les chemins sont repris **tels quels** — ne pas
+  les redessiner.
+  - **Peint par le MOTEUR** (`renderSankey`, `renderSankeyGroups`), juste après le fond et
+    **avant le diagramme** : c'est un filigrane, il passe sous les rubans. Conséquence — tous
+    les chemins de dessin le reçoivent sans y penser : aperçu, exports **PNG, SVG, PowerPoint**
+    et **page HTML**. Il ne peut pas manquer à l'un d'eux, et il n'y en a **qu'un par canevas**
+    en mode « un Sankey par filière ».
+  - Place et taille : marge fixe de 16 px, largeur = 16 % du canevas bornée à 72…260 px, donc
+    la même marque à l'échelle de l'aperçu et de l'export. Un `<rect fill="none">` au repère de
+    la marque lui donne **sa** boîte : sans lui, la boîte mesurée est celle des glyphes, qui
+    commencent à 51,8 unités du bord. `pointer-events: none` : elle ne mange aucun clic du
+    canevas.
+  - Réglage `options.filigrane = { show, opacity }`, **allumé par défaut** (opacité 30) — c'est
+    la marque demandée sur la visualisation, et le réglage sert à l'éteindre. Carte
+    **« Filigrane »** : la case, puis l'opacité — **le champ disparaît quand la marque est
+    éteinte** (un réglage sans effet ne reste pas à l'écran). `normaliserFiligrane` complète une
+    apparence d'avant (défaut allumé) et refuse un `"false"` textuel ou une opacité non
+    numérique.
+  - Dans l'**export PowerPoint**, la marque est dans le calque **« Fond »** : visible d'emblée,
+    elle n'apparaît pas au clic. Le fantôme du filtre de sous-flux l'**écarte**
+    (`fantomeDuDessin` la reconnaît à `[data-filigrane]`) : recopiée, elle s'effacerait puis
+    reviendrait sous le nouveau dessin.
+  - Tests `tests/run.js` : « filigrane : la marque se peint… » (position, 7 tracés, sous le
+    dessin, réglage et opacité, une seule marque par filière), « … l'export SVG le porte, et le
+    PNG le rastérise » (deux PNG identiques au réglage près : leur **différence** est la marque,
+    comptée en pixels dans son coin) et « … PowerPoint et page HTML ». Mutation vérifiée : retirer
+    `poserFiligrane` de `renderSankeyGroups` fait échouer le test du mode par filière.
 - **Export : la taille se demande, elle ne se devine pas.** Les boutons PNG et SVG n'exportent
   plus au clic — ils ouvrent un menu (`ouvrirMenuExport`, `openMenuPopover` dans `ui.ts`) à deux
   lignes : **« Taille de la fenêtre »** et **« Dimensions personnalisées »**. Les deux annoncent leurs dimensions **en chiffres** :
@@ -1195,14 +1225,14 @@ réparer un `tsc` qui a fait échouer la publication. Pour republier l'arbre de 
   construction, et il était celui de l'écriture du code (on exportait en premier, on réglait les
   nœuds en sixième). L'ordre retenu va de ce qu'on dessine à la page qui le porte :
   **Nœuds → Produits → Industries → Liens → Colonnes → Couloirs → Empilement par filière →
-  Cadre du graphique → Dévoilement**. Le dévoilement est un comportement de présentation, pas
-  une matière du dessin : il ferme la marche, après le cadre.
+  Cadre du graphique → Filigrane → Dévoilement**. Le dévoilement est un comportement de
+  présentation, pas une matière du dessin : il ferme la marche, après le filigrane.
   - **Colonnes avant Couloirs**, comme dans le panneau d'un nœud sélectionné (*Colonne*, puis
     *Couloir*, puis *Ordre vertical*) : la colonne existe toujours, le couloir est facultatif.
   - **Produits avant Industries**, l'ordre de `NODE_KINDS` et donc de la liste « Type ». Une
     carte et une liste qui se contredisent, ça se remarque.
   - **Ne pas imbriquer les cartes.** Toutes naissent repliées : le panneau est déjà une liste de
-    neuf titres. Imbriquer « Produits » dans « Nœuds » coûterait un clic de plus sans économiser
+    dix titres. Imbriquer « Produits » dans « Nœuds » coûterait un clic de plus sans économiser
     une ligne à l'écran.
   - **« Empilement par filière »** et non « Filières empilées » : le panneau porte déjà, plus
     haut, « Filières affichées ». Deux intitulés qui commencent pareil, dans la même colonne, et

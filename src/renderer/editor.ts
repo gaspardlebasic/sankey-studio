@@ -3463,6 +3463,7 @@ function buildAppearance(): DocumentFragment {
     frag.appendChild(carteCouloirs(rr));
     frag.appendChild(carteFilieres(rr));
     frag.appendChild(carteCadre());
+    frag.appendChild(carteFiligrane());
     frag.appendChild(carteDevoilement());
 
     return frag;
@@ -3942,6 +3943,41 @@ function carteCadre(): HTMLElement {
 }
 
 /**
+ * « Filigrane » : la marque BASIC dans le coin bas gauche du dessin.
+ *
+ * Un interrupteur et une opacité, pas davantage : la marque est un repère de
+ * propriété, pas une matière du diagramme. Elle est peinte par le MOTEUR
+ * (`src/renderer/filigrane.ts`), donc l'aperçu et tous les exports — PNG, SVG,
+ * PowerPoint, page HTML — la portent sans qu'aucun ait à y penser.
+ *
+ * L'opacité disparaît quand la marque est éteinte : un réglage sans effet ne
+ * reste pas à l'écran (même règle que le champ des chiffres significatifs).
+ */
+function carteFiligrane(): HTMLElement {
+    const b = card("Filigrane", false);
+    const f = options.filigrane;
+    b.appendChild(checkField("Afficher la marque BASIC en bas à gauche", f.show, v => {
+        f.show = v;
+        render();
+        persist();
+        buildSidebar();
+    }));
+    if (f.show) {
+        b.appendChild(rangeField("Opacité", f.opacity, 0, 100, v => {
+            f.opacity = v;
+            render();
+            persist();
+        }));
+    }
+    b.appendChild(hint(
+        "La marque est peinte avec le dessin, en bas à gauche du canevas : elle "
+        + "apparaît dans l'aperçu et dans tous les exports (PNG, SVG, PowerPoint, "
+        + "HTML). L'opacité la fond dans le fond blanc."
+    ));
+    return b.parentElement as HTMLElement;
+}
+
+/**
  * « Dévoilement » : montrer les colonnes une à une. Désactivé par défaut —
  * un diagramme qu'on ouvre doit se voir entier. L'aperçu part des deux
  * premières colonnes ; les flèches ← / → (et les deux boutons de la barre
@@ -4319,6 +4355,7 @@ function applyProject(p: ProjectFile): void {
     normaliserExport();
     normaliserCadre();
     normaliserDevoilement();
+    normaliserFiligrane();
     // Le compteur du fichier n'est jamais cru sur parole : on prend le plus grand
     // entre lui et le maximum réellement utilisé.
     idCounter = Math.max(p.idCounter || 0, guessCounter());
@@ -4435,6 +4472,22 @@ function normaliserCadre(): void {
  */
 function normaliserDevoilement(): void {
     options.devoilement = { show: options.devoilement?.show === true };
+}
+
+/**
+ * Le filigrane est venu après les premières apparences : un projet d'avant n'en
+ * a pas, et le défaut s'applique (allumé, opacité 30). Un JSON retouché à la
+ * main ne doit pas pouvoir y mettre `"false"` — qui serait vrai — ni une
+ * opacité non numérique, que `fill-opacity` rendrait invalide.
+ */
+function normaliserFiligrane(): void {
+    const d = defaultOptions().filigrane;
+    const relu = (options.filigrane || {}) as Partial<SankeyOptions["filigrane"]>;
+    const o = Number(relu.opacity);
+    options.filigrane = {
+        show: typeof relu.show === "boolean" ? relu.show : d.show,
+        opacity: isFinite(o) ? Math.min(100, Math.max(0, o)) : d.opacity
+    };
 }
 
 /**
@@ -4610,6 +4663,7 @@ function appliquerApparence(json: string): void {
     normaliserExport();
     normaliserCadre();
     normaliserDevoilement();
+    normaliserFiligrane();
     idCounter = Math.max(a.idCounter || 0, idCounter);
     hiddenFilieres = new Set(a.hiddenFilieres || []);
     deplies = new Set(Array.isArray(a.deplies) ? a.deplies : []);

@@ -9,6 +9,7 @@ import {
     texteAffiche, partBio, diviseurDe, FormatValeurNoeud, defaultFormatValeurNoeud,
     FlecheLiens, defaultFleches
 } from "./types";
+import { poserFiligrane } from "./filigrane";
 
 interface ENode {
     id: string;
@@ -232,6 +233,9 @@ export function renderSankey(
         return;
     }
 
+    // Après le fond, avant le dessin : un filigrane passe sous les rubans.
+    poserFiligrane(svgEl, opt, width, height);
+
     const m = margesDuCadre(opt, width, height);
     drawSankey(
         svg.append("g").attr("transform", `translate(${m.gauche},${m.haut})`),
@@ -334,6 +338,9 @@ export function renderSankeyGroups(
 
     const utiles = groupes.filter(g => g.model.nodes.length && g.model.links.length);
     if (!utiles.length) return;
+
+    // Une seule marque pour toute la page empilée, pas une par filière.
+    poserFiligrane(svgEl, opt, width, height);
 
     /* Grille de colonnes COMMUNE à tous les diagrammes : sans elle, chacun
        répartit ses propres colonnes sur toute la largeur et la colonne 3 d'une
