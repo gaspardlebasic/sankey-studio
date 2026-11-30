@@ -12,10 +12,12 @@ import {
     selectField, subhead, textField
 } from "./champs";
 import { buildSidebar } from "./panneau";
+import { couloirs, laneTitle, setLaneTitle } from "../placement";
+import { render } from "../rendu";
 import { persist } from "../synchro-classeur";
 import {
-    couloirs, laneTitle, libelleFilieresAffichees, oublierTaillePersonnalisee,
-    reglerTaillePersonnalisee, render, setLaneTitle, setStatus, taillePersonnalisee
+    libelleFilieresAffichees, oublierTaillePersonnalisee, reglerTaillePersonnalisee, setStatus,
+    taillePersonnalisee
 } from "../../editor";
 
 /**

@@ -4,14 +4,14 @@
 
 import { FlowNode, kindOf } from "../../types";
 import { hierarchie, PREFIXE_RESTE, projeter } from "../../../shared/agregation";
+import { editNodeName } from "../edition-en-place";
 import { etat } from "../etat";
 import { field, readonly, selectField, subhead } from "./champs";
 import { buildSidebar } from "./panneau";
+import { descendantsDe, enPlan, laneOf, renumeroterEnPlan } from "../placement";
+import { render } from "../rendu";
 import { persist, planifierEnregistrementApparence } from "../synchro-classeur";
-import {
-    descendantsDe, editNodeName, enPlan, formatValue, laneOf, newId, nodeById, render,
-    renumeroterEnPlan, select, setStatus, setView, snapshot
-} from "../../editor";
+import { formatValue, newId, nodeById, select, setStatus, setView, snapshot } from "../../editor";
 
 /* ------------------- niveaux d'agrégation : le panneau ------------------- */
 

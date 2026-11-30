@@ -7,7 +7,8 @@
 import { defaultOptions, FlowLink, FlowModel, SankeyOptions } from "../types";
 import type { Cadre } from "../../shared/agregation";
 import type { Instantane } from "../depliage";
-import type { DragState, Escale, LinkDragState } from "../editor";
+import type { DragState, LinkDragState } from "./interactions";
+import type { Escale } from "./placement";
 
 export type View = "edit" | "preview";
 

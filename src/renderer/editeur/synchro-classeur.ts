@@ -9,15 +9,16 @@ import { FlowLink, FlowNode, NodeKind, partBio } from "../types";
 import { alignerSurParents } from "../../shared/agregation";
 import { anneeDeLien, cleLienAnnee } from "../../shared/annees";
 import { caps, majProgressionEcriture, pont } from "./acces-pont";
+import { anneeRetenue } from "./apercu";
 import { dom, etat } from "./etat";
 import { signalerRemplissage } from "./panneau/alertes";
 import { buildSidebar, saisieEnCours } from "./panneau/panneau";
+import { laneOf, NODE_H, NODE_W, renumeroterEnPlan } from "./placement";
 import {
     appliquerApparence, appliquerCouleursDeLiens, guessCounter, serialiserApparence
 } from "./projet";
-import {
-    anneeRetenue, laneOf, newId, NODE_H, NODE_W, render, renumeroterEnPlan, setStatus
-} from "../editor";
+import { render } from "./rendu";
+import { newId, setStatus } from "../editor";
 
 let syncedNodeIds = new Set<string>();
 let syncedLinkIds = new Set<string>();

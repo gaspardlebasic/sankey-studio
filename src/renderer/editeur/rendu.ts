@@ -1,0 +1,81 @@
+// render() : refait le dessin selon la vue — l'aperçu Sankey ou la grille
+// d'édition. Tout changement du modèle ou d'un réglage finit ici.
+
+import { animerTransition, instantane, Instantane } from "../depliage";
+import { appliquerDevoilement, nombreDeColonnes } from "../devoilement";
+import { poserFantome } from "../sous-flux";
+import {
+    bornerColonnes, dessinerApercu, majAnnee, majDevoilement, majNiveaux, majSousFlux,
+    marquerSelectionApercu, poserCommandesApercu
+} from "./apercu";
+import { renderEditor } from "./canevas";
+import { dom, etat } from "./etat";
+import { layoutGrid, NODE_W, nodeH, PASSAGE_H } from "./placement";
+import { viewNodes } from "../editor";
+
+/* ----------------------------- rendu ------------------------------- */
+
+export function render(): void {
+    const wrap = dom.canvas.parentElement as HTMLElement;
+    const visW = Math.max(1, wrap.clientWidth);
+    const visH = Math.max(1, wrap.clientHeight);
+    // Un ⊕ / ⊖ vient d'être cliqué : on relève l'ancien dessin pour l'animer.
+    // Un filtre de sous-flux vient d'être posé ou défait : relevé fait d'avance.
+    const filtre = etat.view === "preview" ? etat.transitionFiltre : null;
+    etat.transitionFiltre = null;
+    const avant: Instantane | null = filtre ? filtre.avant
+        : etat.animerProchainRendu && etat.view === "preview"
+        && dom.canvas.classList.contains("apercu") ? instantane(dom.canvas, etat.derniersCadres) : null;
+    etat.animerProchainRendu = false;
+    while (dom.canvas.firstChild) dom.canvas.removeChild(dom.canvas.firstChild);
+    // Le survol était peint sur l'ancien dessin : il part avec lui.
+    dom.canvas.classList.remove("survol-sous-flux");
+    etat.survolSousFlux = null;
+
+    dom.canvas.classList.toggle("apercu", etat.view === "preview");
+    majNiveaux();
+    majSousFlux();
+    majAnnee();
+
+    if (etat.view === "preview") {
+        wrap.style.overflow = "hidden";
+        sizeCanvas(visW, visH);
+        dessinerApercu(dom.canvas, visW, visH);
+        // Le dessin est celui du diagramme ENTIER : on ne masque qu'après coup,
+        // si bien qu'une colonne qui arrive ne déplace rien.
+        if (etat.options.devoilement.show) {
+            etat.colonnesRevelees = bornerColonnes(etat.colonnesRevelees, nombreDeColonnes(dom.canvas));
+            appliquerDevoilement(dom.canvas, etat.colonnesRevelees);
+        }
+        majDevoilement();
+        poserCommandesApercu();
+        if (avant) animerTransition(dom.canvas, avant, etat.derniersCadres);
+        if (filtre && filtre.fantome) poserFantome(dom.canvas, filtre.fantome);
+        marquerSelectionApercu();
+        return;
+    }
+
+    // Mode édition : positions aimantées sur la grille (colonnes × ordre).
+    wrap.style.overflow = "auto";
+    majDevoilement();
+    layoutGrid();
+    let maxX = visW, maxY = visH;
+    viewNodes().forEach(n => {
+        maxX = Math.max(maxX, n.x + NODE_W + 140); // marge pour le bouton +
+        maxY = Math.max(maxY, n.y + nodeH(n) + 80);
+    });
+    // Une place réservée peut clore une colonne : elle compte dans la hauteur,
+    // sans quoi le passage du dernier lien serait rogné par le bas du canevas.
+    etat.escales.forEach(e => {
+        maxY = Math.max(maxY, e.y + PASSAGE_H + 80);
+    });
+    sizeCanvas(maxX, maxY);
+    renderEditor();
+}
+
+function sizeCanvas(w: number, h: number): void {
+    dom.canvas.setAttribute("width", String(w));
+    dom.canvas.setAttribute("height", String(h));
+    dom.canvas.style.width = w + "px";
+    dom.canvas.style.height = h + "px";
+}

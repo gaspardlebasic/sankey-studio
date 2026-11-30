@@ -5,6 +5,7 @@
 import { kindOf, NODE_KINDS, NodeKind, partBio } from "../../types";
 import { resoudreEquilibrage } from "../../../shared/equilibrage";
 import { anneeDeLien } from "../../../shared/annees";
+import { couleurDuNoeud } from "../canevas";
 import { dom, etat } from "../etat";
 import { buildAlertePanel, buildExcelPanel } from "./alertes";
 import { buildAppearance } from "./apparence";
@@ -14,11 +15,10 @@ import {
 } from "./champs";
 import { buildEquilibragePanel } from "./equilibrage";
 import { panneauNiveaux } from "./niveaux";
+import { descendantsDe, laneOf, moveNodeToCell, setColumnTitle } from "../placement";
+import { render } from "../rendu";
 import { persist } from "../synchro-classeur";
-import {
-    couleurDuNoeud, deleteSelected, descendantsDe, distinctFilieres, formatValue, laneOf,
-    moveNodeToCell, nodeById, render, setColumnTitle, viewModel
-} from "../../editor";
+import { deleteSelected, distinctFilieres, formatValue, nodeById, viewModel } from "../../editor";
 
 /* --------------------------- panneau latéral ----------------------- */
 
