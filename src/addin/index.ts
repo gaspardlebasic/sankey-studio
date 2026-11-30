@@ -226,7 +226,7 @@ montrerDateBuild();
 
 // office.js vient d'Internet (c'est la règle du modèle Office) : hors ligne il
 // manque, et la page resterait blanche sans rien dire. Le risque est assumé
-// (PLAN §7), mais il doit s'expliquer.
+// (docs/archives/PLAN-COMPLEMENT-EXCEL.md §7), mais il doit s'expliquer.
 if (typeof Office === "undefined") {
   annoncer("Sankey Studio n'a pas pu charger Office.js — vérifie la connexion "
     + "Internet, puis referme et rouvre le volet.");

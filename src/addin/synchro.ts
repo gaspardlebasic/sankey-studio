@@ -1,5 +1,5 @@
 /**
- * Rythme de la synchronisation évènementielle (phase 3 du PLAN-COMPLEMENT-EXCEL).
+ * Rythme de la synchronisation évènementielle (phase 3 du plan docs/archives/PLAN-COMPLEMENT-EXCEL.md).
  *
  * Deux mécanismes, volontairement séparés de Office.js pour être éprouvables
  * sans Excel (tests/addin-synchro.test.js) :

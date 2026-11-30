@@ -140,7 +140,7 @@ function colonneTriee(column: number, lane: number, sauf?: FlowNode): FlowNode[]
 /* -------- niveaux d'agrégation : la hiérarchie dans la vue d'édition --------
 
    La vue d'édition montre TOUS les nœuds, en plan : un parent, puis ses enfants,
-   avec une accolade dans la marge (PLAN-AGREGATION.md, étape 3). L'ordre vertical
+   avec une accolade dans la marge (docs/archives/PLAN-AGREGATION.md, étape 3). L'ordre vertical
    y est renuméroté dans l'ordre du plan, cellule par cellule : l'empilement (par
    ordre) et le plan disent alors la même chose. */
 
@@ -4622,7 +4622,7 @@ function persist(): void {
 /* ----------------------- apparence (volet Excel) ----------------------- */
 
 /**
- * Ce qu'un projet garde quand le MODÈLE vit dans le classeur (PLAN §5.2).
+ * Ce qu'un projet garde quand le MODÈLE vit dans le classeur (docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.2).
  * C'est `ProjectFile` moins `model` — plus les surcharges de couleur des liens,
  * qui sont portées par `FlowLink` et n'existent pas dans Excel : sans cette
  * table, elles ne survivraient pas à une relecture du classeur.
@@ -4700,7 +4700,7 @@ const DELAI_ENVOI_EXCEL = 300;
 const DELAI_ENVOI_SAISIE = 2000;
 
 
-/** Range l'apparence dans le classeur (`document.settings`, PLAN §5.2). */
+/** Range l'apparence dans le classeur (`document.settings`, docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.2). */
 function planifierEnregistrementApparence(): void {
     const d = desktop();
     if (!d || typeof d.ecrireApparence !== "function") return;
@@ -4718,7 +4718,7 @@ function planifierEnregistrementApparence(): void {
  * Envoi automatique vers Excel, peu après la dernière modification.
  *
  * Il n'a lieu que parce qu'écrire est GRATUIT ici : 12 ms depuis le classeur
- * ouvert, sans déclencher d'enregistrement (mesures RESULTATS-PHASE-0). Là où
+ * ouvert, sans déclencher d'enregistrement (mesures docs/archives/RESULTATS-PHASE-0.md). Là où
  * `envoiAutomatique` est faux — Excel sans ExcelApi 1.7 — ce sont les deux
  * boutons du panneau qui font le travail.
  */
@@ -5022,7 +5022,7 @@ async function exportPptx(taille: TailleExport): Promise<void> {
 }
 
 /**
- * Export HTML interactif (PLAN-AGREGATION.md, étape 4) : une page autonome qui
+ * Export HTML interactif (docs/archives/PLAN-AGREGATION.md, étape 4) : une page autonome qui
  * porte les filières affichées, l'apparence, la vue de présentation (`deplies`),
  * la visionneuse et les polices. Lecture seule.
  */

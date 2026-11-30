@@ -1731,7 +1731,7 @@ export interface Ecoute {
  * avait trois), dont les modifications ne nous concernent pas.
  *
  * `onChanged` exige ExcelApi 1.7 ; l'appelant sonde le jeu d'exigences avant
- * (cf. PLAN §3 : jamais déclaré dans le manifeste, toujours sondé à l'exécution).
+ * (cf. docs/archives/PLAN-COMPLEMENT-EXCEL.md §3 : jamais déclaré dans le manifeste, toujours sondé à l'exécution).
  */
 export async function ecouterTableaux(
   gestionnaire: (e: EvenementTableau) => void, nomFeuille?: string

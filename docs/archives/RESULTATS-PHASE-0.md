@@ -1,6 +1,6 @@
 # Résultats — phase 0 (sonde complément Excel)
 
-Suit `PLAN-COMPLEMENT-EXCEL.md` §6. Menée le 2026-08-31.
+Suit `docs/archives/PLAN-COMPLEMENT-EXCEL.md` §6. Menée le 2026-08-31.
 
 ## Verdict : **GO** — aucun critère d'abandon déclenché
 
@@ -81,7 +81,7 @@ Sur les deux vrais projets, le bloc à persister dans le classeur est **minuscul
 | Flux APS | 122 | 129 | **1 791 o** | 54 Ko |
 
 L'essentiel du `.sankey` est le **modèle**, qui dans le complément viendra d'Excel. Ce qu'il faut
-stocker (`options` + `idCounter` + `hiddenFilieres` + `colorOverrides`, cf. PLAN §5.2) pèse donc
+stocker (`options` + `idCounter` + `hiddenFilieres` + `colorOverrides`, cf. docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.2) pèse donc
 **~2 Ko**. Aucune limite de `document.settings` ne sera approchée. Reste à confirmer dans Excel
 que le chemin d'écriture fonctionne et **survit à une fermeture/réouverture** du classeur.
 
@@ -143,7 +143,7 @@ npm run addin:certs
 ```
 
 *(Besoin de développement seulement : en production le complément sera servi par un hébergeur
-statique public, sans aucun certificat sur les postes — PLAN §5.3.)*
+statique public, sans aucun certificat sur les postes — docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.3.)*
 
 **À chaque session :**
 

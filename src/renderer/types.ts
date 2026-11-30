@@ -30,7 +30,7 @@ export interface FlowNode {
     filiere: string; // filière étudiée (permet de filtrer l'affichage) ; peut être vide
     color: string | null; // couleur du nœud (nom CSS ou #hex) ; null = défaut
     /**
-     * Nœud parent (niveaux d'agrégation, PLAN-AGREGATION.md) : ID d'un nœud de la
+     * Nœud parent (niveaux d'agrégation, docs/archives/PLAN-AGREGATION.md) : ID d'un nœud de la
      * même filière, ou absent / null pour une racine. Colonnes « Parent » et
      * « ID parent » du classeur.
      */

@@ -5,7 +5,7 @@
  * Un nœud peut avoir un parent (colonne « Parent » du classeur). Replié, le
  * parent se dessine à sa place et ses enfants disparaissent ; déplié, il cède
  * sa place à ses enfants, empilés dans la même cellule (colonne × couloir).
- * Voir PLAN-AGREGATION.md.
+ * Voir docs/archives/PLAN-AGREGATION.md.
  *
  * LA RÈGLE DU TOTAL. Un lien est COUVERT par un autre quand son origine est
  * celle de l'autre ou en descend, et sa destination aussi. Le lien couvert fait

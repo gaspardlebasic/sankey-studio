@@ -65,7 +65,7 @@ function copyStatic() {
 }
 
 /*
- * Le complément a DEUX pages, sur le même domaine (PLAN §9 / phase 4) :
+ * Le complément a DEUX pages, sur le même domaine (docs/archives/PLAN-COMPLEMENT-EXCEL.md §9 / phase 4) :
  *   index.html    le volet — courtier : Office.js, le classeur, l'état ;
  *   fenetre.html  la fenêtre d'édition — le renderer, sans accès au classeur.
  * Chacune a son bundle, parce qu'elles ne chargent pas le même code.

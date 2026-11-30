@@ -1,6 +1,6 @@
 # Diffuser le complément Excel — phase 5
 
-Suit `PLAN-COMPLEMENT-EXCEL.md` §5.3 et phase 5. Ce document est la procédure ; le plan reste
+Suit `docs/archives/PLAN-COMPLEMENT-EXCEL.md` §5.3 et phase 5. Ce document est la procédure ; le plan reste
 la décision.
 
 > **Statut : publié le 2026-09-01.** Pages est activé (source = GitHub Actions), le workflow a
@@ -20,7 +20,7 @@ classeur ouvert dans Excel, sur le poste, et rien ne transite par l'hébergeur. 
 un hébergement public acceptable pour un usage interne.
 
 En contrepartie, une page qui vient d'Internet ne charge pas hors ligne. C'est un risque assumé
-et documenté (PLAN §7) : à dire à l'utilisatrice, parce qu'elle le rencontrera un jour dans un
+et documenté (docs/archives/PLAN-COMPLEMENT-EXCEL.md §7) : à dire à l'utilisatrice, parce qu'elle le rencontrera un jour dans un
 train.
 
 ---
@@ -93,7 +93,7 @@ chargé de côté). Quitter puis rouvrir Excel ensuite — un Excel ouvert garde
 **Un délai à connaître** : GitHub Pages sert les pages HTML avec un cache de ~10 minutes. Juste
 après une publication, le volet et la fenêtre d'édition peuvent donc être momentanément de deux
 versions différentes. Ce cas est prévu : la fenêtre affiche « Le volet et cette fenêtre ne sont
-pas de la même version… Ferme cette fenêtre et rouvre-la depuis le volet » (PLAN §9). Attendre
+pas de la même version… Ferme cette fenêtre et rouvre-la depuis le volet » (docs/archives/PLAN-COMPLEMENT-EXCEL.md §9). Attendre
 dix minutes et rouvrir suffit.
 
 ## 5. Essai sur un poste tiers
@@ -113,7 +113,7 @@ jamais servi au développement :
 - [ ] Rien d'illisible dans les 34×32 px du coin haut-droit du volet (menu « personnalité »)
 
 Sur un poste **Windows**, ces cases ne suffisent pas : la phase 6 a sa propre campagne de
-mesures, avec la sonde — voir `RESULTATS-PHASE-6.md`. **La faire avant d'attribuer largement.**
+mesures, avec la sonde — voir `docs/RESULTATS-PHASE-6.md`. **La faire avant d'attribuer largement.**
 
 ## 6. Sans droits d'administration — **c'est le cas ici**
 

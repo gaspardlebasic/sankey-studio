@@ -3,7 +3,7 @@
  * classeur ouvert. Le renderer (src/renderer/editor.ts) ne connaît que ce
  * contrat.
  *
- * Ce que le complément ne fait PAS, et pourquoi (PLAN §4) :
+ * Ce que le complément ne fait PAS, et pourquoi (docs/archives/PLAN-COMPLEMENT-EXCEL.md §4) :
  *   - pas de verrou : le classeur est forcément ouvert, c'est la prémisse ;
  *   - pas de pilotage d'Excel : nous sommes DANS Excel ;
  *   - pas de choix de classeur : c'est celui qui est ouvert ;
@@ -202,7 +202,7 @@ export async function installerPont(): Promise<{ pont: Pont; nomClasseur: string
 
 /**
  * Ouvre le volet aussi large qu'Excel l'autorise — 50 % de sa fenêtre, soit
- * 755 px sur le poste d'essai contre 350 px par défaut (RESULTATS-PHASE-0 §G).
+ * 755 px sur le poste d'essai contre 350 px par défaut (docs/archives/RESULTATS-PHASE-0.md §G).
  * Le confort de la largeur obtenue est l'objet de la phase 4.
  */
 export async function elargirVolet(): Promise<number> {

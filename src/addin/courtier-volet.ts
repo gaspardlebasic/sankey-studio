@@ -1,5 +1,5 @@
 /**
- * Le volet en mode COURTIER (phase 4 du PLAN-COMPLEMENT-EXCEL).
+ * Le volet en mode COURTIER (phase 4 du plan docs/archives/PLAN-COMPLEMENT-EXCEL.md).
  *
  * L'éditeur ne tient pas dans un volet : mesuré en phase 0 (§G), un diagramme
  * réel fait 1 362 px de large en mode Édition, et le volet plafonne à 755 px sur

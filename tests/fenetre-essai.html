@@ -49,7 +49,7 @@
     · le modèle vient du classeur, et une modification y repart toute seule ;
     · une modification « faite dans Excel » revient dans la fenêtre ;
     · et surtout LE POIDS des messages — la seule inconnue que Microsoft ne
-      documente pas (PLAN §9). Le journal affiche chaque message et son poids.
+      documente pas (docs/archives/PLAN-COMPLEMENT-EXCEL.md §9). Le journal affiche chaque message et son poids.
 
   Ce que le banc NE PROUVE PAS : `displayDialogAsync`, `messageParent` et leurs
   limites réelles. Cela ne s'éprouve que dans Excel.
@@ -68,7 +68,7 @@
   <p id="total"></p>
   <div id="journal"></div>
   <p class="muted">Volet simulé à 350 px — la largeur d'ouverture mesurée sur le
-     poste (RESULTATS-PHASE-0 §G).</p>
+     poste (docs/archives/RESULTATS-PHASE-0.md §G).</p>
 </div>
 <iframe id="cadre" title="Fenêtre d'édition"></iframe>
 
@@ -98,7 +98,7 @@
   function copie(o) { return JSON.parse(JSON.stringify(o)); }
 
   /* ------------------------- le pont du volet ------------------------- */
-  // Les cinq méthodes qui traversent, et elles seules (PLAN §4 phase 4).
+  // Les cinq méthodes qui traversent, et elles seules (docs/archives/PLAN-COMPLEMENT-EXCEL.md §4 phase 4).
   var pont = {
     readExcel: function () {
       return Promise.resolve({ ok: true, live: true, data: copie(classeur) });

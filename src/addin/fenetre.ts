@@ -1,5 +1,5 @@
 /**
- * Entrée de la FENÊTRE D'ÉDITION (phase 4 du PLAN-COMPLEMENT-EXCEL).
+ * Entrée de la FENÊTRE D'ÉDITION (phase 4 du plan docs/archives/PLAN-COMPLEMENT-EXCEL.md).
  *
  * C'est la même page que le volet à une chose près, et cette chose décide de
  * tout : ici, `Excel.run` n'existe pas. Une fenêtre de dialogue Office ne
@@ -48,7 +48,7 @@ function demarrer(): void {
 
     const mandataire = new Mandataire(texte => Office.context.ui.messageParent(texte));
     // Deux pages, deux caches : le volet peut avoir été mis à jour sans la
-    // fenêtre. Mieux vaut le dire que se comporter bizarrement (PLAN §9).
+    // fenêtre. Mieux vaut le dire que se comporter bizarrement (docs/archives/PLAN-COMPLEMENT-EXCEL.md §9).
     mandataire.surDesaccord(() => annoncer(
       "Le volet et cette fenêtre ne sont pas de la même version de Sankey Studio. "
       + "Ferme cette fenêtre et rouvre-la depuis le volet."));

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Manifeste du complément Sankey Studio (phase 2 du PLAN-COMPLEMENT-EXCEL.md).
+  Manifeste du complément Sankey Studio (phase 2 du plan docs/archives/PLAN-COMPLEMENT-EXCEL.md).
   La sonde de la phase 0 garde le sien : src/addin/manifest-sonde.xml.
 
   Chargement de côté (macOS) :
@@ -25,7 +25,7 @@
 
   Ce fichier vise localhost et DOIT le rester : c'est lui qu'on charge de côté
   pour développer. Le manifeste de production en est engendré, avec les URL
-  changées et rien d'autre (PLAN §5.3) :
+  changées et rien d'autre (docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.3) :
     SANKEY_BASE=https://hébergement/chemin npm run addin:manifeste
   Il refuse de produire un manifeste incohérent. Procédure : DIFFUSION.md.
 

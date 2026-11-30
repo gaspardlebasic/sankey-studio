@@ -1,4 +1,4 @@
-// Visionneuse de l'export HTML interactif (PLAN-AGREGATION.md, étape 4).
+// Visionneuse de l'export HTML interactif (docs/archives/PLAN-AGREGATION.md, étape 4).
 //
 // Ce bundle est construit À PART (build.mjs) puis gravé, comme texte, dans
 // l'éditeur : l'export l'écrit dans la page qu'il produit. La page s'ouvre

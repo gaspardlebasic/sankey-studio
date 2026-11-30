@@ -1,4 +1,4 @@
-// Export HTML interactif (PLAN-AGREGATION.md, étape 4) : une page AUTONOME —
+// Export HTML interactif (docs/archives/PLAN-AGREGATION.md, étape 4) : une page AUTONOME —
 // données, visionneuse et polices dedans —, lisible hors ligne et sans Excel.
 //
 // La visionneuse (src/visionneuse) est construite à part par build.mjs et

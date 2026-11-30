@@ -14,15 +14,15 @@ synchro évènementielle. Phase 4 : le tunnel, le volet courtier, la fenêtre d'
 Phase 5 : publication automatique sur GitHub Pages, manifeste de production engendré et vérifié.
 Phase 6 : la sonde porte les deux questions qui décident, et a été éprouvée hors d'Excel.
 **Le complément a tourné dans Excel pour Mac le 2026-09-01** — volet, fenêtre d'édition et
-aller-retour complet sur un classeur réel, un défaut trouvé et corrigé : `RESULTATS-ESSAI-MAC.md`.
+aller-retour complet sur un classeur réel, un défaut trouvé et corrigé : `docs/archives/RESULTATS-ESSAI-MAC.md`.
 **Prochaine étape : publier (`DIFFUSION.md`) et mener la campagne de mesures Windows
-(`RESULTATS-PHASE-6.md`).**
+(`docs/RESULTATS-PHASE-6.md`).**
 Ces trois-là demandent Excel, des droits d'administration ou un poste Windows : le dépôt porte
 l'outillage, pas les résultats.
-Mesures : **`RESULTATS-PHASE-0.md`**. Écriture mesurée à **12 ms pour 2 001 cellules**
+Mesures : **`docs/archives/RESULTATS-PHASE-0.md`**. Écriture mesurée à **12 ms pour 2 001 cellules**
 (contre ~1 350 ms pour 500 en JXA). Questions ouvertes, toutes deux à trancher dans Excel :
 le **poids des messages** du tunnel et la présence de **`DialogApi 1.2` sous Windows** (§7) —
-**toutes deux tranchées sur macOS le 2026-09-01** (`RESULTATS-ESSAI-MAC.md`), et ouvertes
+**toutes deux tranchées sur macOS le 2026-09-01** (`docs/archives/RESULTATS-ESSAI-MAC.md`), et ouvertes
 seulement sous Windows.
 Ce document remplace la discussion ; le suivi d'avancement se fait en cochant les phases.
 
@@ -198,7 +198,7 @@ renderer**. Le contrat `window.desktop` a simplement une troisième implémentat
 
 ## 6. Phases
 
-### ~~Phase 0 — sonde~~ — **FAITE le 2026-08-31, verdict GO** (`RESULTATS-PHASE-0.md`)
+### ~~Phase 0 — sonde~~ — **FAITE le 2026-08-31, verdict GO** (`docs/archives/RESULTATS-PHASE-0.md`)
 
 Complément nu, chargé de côté sur Mac. Objectif : répondre aux questions qui décident du reste.
 
@@ -267,7 +267,7 @@ C'est le cœur, et c'est la transposition de la logique métier de `excel-live.j
   dans le Centre de gestion de la confidentialité (phase 6).
 - **Reste à faire** : le manifeste n'a pas été validé par `office-addin-manifest` (paquet absent).
   Il a en revanche été **chargé dans Excel pour Mac** le 2026-09-01, bouton de ruban compris
-  (`RESULTATS-ESSAI-MAC.md`).
+  (`docs/archives/RESULTATS-ESSAI-MAC.md`).
 
 ### ~~Phase 3 — synchro évènementielle~~ — **FAITE le 2026-08-31**
 
@@ -332,7 +332,7 @@ amorçage **1,1 Ko** en 4 allers-retours, puis **~6 Ko par modification** (lectu
 **Éprouvé dans Excel pour Mac le 2026-09-01** : `DialogApi 1.2` est présent, la fenêtre s'ouvre
 seule, l'aller-retour complet passe sur un classeur de 122 nœuds et 129 liens, et la sonde a
 mesuré le tunnel — **4 Mo passent dans les deux sens**, le modèle réel (46,7 Ko) en **1 ms**
-(`RESULTATS-ESSAI-MAC.md`). L'extrapolation de ~70 Ko par modification était donc du bon ordre,
+(`docs/archives/RESULTATS-ESSAI-MAC.md`). L'extrapolation de ~70 Ko par modification était donc du bon ordre,
 et sans conséquence. **Reste** : confirmer tout cela sur un poste Windows (phase 6).
 
 ### Phase 5 — diffusion — **le site est en ligne ; reste le centre d'administration M365**
@@ -377,7 +377,7 @@ et faire l'essai sur un poste tiers — liste de contrôle dans `DIFFUSION.md` �
 
 Le vrai test : c'est le chemin qui n'a jamais tourné. Il ne peut pas se faire ici — il faut un
 poste Windows avec l'Excel de la boîte. Ce qui est fait, c'est **l'instrument** ; ce qui reste,
-c'est le déplacement. Protocole et grille de relevés : **`RESULTATS-PHASE-6.md`**.
+c'est le déplacement. Protocole et grille de relevés : **`docs/RESULTATS-PHASE-6.md`**.
 
 **Fait** — la sonde de la phase 0 porte maintenant les deux questions qui décident :
 
@@ -397,7 +397,7 @@ c'est le déplacement. Protocole et grille de relevés : **`RESULTATS-PHASE-6.md
   `messageParent` qui part dans le silence), et que `DialogApi 1.2` absent fait refuser la
   mesure au lieu de la fausser.
 
-**Reste** : porter tout ça sur un poste Windows, remplir `RESULTATS-PHASE-6.md`, et juger le
+**Reste** : porter tout ça sur un poste Windows, remplir `docs/RESULTATS-PHASE-6.md`, et juger le
 rendu du SVG à l'œil dans le complément lui-même — ça, aucune sonde ne le mesure.
 
 **Total : 2 à 3 semaines**, phase 0 comprise.
@@ -409,7 +409,7 @@ rendu du SVG à l'œil dans le complément lui-même — ça, aucune sonde ne le
 | Risque | Gravité | Parade |
 |---|---|---|
 | ~~Le volet est trop étroit~~ | — | **Survenu**, mesuré en phase 0 §G. L'éditeur est parti dans une fenêtre séparée (§5.4) |
-| ~~**Le poids des messages** du tunnel~~ | — | **Mesuré le 2026-09-01 sur macOS** (`RESULTATS-ESSAI-MAC.md`) : aucun palier n'échoue jusqu'à **4 Mo** dans les deux sens, le modèle réel pèse **46,7 Ko** et passe en **1 ms** — une marge d'au moins **87×**. Ni fragmentation ni envoi de différences. **Reste ouvert sous Windows** |
+| ~~**Le poids des messages** du tunnel~~ | — | **Mesuré le 2026-09-01 sur macOS** (`docs/archives/RESULTATS-ESSAI-MAC.md`) : aucun palier n'échoue jusqu'à **4 Mo** dans les deux sens, le modèle réel pèse **46,7 Ko** et passe en **1 ms** — une marge d'au moins **87×**. Ni fragmentation ni envoi de différences. **Reste ouvert sous Windows** |
 | **`DialogApi 1.2` absent sous Windows** — jamais vérifié là-bas, et sans `messageChild` le tunnel est à sens unique | moyenne | Sondé à l'exécution, jamais déclaré dans le manifeste ; le repli de compatibilité garde l'éditeur dans le volet. À vérifier en phase 6 **avant** la diffusion |
 | **Dérive de version** entre les deux pages — deux caches, deux webviews | faible | Numéro de protocole dans la poignée de main, message de désaccord explicite, et les deux bundles reconstruits ensemble |
 | **Hors ligne** : la page vient d'Internet. Contrairement à l'app Electron, un complément peut ne pas charger sans réseau | moyenne | Pas de bonne parade. À assumer et à dire |

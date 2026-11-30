@@ -1,7 +1,7 @@
 # Résultats — premier essai du complément dans Excel (macOS)
 
-Mené le **2026-09-01**. Suit `PLAN-COMPLEMENT-EXCEL.md`. La phase 0 avait éprouvé la **sonde**
-dans Excel (`RESULTATS-PHASE-0.md`) ; c'est ici le **complément lui-même** — volet courtier,
+Mené le **2026-09-01**. Suit `docs/archives/PLAN-COMPLEMENT-EXCEL.md`. La phase 0 avait éprouvé la **sonde**
+dans Excel (`docs/archives/RESULTATS-PHASE-0.md`) ; c'est ici le **complément lui-même** — volet courtier,
 fenêtre d'édition, tunnel, synchro — qui tourne pour la première fois dans Excel.
 
 ## Verdict : **il fonctionne**, et l'essai a trouvé un défaut que rien d'autre ne pouvait trouver
@@ -83,8 +83,8 @@ plafond mesuré. Le vrai plafond d'Office est donc **au-dessus de 4 Mo** sur ce 
 seulement qu'il est hors de portée d'un usage réaliste.
 
 **Conséquence directe sur le plan** : ni fragmentation des messages, ni envoi de différences
-(PLAN §7). Les deux parades envisagées n'ont pas lieu d'être — sur macOS. Windows garde la
-question entière (`RESULTATS-PHASE-6.md`).
+(docs/archives/PLAN-COMPLEMENT-EXCEL.md §7). Les deux parades envisagées n'ont pas lieu d'être — sur macOS. Windows garde la
+question entière (`docs/RESULTATS-PHASE-6.md`).
 
 L'essai **C+D2** (aller-retour neutre) a été rejoué au passage, cette fois contre le classeur
 d'essai : **2 001 cellules écrites en 15 ms**, lecture en 3 ms, **18 formules avant, 18 après**,
@@ -94,7 +94,7 @@ aucun écart sur les 2 001 cellules. Cohérent avec les 12 ms de la phase 0.
 
 ## Ce que cet essai ne dit pas
 
-- **Windows** : rien n'a changé, la campagne de `RESULTATS-PHASE-6.md` reste entière.
+- **Windows** : rien n'a changé, la campagne de `docs/RESULTATS-PHASE-6.md` reste entière.
 - **Un classeur ouvert depuis OneDrive/SharePoint** : l'essai portait sur une copie locale du
   Bureau. La phase 0 avait, elle, sondé le classeur SharePoint ouvert.
 

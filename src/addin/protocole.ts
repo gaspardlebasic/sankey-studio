@@ -1,5 +1,5 @@
 /**
- * Le tunnel entre le volet et la fenêtre d'édition (phase 4 du PLAN-COMPLEMENT-EXCEL).
+ * Le tunnel entre le volet et la fenêtre d'édition (phase 4 du plan docs/archives/PLAN-COMPLEMENT-EXCEL.md).
  *
  * POURQUOI il existe. Une fenêtre de dialogue Office est aveugle : elle ne
  * dispose que de `messageParent` et `isSetSupported` — ni `Excel.run`, ni

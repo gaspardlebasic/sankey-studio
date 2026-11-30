@@ -168,7 +168,7 @@ main.
 
 Ce qu'aucun de ces bancs ne prouve : `displayDialogAsync`, les limites réelles du canal du
 tunnel, et le comportement du ruban. Ceux-là ne s'éprouvent que **dans Excel** — sur macOS
-(`RESULTATS-ESSAI-MAC.md`) et sur Windows (`RESULTATS-PHASE-6.md`).
+(`docs/archives/RESULTATS-ESSAI-MAC.md`) et sur Windows (`docs/RESULTATS-PHASE-6.md`).
 
 ## Piloter le navigateur depuis l'agent (MCP)
 
@@ -236,26 +236,30 @@ Réponds en **français** (l'utilisateur travaille en français).
 | `powerbi-visual/` | **Visuel personnalisé Power BI** (Sankey par colonnes), packagé en `.pbiviz` dans `dist/`. TypeScript + d3-sankey, API pbiviz 5.11. | Terminé (v3.2.0) |
 | _racine du dépôt_ | **Complément Excel « Sankey Studio »** : éditeur graphique de diagrammes de flux, dans le classeur ouvert. Réutilise le moteur du visuel Power BI. | **Projet actif** |
 
-Jeu de données de référence : `flux lait essai.xlsx` (flux de production laitière).
-Un prompt de reprise détaillé existe dans `CONTEXTE-REPRISE.md`.
+Jeu de données de référence : `docs/exemples/flux lait essai.xlsx` (flux de production
+laitière).
 Le chantier qui double la synchro Excel d'un **complément Office** est décrit dans
-`PLAN-COMPLEMENT-EXCEL.md` : **phases 0 à 5 faites, phase 6 outillée**. Le complément lui-même
-**a tourné dans Excel pour Mac le 2026-09-01** — volet, fenêtre d'édition, aller-retour complet
-sur un classeur réel : `RESULTATS-ESSAI-MAC.md`. L'**installation** — mode développement sur
-macOS et Windows, console d'administration M365, et manifeste publié déclaré poste par poste
-(avec ou sans le dépôt sur la machine), plus le dépannage — est dans `INSTALLATION.md`. La **diffusion** (hébergement, manifeste de production) est décrite dans
-`DIFFUSION.md` ; la **validation Windows** a son instrument prêt et sa grille de relevés vide
-dans `RESULTATS-PHASE-6.md`. Ces deux-là demandent des droits d'administration ou un poste
-Windows : le dépôt porte l'outillage, pas les résultats.
-La forme retenue est **volet courtier + fenêtre d'édition séparée** (PLAN §5.4) : le volet est
-trop étroit pour le canevas, l'éditeur vit donc dans une fenêtre à 98 % de l'écran.
-Mesures de la phase 0 dans `RESULTATS-PHASE-0.md`, fonctionnement dans « La coquille ».
+`docs/archives/PLAN-COMPLEMENT-EXCEL.md` : **phases 0 à 5 faites, phase 6 outillée**. Le
+complément lui-même **a tourné dans Excel pour Mac le 2026-09-01** — volet, fenêtre
+d'édition, aller-retour complet sur un classeur réel : `docs/archives/RESULTATS-ESSAI-MAC.md`.
+L'**installation** — mode développement sur macOS et Windows, console d'administration M365,
+et manifeste publié déclaré poste par poste (avec ou sans le dépôt sur la machine), plus le
+dépannage — est dans `INSTALLATION.md`. La **diffusion** (hébergement, manifeste de
+production) est décrite dans `DIFFUSION.md` ; la **validation Windows** a son instrument prêt
+et sa grille de relevés vide dans `docs/RESULTATS-PHASE-6.md`. Ces deux-là demandent des
+droits d'administration ou un poste Windows : le dépôt porte l'outillage, pas les résultats.
+La forme retenue est **volet courtier + fenêtre d'édition séparée** (plan §5.4) : le volet
+est trop étroit pour le canevas, l'éditeur vit donc dans une fenêtre à 98 % de l'écran.
+Mesures de la phase 0 dans `docs/archives/RESULTATS-PHASE-0.md`, fonctionnement dans « La
+coquille ».
 
 > **L'application de bureau Electron a été retirée.** Le complément est devenu le produit, et
 > il l'est seul : plus de `src/main/`, plus de `.dmg`/`.exe`, plus de fichiers `.sankey`, plus
-> d'écriture du `.xlsx` fermé, plus de pilotage d'Excel. `PLAN-COMPLEMENT-EXCEL.md` et les
-> `RESULTATS-*.md` restent tels quels : ce sont des archives de décision, elles décrivent
-> l'époque où les deux coexistaient. Electron n'est plus qu'un banc d'essai.
+> d'écriture du `.xlsx` fermé, plus de pilotage d'Excel. Les plans et relevés de chantier
+> achevés sont rangés dans **`docs/archives/`** et restent tels quels : ce sont des archives
+> de décision, elles décrivent l'époque où les deux coexistaient (la grille de la campagne
+> Windows, encore à remplir, n'est pas archivée : `docs/RESULTATS-PHASE-6.md`). Electron
+> n'est plus qu'un banc d'essai.
 
 ---
 
@@ -287,7 +291,7 @@ Mesures de la phase 0 dans `RESULTATS-PHASE-0.md`, fonctionnement dans « La coq
     l'utilisatrice. Les deux tableaux sont retrouvés par leurs en-têtes **sur une seule et même
     feuille**, celle qu'on demande d'abord (« Diagramme ») : un classeur réel en porte d'autres,
     et le premier essai dans Excel a montré qu'un tableau sans rapport, sur une autre feuille,
-    peut lui aussi avoir une colonne « Origine ». Voir `PLAN-COMPLEMENT-EXCEL.md`.
+    peut lui aussi avoir une colonne « Origine ». Voir `docs/archives/PLAN-COMPLEMENT-EXCEL.md`.
   - `src/addin/pont.ts` — **`window.desktop` tel que le volet le pose**, au-dessus d'Office.js
     (cf. « La coquille »). Apparence dans `document.settings`, écoute du classeur,
     largeur du volet. C'est aussi la cible du courtier : la fenêtre d'édition l'appelle à distance.
@@ -501,8 +505,8 @@ réparer un `tsc` qui a fait échouer la publication. Pour republier l'arbre de 
     `tableStyleInfo`) — attention aux attributs à préfixe (`x14ac:` …) qu'il faut retirer.
 
 ### Règles métier (importantes)
-- **Niveaux d'agrégation (`parent`)** — chantier en cours, voir **`PLAN-AGREGATION.md`**
-  (décisions, format, étapes). Ce qui est en place (étape 1) :
+- **Niveaux d'agrégation (`parent`)** — livré (quatre étapes, 2026-10-15) ; plan archivé dans
+  **`docs/archives/PLAN-AGREGATION.md`** (décisions, format, étapes). Étape 1, le modèle :
   - « Parent » se saisit **à la main** (un nom), « ID parent » est rempli par le complément.
     La relecture (`resoudreParents`) lit le **nom d'abord**, dans la même filière : retaper
     « Parent » range le nœud ailleurs (avant, l'ID gagnait et la réécriture annulait la
@@ -1553,7 +1557,7 @@ Voir « Vérifier une fonctionnalité » en tête de fichier.
   cartes de type) : c'est le titre de la carte qui les départage.
 
 ### À faire
-- **La campagne de mesures Windows** (phase 6) : la grille de `RESULTATS-PHASE-6.md` est vide.
+- **La campagne de mesures Windows** (phase 6) : la grille de `docs/RESULTATS-PHASE-6.md` est vide.
   Le complément lui-même **tourne** sous Windows (installé et vérifié le 2026-09-01, VM
   Parallels, Excel 365 ARM64) ; ce sont les mesures — poids du tunnel, délais, polices — qui
   restent à prendre.

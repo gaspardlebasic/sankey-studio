@@ -1,14 +1,14 @@
 # Résultats — phase 6 (validation Windows)
 
-Suit `PLAN-COMPLEMENT-EXCEL.md` §6. **À remplir sur un poste Windows de la boîte** :
+Suit `docs/archives/PLAN-COMPLEMENT-EXCEL.md` §6. **À remplir sur un poste Windows de la boîte** :
 c'est le seul chemin du chantier qui n'a jamais tourné. Tout le reste — phases 0 à 4 — a été
-mesuré sur Mac (`RESULTATS-PHASE-0.md`).
+mesuré sur Mac (`docs/archives/RESULTATS-PHASE-0.md`).
 
 > **Statut : instrument prêt, mesures non faites.** La sonde porte les deux questions qui
 > décident ; personne ne les a encore posées à un Excel pour **Windows**.
 >
 > Elles ont en revanche été posées à un Excel pour **Mac**, le 2026-09-01
-> (`RESULTATS-ESSAI-MAC.md`) — d'où des **valeurs de comparaison** pour qui mènera la campagne :
+> (`docs/archives/RESULTATS-ESSAI-MAC.md`) — d'où des **valeurs de comparaison** pour qui mènera la campagne :
 > `DialogApi 1.2` présent, aucun palier du tunnel en échec jusqu'à **4 Mo** dans les deux sens,
 > modèle réel de **46,7 Ko** passant en **1 ms**, écriture de **2 001 cellules en 15 ms**,
 > **18 formules** préservées. Un écart franc avec ces chiffres sous Windows est en soi une
@@ -21,7 +21,7 @@ mesuré sur Mac (`RESULTATS-PHASE-0.md`).
 | # | Question | Critère | Si non |
 |---|---|---|---|
 | **H** | `DialogApi 1.2` est-il présent ? | oui | Pas de `messageChild`, donc pas de tunnel : **l'éditeur reste dans le volet** sur ce poste (repli de compatibilité, déjà en place). À dire à l'utilisatrice avant qu'elle ne le découvre |
-| **H** | Quel poids passe dans le tunnel ? | plafond ≥ **10 ×** le modèle, aller-retour < **200 ms** | Fragmenter les messages, ou n'envoyer que des différences (PLAN §7). C'est du travail non chiffré : le savoir avant la diffusion, pas après |
+| **H** | Quel poids passe dans le tunnel ? | plafond ≥ **10 ×** le modèle, aller-retour < **200 ms** | Fragmenter les messages, ou n'envoyer que des différences (docs/archives/PLAN-COMPLEMENT-EXCEL.md §7). C'est du travail non chiffré : le savoir avant la diffusion, pas après |
 | A | Jeux d'exigences | `ExcelApi ≥ 1.7` | Pas de synchro évènementielle : mode manuel, boutons du panneau |
 | C | Écriture chronométrée | < 5 s | Critère d'abandon du plan (rappel : 12 ms sur Mac) |
 | D | Formules préservées | même compte | Critère d'abandon |

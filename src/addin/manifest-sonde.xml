@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Manifeste de la SONDE (phase 0 du PLAN-COMPLEMENT-EXCEL.md).
+  Manifeste de la SONDE (phase 0 du plan docs/archives/PLAN-COMPLEMENT-EXCEL.md).
   Ce n'est pas le complément final : c'est un banc d'essai qui répond aux
   questions techniques du plan avant tout engagement.
 
@@ -14,7 +14,7 @@
 
   Le jeu d'exigences déclaré est volontairement MINIMAL (ExcelApi 1.1) : déclarer
   un jeu élevé ici empêcherait le complément de se charger du tout sur un Excel
-  plus ancien, au lieu de nous laisser sonder. Cf. PLAN §3.
+  plus ancien, au lieu de nous laisser sonder. Cf. docs/archives/PLAN-COMPLEMENT-EXCEL.md §3.
 -->
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"

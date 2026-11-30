@@ -3,7 +3,7 @@
  * (src/shared/agregation.js) et rangement en plan du classeur
  * (src/shared/modele-excel.js). Pur : aucun Excel, aucun DOM.
  *
- * La règle éprouvée ici est celle de PLAN-AGREGATION.md : un flux agrégé est un
+ * La règle éprouvée ici est celle de docs/archives/PLAN-AGREGATION.md : un flux agrégé est un
  * TOTAL, le détail en fait partie, le reste va à « (non détaillé) ».
  */
 "use strict";

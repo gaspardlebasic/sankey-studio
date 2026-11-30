@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fabrique le manifeste de PRODUCTION — phase 5 du PLAN-COMPLEMENT-EXCEL.md.
+ * Fabrique le manifeste de PRODUCTION — phase 5 du plan docs/archives/PLAN-COMPLEMENT-EXCEL.md.
  *
  *   npm run addin:manifeste -- https://exemple.github.io/sankey-studio
  *   SANKEY_BASE=https://… npm run addin:manifeste
@@ -16,7 +16,7 @@
  *   · une base en http:// (Office exige HTTPS, y compris en interne) ;
  *   · un « localhost » oublié quelque part ;
  *   · une URL qui pointe ailleurs que sur la base — les pages d'un complément
- *     doivent partager une origine, sous-domaine compris (PLAN §5.3) ;
+ *     doivent partager une origine, sous-domaine compris (docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.3) ;
  *   · une version qui n'a pas bougé alors que le contenu, si (voir plus bas) ;
  *   · un `dist/addin` incomplet : sans `fenetre.html`, la fenêtre d'édition
  *     n'existe pas, et le complément ne le découvrirait qu'à l'usage.

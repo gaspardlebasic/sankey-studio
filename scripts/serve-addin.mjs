@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Serveur HTTPS local du complément (PLAN-COMPLEMENT-EXCEL.md).
+ * Serveur HTTPS local du complément (docs/archives/PLAN-COMPLEMENT-EXCEL.md).
  *
  *   npm run addin:serve
  *
@@ -21,7 +21,7 @@
  *   npm run addin:certs
  *
  * C'est un besoin de DÉVELOPPEMENT seulement : en production le complément est
- * servi par un hébergeur statique public (PLAN §5.3), sans aucun certificat à
+ * servi par un hébergeur statique public (docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.3), sans aucun certificat à
  * installer sur les postes.
  */
 

@@ -5,7 +5,7 @@ name: Publier le complément Excel
 # POURQUOI GitHub Pages : un complément doit être servi en HTTPS, depuis une
 # origine unique, sans certificat à installer sur les postes. Pages coche les
 # trois, le dépôt y est déjà, et le site ne porte AUCUNE donnée : le classeur ne
-# quitte jamais Excel (PLAN §5.3).
+# quitte jamais Excel (docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.3).
 #
 # CE QUI EST PUBLIÉ : `dist/addin/` tel quel — les deux pages (volet et fenêtre
 # d'édition), leurs bundles hachés, les styles, les polices, les icônes, et le
@@ -46,7 +46,7 @@ permissions:
 
 # Un seul déploiement à la fois, et on ne coupe pas celui qui est en cours :
 # une publication à moitié faite laisserait le volet et la fenêtre en désaccord
-# de version (PLAN §9).
+# de version (docs/archives/PLAN-COMPLEMENT-EXCEL.md §9).
 concurrency:
   group: pages
   cancel-in-progress: false

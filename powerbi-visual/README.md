@@ -2,7 +2,7 @@
 
 Diagramme de Sankey dont les nœuds sont arrangés **de gauche à droite en colonnes**,
 avec un numéro et un intitulé de colonne définis directement dans les données.
-Conçu pour le format du fichier `flux lait essai.xlsx`.
+Conçu pour le format du fichier `docs/exemples/flux lait essai.xlsx` (à la racine du dépôt).
 
 ## Installation dans Power BI
 

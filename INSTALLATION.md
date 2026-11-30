@@ -194,7 +194,7 @@ flux**.
 
 Avant d'attribuer largement, dérouler la liste d'essai de
 [DIFFUSION.md §5](DIFFUSION.md) sur un poste qui n'a jamais servi au développement — et, sur
-Windows, la campagne de `RESULTATS-PHASE-6.md`.
+Windows, la campagne de `docs/RESULTATS-PHASE-6.md`.
 
 ### 4. Mettre à jour
 

@@ -1,6 +1,6 @@
 "use strict";
 /**
- * Sonde — phase 0 du PLAN-COMPLEMENT-EXCEL.md.
+ * Sonde — phase 0 du plan docs/archives/PLAN-COMPLEMENT-EXCEL.md.
  *
  * Répond aux sept questions qui décident du chantier, sans rien engager :
  *   A jeux d'exigences · B lecture des deux tableaux · C écriture chronométrée
@@ -312,7 +312,7 @@ async function testerStockage() {
   log("Ceci n'éprouve que le CHEMIN d'écriture. F supprime sa clé en partant, donc\n" +
       "le relancer après réouverture ne prouve RIEN : la persistance, c'est F2.");
   log("L'apparence réelle = options + idCounter + hiddenFilieres + colorOverrides " +
-      "(PLAN §5.2) — sans le modèle, qui vient d'Excel.");
+      "(docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.2) — sans le modèle, qui vient d'Excel.");
 }
 
 /* --------------------- F2 · persistance du stockage --------------------- */
@@ -419,7 +419,7 @@ async function elargirVolet() {
   log("Le maximum sur desktop est 50 % de la fenêtre Excel — élargis aussi à la " +
       "souris pour trouver le vrai plafond, puis note-le.");
   log("Pour mémoire : la phase 4 a TRANCHÉ — l'éditeur ne tient pas dans le volet " +
-      "et vit dans une fenêtre séparée (PLAN §5.4). Cette mesure ne sert plus qu'au " +
+      "et vit dans une fenêtre séparée (docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.4). Cette mesure ne sert plus qu'au " +
       "repli de compatibilité, quand DialogApi 1.2 manque.");
   majLargeur();
 }
@@ -427,7 +427,7 @@ async function elargirVolet() {
 /* ------------------ H · le tunnel volet ↔ fenêtre (phase 6) ------------------ */
 
 /*
- * LA question ouverte du chantier. La solution retenue (PLAN §5.4) fait passer
+ * LA question ouverte du chantier. La solution retenue (docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.4) fait passer
  * tout le modèle en CHAÎNES entre le volet et la fenêtre d'édition, et
  * Microsoft ne documente aucune limite de taille pour messageParent /
  * messageChild. On la cherche donc à la main, par paliers, dans les deux sens.
@@ -596,7 +596,7 @@ async function testerTunnel() {
 
   log("CRITÈRE : le plafond doit tenir plusieurs fois le modèle, et un aller-retour");
   log("rester sous ~200 ms — sinon fragmenter les messages, ou n'envoyer que des");
-  log("différences (PLAN §7). Ferme la fenêtre quand tu as noté les chiffres.");
+  log("différences (docs/archives/PLAN-COMPLEMENT-EXCEL.md §7). Ferme la fenêtre quand tu as noté les chiffres.");
 }
 
 function fermerFenetreSonde() {
