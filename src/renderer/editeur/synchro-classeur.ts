@@ -10,12 +10,13 @@ import { alignerSurParents } from "../../shared/agregation";
 import { anneeDeLien, cleLienAnnee } from "../../shared/annees";
 import { caps, majProgressionEcriture, pont } from "./acces-pont";
 import { dom, etat } from "./etat";
+import { signalerRemplissage } from "./panneau/alertes";
+import { buildSidebar, saisieEnCours } from "./panneau/panneau";
 import {
     appliquerApparence, appliquerCouleursDeLiens, guessCounter, serialiserApparence
 } from "./projet";
 import {
-    anneeRetenue, buildSidebar, laneOf, newId, NODE_H, NODE_W, render, renumeroterEnPlan,
-    saisieEnCours, setStatus, signalerRemplissage
+    anneeRetenue, laneOf, newId, NODE_H, NODE_W, render, renumeroterEnPlan, setStatus
 } from "../editor";
 
 let syncedNodeIds = new Set<string>();

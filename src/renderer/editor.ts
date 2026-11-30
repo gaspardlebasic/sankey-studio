@@ -1,16 +1,10 @@
 // Éditeur graphique : création/déplacement de nœuds, tracé de liens,
 // panneau de propriétés, et bascule Édition / Aperçu Sankey.
 
-import {
-    CONTENUS_VALEUR_NOEUD, ContenuValeurNoeud, FlowLink, FlowModel, FlowNode, kindOf,
-    MULTIPLICATEURS_VALEUR, MultiplicateurValeur, NODE_KINDS, NODE_LABEL_POSITIONS, NodeKind,
-    NodeLabelPosition, partBio, TailleExport, texteAffiche, TextStyle
-} from "./types";
-import { policeDuType, positionDuType, wrapText } from "./engine";
+import { FlowLink, FlowModel, FlowNode, kindOf, TailleExport, texteAffiche } from "./types";
+import { policeDuType, wrapText } from "./engine";
 import { normalizeHex, openColorPopover, openMenuPopover } from "./ui";
-import {
-    depliesAuNiveau, hierarchie, nombreDeNiveaux, PREFIXE_RESTE, projeter
-} from "../shared/agregation";
+import { depliesAuNiveau, hierarchie, nombreDeNiveaux, PREFIXE_RESTE } from "../shared/agregation";
 import { parentsValides } from "../shared/modele-excel";
 import { animerTransition, commandeCliquee, instantane, Instantane } from "./depliage";
 import { appliquerDevoilement, nombreDeColonnes } from "./devoilement";
@@ -29,11 +23,14 @@ import {
 } from "./sous-flux";
 import { caps, pont } from "./editeur/acces-pont";
 import { dom, etat, type View } from "./editeur/etat";
+import { couleursDuDocument } from "./editeur/panneau/champs";
+import { creerGroupe, degrouper } from "./editeur/panneau/niveaux";
+import { buildSidebar } from "./editeur/panneau/panneau";
 import { applyProject, type ProjectFile } from "./editeur/projet";
 import {
     amorcerDepuisClasseur, type ExcelData, markAllSynced, persist,
-    planifierEnregistrementApparence, planifierEnvoiExcel, pullExcel, pushToExcel,
-    reconcileFromExcel, resynchroniser, TITRE_RESYNC, wireExcelWatchers
+    planifierEnregistrementApparence, planifierEnvoiExcel, reconcileFromExcel, resynchroniser,
+    TITRE_RESYNC, wireExcelWatchers
 } from "./editeur/synchro-classeur";
 
 export const NODE_W = 132;
@@ -95,7 +92,7 @@ export function laneOf(n: FlowNode): number {
 }
 
 /** Couloirs occupés par les nœuds visibles, du haut vers le bas. Jamais vide. */
-function couloirs(): number[] {
+export function couloirs(): number[] {
     const set = new Set<number>();
     viewNodes().forEach(n => set.add(laneOf(n)));
     if (!set.size) set.add(1);
@@ -146,7 +143,7 @@ function colonneTriee(column: number, lane: number, sauf?: FlowNode): FlowNode[]
    ordre) et le plan disent alors la même chose. */
 
 /** Descendants d'un nœud (hiérarchie valide), à toute profondeur. */
-function descendantsDe(id: string): Set<string> {
+export function descendantsDe(id: string): Set<string> {
     const h = hierarchie(etat.model.nodes);
     const out = new Set<string>();
     const pile = [id];
@@ -159,7 +156,7 @@ function descendantsDe(id: string): Set<string> {
 }
 
 /** Des nœuds EN PLAN : racines par ordre, chaque enfant sous son parent. */
-function enPlan(noeuds: FlowNode[]): FlowNode[] {
+export function enPlan(noeuds: FlowNode[]): FlowNode[] {
     const parents = parentsValides(etat.model.nodes);
     if (!parents.size) return noeuds.slice().sort((a, b) => a.order - b.order);
     const ici = new Set(noeuds.map(n => n.id));
@@ -410,10 +407,10 @@ function rangDansCellule(column: number, lane: number, y: number): number {
 }
 
 /** Nom affiché d'un couloir. */
-function laneTitle(lane: number): string {
+export function laneTitle(lane: number): string {
     return (etat.options.lanes.titles && etat.options.lanes.titles[String(lane)]) || "";
 }
-function setLaneTitle(lane: number, titre: string): void {
+export function setLaneTitle(lane: number, titre: string): void {
     if (!etat.options.lanes.titles) etat.options.lanes.titles = {};
     if (titre) etat.options.lanes.titles[String(lane)] = titre;
     else delete etat.options.lanes.titles[String(lane)];
@@ -424,7 +421,7 @@ function setLaneTitle(lane: number, titre: string): void {
  * ordres. L'ordre vertical est propre à une cellule : deux nœuds de couloirs
  * différents peuvent porter le même ordre dans la même colonne.
  */
-function moveNodeToCell(
+export function moveNodeToCell(
     n: FlowNode, column: number, lane: number, rank: number,
     parentVoulu: string | null | undefined = n.parent
 ): void {
@@ -661,7 +658,7 @@ function updateToolbarState(): void {
     });
 }
 
-function setView(v: View): void {
+export function setView(v: View): void {
     etat.view = v;
     // Le dévoilement est une présentation : elle repart des deux premières
     // colonnes chaque fois qu'on entre dans l'aperçu.
@@ -768,7 +765,7 @@ function addLink(sourceId: string, targetId: string): void {
     persist();
 }
 
-function deleteSelected(): void {
+export function deleteSelected(): void {
     if (!etat.selection.type) return;
     snapshot();
     if (etat.selection.type === "node") {
@@ -790,7 +787,7 @@ function deleteSelected(): void {
     persist();
 }
 
-function select(type: "node" | "link" | null, id: string): void {
+export function select(type: "node" | "link" | null, id: string): void {
     etat.selection = { type, id };
     buildSidebar();
     // En édition, la sélection change le dessin (halo, points de liaison, « + »).
@@ -867,7 +864,7 @@ function sizeCanvas(w: number, h: number): void {
     dom.canvas.style.height = h + "px";
 }
 
-function nodeById(id: string): FlowNode | undefined {
+export function nodeById(id: string): FlowNode | undefined {
     return etat.model.nodes.find(n => n.id === id);
 }
 
@@ -885,7 +882,7 @@ function viewLinks(): FlowLink[] {
     return liensPourAnnee(etat.model.links, anneeRetenue())
         .filter(l => vis.has(l.source) && vis.has(l.target));
 }
-function viewModel(): FlowModel {
+export function viewModel(): FlowModel {
     return { nodes: viewNodes(), links: viewLinks() };
 }
 
@@ -1213,7 +1210,7 @@ function etiquetteApercu(id: string): SVGGraphicsElement | null {
     return null;
 }
 
-function distinctFilieres(): string[] {
+export function distinctFilieres(): string[] {
     const set = new Set<string>();
     etat.model.nodes.forEach(n => set.add(n.filiere || ""));
     return Array.from(set).sort((a, b) => a.localeCompare(b));
@@ -1531,7 +1528,7 @@ function pastilleCouleur(n: FlowNode): SVGGElement {
 }
 
 /** Couleur effective d'un nœud : la sienne, ou celle par défaut du diagramme. */
-function couleurDuNoeud(n: FlowNode): string {
+export function couleurDuNoeud(n: FlowNode): string {
     return n.color || etat.options.nodes.nodeColor;
 }
 
@@ -2107,7 +2104,7 @@ function texteEnSaisie(): boolean {
 
 /* ------------------------------ historique ------------------------- */
 
-function snapshot(): void {
+export function snapshot(): void {
     etat.dirtySinceSync = true; // une modification structurelle est en cours
     const s = JSON.stringify(etat.model);
     if (undoStack[undoStack.length - 1] === s) return; // évite les doublons
@@ -2216,7 +2213,7 @@ function dupliquerNoeud(src: FlowNode): FlowNode {
 
 /* ---------------------- édition inline du nom ---------------------- */
 
-function editNodeName(n: FlowNode): void {
+export function editNodeName(n: FlowNode): void {
     const wrap = dom.canvas.parentElement as HTMLElement;
     const input = document.createElement("input");
     input.type = "text";
@@ -2317,7 +2314,7 @@ function columnTitle(column: number, sauf?: FlowNode): string {
 }
 
 /** Applique un intitulé à TOUS les nœuds d'une colonne. */
-function setColumnTitle(column: number, titre: string): void {
+export function setColumnTitle(column: number, titre: string): void {
     etat.model.nodes.forEach(n => {
         if (n.column === column) n.title = titre;
     });
@@ -2441,39 +2438,6 @@ function toCanvas(e: MouseEvent): { x: number; y: number } {
     return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 
-/* --------------------------- panneau latéral ----------------------- */
-
-/**
- * Repère STABLE d'un contrôle du panneau, qui survit à une reconstruction :
- * le titre de sa carte, son intitulé, et son rang parmi ses homonymes.
- *
- * Le titre de carte est indispensable : « Contour », « Largeur », « Police »
- * existent à l'identique dans « Produits / commodités » et dans
- * « Industries / étapes ». Le rang ne sert qu'en dernier recours.
- */
-function repereDuControle(el: Element): string | null {
-    const champ = el.closest(".field");
-    if (!champ) return null;
-    const carte = el.closest(".panel");
-    const titre = carte
-        ? (carte.querySelector("summary, h3")?.textContent || "").trim()
-        : "";
-    const intitule = (champ.querySelector("span")?.textContent || "").trim();
-    const parents = carte ? carte.querySelectorAll(".field") : dom.sidebar.querySelectorAll(".field");
-    const memes = Array.prototype.slice.call(parents).filter(
-        (f: Element) => (f.querySelector("span")?.textContent || "").trim() === intitule
-    );
-    return titre + " ‖ " + intitule + " ‖ " + memes.indexOf(champ as Element);
-}
-
-/** Le contrôle que désigne un repère, dans le panneau tel qu'il est maintenant. */
-function controleDuRepere(repere: string): HTMLElement | null {
-    const el = Array.prototype.slice.call(dom.sidebar.querySelectorAll(".field"))
-        .map((f: Element) => f.querySelector("input, select, textarea"))
-        .find((c: Element | null) => c && repereDuControle(c) === repere);
-    return (el as HTMLElement) || null;
-}
-
 /**
  * Reconstruit le panneau en entier — c'est ce que font tous les gestionnaires
  * de réglage, mais aussi l'écriture automatique vers Excel, 300 ms après la
@@ -2519,1381 +2483,6 @@ function dessinerAccolades(): void {
         trait.setAttribute("d", d);
         g.appendChild(trait);
     });
-}
-
-/* ------------------- niveaux d'agrégation : le panneau ------------------- */
-
-/**
- * Partie « Niveaux d'agrégation » de la carte d'un nœud : son groupe, et s'il en
- * est un, ses enfants, son bilan et les gestes qui le défont.
- */
-function panneauNiveaux(s: HTMLElement, n: FlowNode): void {
-    s.appendChild(subhead("Niveaux d'agrégation"));
-    const h = hierarchie(etat.model.nodes);
-    const desc = descendantsDe(n.id);
-    // Un parent possible : même filière, même cellule (cas A), pas un descendant.
-    const candidats = etat.model.nodes.filter(x => x !== n && !desc.has(x.id)
-        && (x.filiere || "") === (n.filiere || "")
-        && x.column === n.column && laneOf(x) === laneOf(n));
-    const retrait = (x: FlowNode) => "\u2003".repeat(h.profondeur(x.id));
-    const opts: [string, string][] = [["", "— aucun —"]];
-    enPlan(candidats).forEach(x => opts.push([x.id, retrait(x) + x.name]));
-    s.appendChild(selectField("Regroupé dans", h.parents.get(n.id) || "", opts, v => {
-        // Le snapshot du focus (attachSnapshotOnFocus) ne part pas toujours :
-        // une liste choisie au clavier, ou sans focus de fenêtre. Doublon évité.
-        snapshot();
-        n.parent = v || null;
-        renumeroterEnPlan();
-        render();
-        buildSidebar();
-        persist();
-    }));
-    const nouveau = document.createElement("button");
-    nouveau.className = "linklike";
-    nouveau.textContent = "Nouveau groupe autour de ce nœud (Ctrl+G)";
-    nouveau.addEventListener("click", () => creerGroupe(n));
-    s.appendChild(nouveau);
-
-    const enfants = (h.enfants.get(n.id) || []).map(id => nodeById(id)).filter(Boolean) as FlowNode[];
-    if (!enfants.length) return;
-
-    const liste = document.createElement("div");
-    liste.className = "liste-enfants";
-    enPlan(enfants).forEach(e => {
-        const b = document.createElement("button");
-        b.className = "linklike";
-        b.textContent = e.name;
-        b.title = "Sélectionner ce nœud";
-        b.addEventListener("click", () => select("node", e.id));
-        liste.appendChild(b);
-    });
-    s.appendChild(field(`Contient ${enfants.length} nœud(s)`, liste));
-    const ajout = document.createElement("button");
-    ajout.className = "linklike";
-    ajout.textContent = "＋ Ajouter un sous-nœud";
-    ajout.addEventListener("click", () => ajouterSousNoeud(n));
-    s.appendChild(ajout);
-
-    const b = bilanDuGroupe(n);
-    const fmt = (v: number) => formatValue(v) + (b.unite ? " " + b.unite : "");
-    s.appendChild(readonly("Entrées", fmt(b.entrees)
-        + (b.entreesNonDetaillees > 0 ? ` (dont ${fmt(b.entreesNonDetaillees)} non détaillé)` : "")));
-    s.appendChild(readonly("Sorties", fmt(b.sorties)
-        + (b.sortiesNonDetaillees > 0 ? ` (dont ${fmt(b.sortiesNonDetaillees)} non détaillé)` : "")));
-    b.incoherences.forEach(t => {
-        const p = document.createElement("p");
-        p.className = "hint alerte-niveaux";
-        p.textContent = t;
-        s.appendChild(p);
-    });
-
-    const voir = document.createElement("button");
-    voir.className = "linklike";
-    voir.textContent = "Voir le détail dans l'aperçu";
-    voir.addEventListener("click", () => {
-        h.ascendants(n.id).forEach(id => etat.deplies.add(id));
-        planifierEnregistrementApparence();
-        setView("preview");
-    });
-    s.appendChild(voir);
-    const degroupe = document.createElement("button");
-    degroupe.className = "linklike";
-    degroupe.textContent = "Dégrouper (Ctrl+Maj+G)";
-    degroupe.title = "Les enfants remontent d'un niveau ; ce nœud reste, avec ses flux.";
-    degroupe.addEventListener("click", () => degrouper(n));
-    s.appendChild(degroupe);
-}
-
-/**
- * Bilan d'un parent : ce qui entre et sort de lui replié, la part qu'aucun
- * enfant ne détaille, et les incohérences (un détail plus grand que son total).
- */
-function bilanDuGroupe(n: FlowNode): {
-    entrees: number; sorties: number; entreesNonDetaillees: number;
-    sortiesNonDetaillees: number; unite: string; incoherences: string[];
-} {
-    const h = hierarchie(etat.model.nodes);
-    const ascendants = h.ascendants(n.id).slice(1);
-    const replie = projeter(etat.model, new Set(ascendants));
-    const deplie = projeter(etat.model, new Set([...ascendants, n.id]));
-    const reste = PREFIXE_RESTE + n.id;
-    const somme = (liens: { source: string; target: string; value: number }[],
-                   garder: (l: { source: string; target: string }) => boolean) =>
-        liens.filter(garder).reduce((t, l) => t + l.value, 0);
-    const touche = replie.links.find(l => (l.source === n.id || l.target === n.id) && l.unit);
-    const desc = descendantsDe(n.id);
-    const nom = (id: string) => (nodeById(id) || { name: "?" }).name;
-    const incoherences = deplie.incoherences
-        .filter(i => [i.lien.source, i.lien.target].some(id => id === n.id || desc.has(id)))
-        .map(i => `⚠️ ${nom(i.lien.source)} → ${nom(i.lien.target)} : le détail `
-            + `(${formatValue(i.detail)}) dépasse le total (${formatValue(i.total)}).`);
-    return {
-        entrees: somme(replie.links, l => l.target === n.id),
-        sorties: somme(replie.links, l => l.source === n.id),
-        entreesNonDetaillees: somme(deplie.links, l => l.target === reste),
-        sortiesNonDetaillees: somme(deplie.links, l => l.source === reste),
-        unite: touche ? touche.unit : "",
-        incoherences
-    };
-}
-
-/**
- * Crée un groupe autour d'un nœud : un parent neuf, à sa place, qui le contient.
- * Il prend la place du nœud dans son propre groupe éventuel. On n'ouvre pas de
- * boîte de saisie (bloquées dans certaines webviews d'Office) : le groupe est
- * sélectionné et son nom s'édite comme celui de tout nœud.
- */
-function creerGroupe(n: FlowNode): void {
-    snapshot();
-    const g: FlowNode = {
-        id: newId("n"), name: "Groupe " + n.name, column: n.column, title: n.title,
-        order: n.order - 0.5, lane: laneOf(n), kind: kindOf(n), filiere: n.filiere || "",
-        color: n.color, parent: n.parent || null, x: 0, y: 0
-    };
-    etat.model.nodes.push(g);
-    n.parent = g.id;
-    renumeroterEnPlan();
-    etat.selection = { type: "node", id: g.id };
-    render();
-    buildSidebar();
-    persist();
-    setStatus(`Groupe créé autour de « ${n.name} ». Renomme-le, puis range d'autres nœuds `
-        + `de la colonne dedans (« Regroupé dans »).`);
-    if (etat.view === "edit") editNodeName(g);
-}
-
-/** Un enfant neuf, au bout du groupe. Toujours un produit, sans couleur propre. */
-function ajouterSousNoeud(p: FlowNode): void {
-    snapshot();
-    const c: FlowNode = {
-        id: newId("n"), name: "Nouveau nœud", column: p.column, title: p.title,
-        order: Number.MAX_SAFE_INTEGER, lane: laneOf(p), kind: "produit",
-        filiere: p.filiere || "", color: null, parent: p.id, x: 0, y: 0
-    };
-    etat.model.nodes.push(c);
-    renumeroterEnPlan();
-    etat.selection = { type: "node", id: c.id };
-    render();
-    buildSidebar();
-    persist();
-    if (etat.view === "edit") editNodeName(c);
-}
-
-/** Dégroupe : les enfants remontent d'un niveau, le parent reste avec ses flux. */
-function degrouper(p: FlowNode): void {
-    const enfants = etat.model.nodes.filter(x => x.parent === p.id);
-    if (!enfants.length) return;
-    snapshot();
-    enfants.forEach(x => (x.parent = p.parent || null));
-    etat.deplies.delete(p.id);
-    renumeroterEnPlan();
-    render();
-    buildSidebar();
-    persist();
-    setStatus(`« ${p.name} » dégroupé : ${enfants.length} nœud(s) remonté(s) d'un niveau. `
-        + "Le nœud reste, avec ses flux — Suppr pour l'effacer.");
-}
-
-export function buildSidebar(): void {
-    const defilement = dom.sidebar.scrollTop;
-    const actif = document.activeElement;
-    const repere = actif && dom.sidebar.contains(actif) ? repereDuControle(actif) : null;
-    const curseur = saisieEnCours(actif)
-        ? { debut: (actif as HTMLInputElement).selectionStart,
-            fin: (actif as HTMLInputElement).selectionEnd }
-        : null;
-    dom.sidebar.innerHTML = "";
-
-    // L'équilibrage sert deux fois : le bilan des inconnues, et la valeur
-    // déduite du lien sélectionné. On le calcule une fois pour ce panneau ; le
-    // réglage « Déduire les valeurs inconnues » décide si l'on s'en sert.
-    // Il porte sur la vue (filières affichées, année choisie) : un bilan qui
-    // mélangerait les années ne voudrait rien dire.
-    const deduireInconnues = etat.options.links.deduireInconnues !== false;
-    const equilibrage = resoudreEquilibrage(viewModel());
-
-    const ap = buildAlertePanel();
-    if (ap) dom.sidebar.appendChild(ap);
-
-    const eq = buildEquilibragePanel(equilibrage, deduireInconnues);
-    if (eq) dom.sidebar.appendChild(eq);
-
-    const ep = buildExcelPanel();
-    if (ep) dom.sidebar.appendChild(ep);
-
-    const fp = buildFilierePanel();
-    if (fp) dom.sidebar.appendChild(fp);
-
-    // Section élément sélectionné
-    if (etat.selection.type === "node") {
-        const n = nodeById(etat.selection.id);
-        if (n) {
-            const s = section("Nœud sélectionné");
-            s.appendChild(textField("Nom", n.name, v => { n.name = v; render(); persist(); }));
-            // Le panneau « Filières affichées » n'est reconstruit qu'à la validation :
-            // le faire à chaque frappe ferait perdre le focus (cf. tests).
-            s.appendChild(textField(
-                "Filière", n.filiere || "",
-                v => { n.filiere = v; render(); persist(); },
-                () => buildSidebar()
-            ));
-            // Le type part dans Excel (colonne « Type ») : le garde-fou du
-            // classeur ouvert s'y applique via attachSnapshotOnFocus plus bas.
-            s.appendChild(selectField("Type", kindOf(n), NODE_KINDS, v => {
-                n.kind = v as NodeKind;
-                render();
-                persist();
-            }));
-            s.appendChild(colorField(
-                "Couleur", couleurDuNoeud(n),
-                v => { n.color = v; render(); persist(); }
-            ));
-            s.appendChild(divider());
-            s.appendChild(numberField("Colonne", n.column, v => {
-                const col = Math.max(1, Math.round(v));
-                // Un parent emmène ses enfants ; un enfant qui change de colonne
-                // sort de son groupe (cas A). Sans hiérarchie, rien ne change.
-                if (n.parent || descendantsDe(n.id).size) {
-                    if (col !== n.column) moveNodeToCell(n, col, laneOf(n), Number.MAX_SAFE_INTEGER);
-                } else n.column = col;
-                render(); persist();
-            }));
-            // L'intitulé vaut pour toute la colonne : l'appliquer au seul nœud
-            // sélectionné créerait un désaccord avec l'entête affiché.
-            s.appendChild(textField("Intitulé de colonne", n.title, v => {
-                setColumnTitle(n.column, v);
-                render();
-                persist();
-            }));
-            // Pas de buildSidebar() ici : reconstruire le panneau à chaque frappe
-            // ferait perdre le focus du champ (cf. tests de saisie).
-            s.appendChild(numberField("Couloir", laneOf(n), v => {
-                moveNodeToCell(n, n.column, Math.max(1, Math.round(v) || 1), Number.MAX_SAFE_INTEGER);
-                render();
-                persist();
-            }));
-            s.appendChild(numberField("Ordre vertical", n.order, v => { n.order = v; render(); persist(); }));
-            // Le nombre d'inconnues de CE nœud : le bilan global les compte
-            // aussi, mais noyées dans la liste quand le diagramme en a beaucoup.
-            const eqN = equilibrage.noeuds.find(x => x.id === n.id);
-            if (eqN && eqN.inconnues > 0) {
-                const sens: string[] = [];
-                const compte = (k: number, mot: string) =>
-                    `${k} ${mot}${k > 1 ? "s" : ""}`;
-                if (eqN.inconnuesEntrantes) sens.push(compte(eqN.inconnuesEntrantes, "entrante"));
-                if (eqN.inconnuesSortantes) sens.push(compte(eqN.inconnuesSortantes, "sortante"));
-                let texte = eqN.etat === "boucle" ? "1 (boucle)" : sens.join(" · ");
-                if (deduireInconnues && eqN.resolues > 0) {
-                    texte += ` — ${eqN.resolues} déduite${eqN.resolues > 1 ? "s" : ""}`;
-                }
-                s.appendChild(readonly("Inconnues de flux", texte));
-            }
-            s.appendChild(divider());
-            panneauNiveaux(s, n);
-            s.appendChild(divider());
-            s.appendChild(dangerBtn("Supprimer le nœud", deleteSelected));
-            attachSnapshotOnFocus(s);
-            dom.sidebar.appendChild(s);
-        }
-    } else if (etat.selection.type === "link") {
-        const l = etat.model.links.find(x => x.id === etat.selection.id);
-        if (l) {
-            const s = section("Lien sélectionné");
-            const src = nodeById(l.source)?.name ?? "?";
-            const tgt = nodeById(l.target)?.name ?? "?";
-            s.appendChild(readonly("Flux", `${src} → ${tgt}`));
-            if (anneeDeLien(l)) s.appendChild(readonly("Année", anneeDeLien(l)));
-            if (etat.excelPath) {
-                const resolu = equilibrage.model.links.find(x => x.id === l.id);
-                const unite = l.unit ? " " + l.unit : "";
-                if (l.inconnue && !deduireInconnues) {
-                    s.appendChild(readonly(
-                        "Valeur du flux", "Inconnue — équilibrage désactivé"));
-                    s.appendChild(hint(
-                        "Case vide dans le classeur. Pour la déduire de l'équilibre du "
-                        + "nœud : « Liens ▸ Valeurs des liens ▸ Déduire les valeurs inconnues »."
-                    ));
-                } else if (l.inconnue) {
-                    if (resolu && resolu.calculee) {
-                        s.appendChild(readonly(
-                            "Valeur du flux", formatValue(resolu.value) + unite + " — déduite"));
-                        s.appendChild(hint(
-                            "Case vide dans le classeur : cette valeur est déduite de "
-                            + "l'équilibre entrées = sorties de son nœud. Elle s'écrit en "
-                            + "italique dans l'aperçu et n'est pas réécrite dans Excel."
-                        ));
-                    } else {
-                        s.appendChild(readonly("Valeur du flux", "Inconnue — non déductible"));
-                        s.appendChild(hint(
-                            "Case vide dans le classeur, et son nœud ne permet pas de la "
-                            + "déduire seule. Le bilan « Équilibrage des flux » dit pourquoi."
-                        ));
-                    }
-                } else {
-                    s.appendChild(readonly("Valeur du flux", formatValue(l.value) + unite));
-                }
-                // La part bio suit la valeur : même origine (le classeur), même
-                // raison de ne pas être modifiable ici — nous n'écrivons jamais
-                // sa colonne, une saisie faite là serait perdue sans le dire.
-                s.appendChild(readonly(
-                    "Part bio / durable", Math.round(partBio(l) * 100) + " %"));
-                const vh = document.createElement("p");
-                vh.className = "hint";
-                vh.textContent = "La valeur et la part bio se saisissent dans Excel.";
-                s.appendChild(vh);
-            } else {
-                s.appendChild(numberField("Valeur (provisoire)", l.value, v => { l.value = v; render(); persist(); }));
-                s.appendChild(textField("Unité", l.unit || "", v => { l.unit = v; render(); persist(); }));
-                s.appendChild(numberField("Part bio / durable (%)", Math.round(partBio(l) * 100),
-                    v => { l.bio = Math.min(1, Math.max(0, v / 100)); render(); persist(); }));
-            }
-            s.appendChild(divider());
-            const srcColor = nodeById(l.source)?.color || etat.options.nodes.nodeColor;
-            s.appendChild(colorField(
-                "Couleur du lien",
-                l.colorOverride || srcColor,
-                v => { l.colorOverride = v; render(); persist(); }
-            ));
-            if (l.colorOverride) {
-                const reset = document.createElement("button");
-                reset.className = "linklike";
-                reset.textContent = "Réinitialiser (couleur du nœud d'origine)";
-                reset.addEventListener("click", () => { l.colorOverride = null; render(); buildSidebar(); persist(); });
-                s.appendChild(reset);
-            } else {
-                const note = document.createElement("p");
-                note.className = "hint";
-                note.textContent = "Par défaut, le lien prend la couleur de son nœud d'origine.";
-                s.appendChild(note);
-            }
-            s.appendChild(divider());
-            s.appendChild(dangerBtn("Supprimer le lien", deleteSelected));
-            attachSnapshotOnFocus(s);
-            dom.sidebar.appendChild(s);
-        }
-    } else {
-        const s = section("Sélection");
-        const p = document.createElement("p");
-        p.className = "hint";
-        p.textContent = "Sélectionne un nœud ou un lien pour éditer ses propriétés.";
-        s.appendChild(p);
-        dom.sidebar.appendChild(s);
-    }
-
-    // Section apparence globale
-    dom.sidebar.appendChild(buildAppearance());
-
-    // Le focus d'abord, le défilement ensuite : `focus()` défile de lui-même
-    // pour amener le champ en vue, et défairait la position qu'on vient de poser.
-    if (repere) {
-        const c = controleDuRepere(repere);
-        if (c) {
-            c.focus({ preventScroll: true });
-            if (curseur && curseur.debut !== null && saisieEnCours(c)) {
-                // Un `input[type=number]` refuse `setSelectionRange` : le curseur
-                // y retombe en fin de champ, ce qui est le bon endroit pour un
-                // nombre qu'on est en train de taper.
-                try { (c as HTMLInputElement).setSelectionRange(curseur.debut, curseur.fin); }
-                catch { /* champ qui n'expose pas de sélection */ }
-            }
-        }
-    }
-    dom.sidebar.scrollTop = defilement;
-}
-
-/** Un champ où un curseur de texte a un sens (et donc une position à garder). */
-export function saisieEnCours(el: Element | null): boolean {
-    if (!el || el.tagName !== "INPUT") return false;
-    const t = (el as HTMLInputElement).type;
-    return t === "text" || t === "number" || t === "search";
-}
-
-function buildFilierePanel(): HTMLElement | null {
-    const fils = distinctFilieres();
-    if (!fils.some(f => f !== "")) return null; // aucune filière nommée
-    const s = section("Filières affichées");
-    fils.forEach(f => {
-        const label = f === "" ? "(sans filière)" : f;
-        s.appendChild(checkField(label, !etat.hiddenFilieres.has(f), v => {
-            if (v) etat.hiddenFilieres.delete(f);
-            else etat.hiddenFilieres.add(f);
-            render();
-            // Le panneau se refait : « Cadre du graphique » porte les dimensions de
-            // la combinaison de filières AFFICHÉES, qui vient de changer. Sans
-            // ça elle montrerait encore celles de la combinaison précédente.
-            buildSidebar();
-            persist();
-        }));
-    });
-    const row = document.createElement("div");
-    row.className = "check-row";
-    const all = document.createElement("button");
-    all.className = "linklike";
-    all.textContent = "Tout afficher";
-    all.addEventListener("click", () => {
-        etat.hiddenFilieres.clear();
-        render();
-        buildSidebar();
-        persist();
-    });
-    const none = document.createElement("button");
-    none.className = "linklike";
-    none.textContent = "Tout masquer";
-    none.addEventListener("click", () => {
-        etat.hiddenFilieres = new Set(fils);
-        render();
-        buildSidebar();
-        persist();
-    });
-    row.appendChild(all);
-    row.appendChild(none);
-    s.appendChild(row);
-    return s;
-}
-
-/* ------------------- alerte « remplissage d'Excel » ------------------- */
-
-/** Ce que l'adaptateur signale quand il défait une recopie d'Excel. */
-interface Remplissage { formule: string; liens: number; aLEcriture?: boolean; }
-
-/**
- * Le dernier remplissage d'Excel rencontré, tant que l'utilisatrice ne l'a pas
- * écarté. Il SURVIT aux reconstructions du panneau, et c'est tout l'enjeu :
- * l'écriture qui le découvre est le plus souvent automatique et silencieuse
- * (300 ms après une modification), et un message de la barre d'état serait
- * remplacé par le suivant avant d'avoir été lu.
- */
-let alerteRemplissage: Remplissage | null = null;
-
-/**
- * Recueille ce qu'une écriture a trouvé. Le complément ne peut pas rendre les
- * valeurs qu'Excel a écrasées — il peut seulement dire lesquelles, et à quoi
- * les reconnaître, tant qu'il est encore temps de restaurer une version.
- */
-export function signalerRemplissage(r: Remplissage | undefined): void {
-    if (!r || !r.formule) return;
-    const a = alerteRemplissage;
-    // La même alerte deux fois de suite ne vaut pas une reconstruction du
-    // panneau : l'utilisatrice est peut-être en train d'y saisir quelque chose.
-    if (a && a.formule === r.formule && a.liens === r.liens) return;
-    alerteRemplissage = r;
-    buildSidebar();
-    // La seule reconstruction qui doit défaire le défilement : l'alerte se pose
-    // en haut du panneau, la garder hors champ reviendrait à ne pas l'afficher.
-    dom.sidebar.scrollTop = 0;
-}
-
-function buildAlertePanel(): HTMLElement | null {
-    const a = alerteRemplissage;
-    if (!a) return null;
-
-    // Deux histoires, et il ne faut surtout pas les confondre. À l'ÉCRITURE,
-    // Excel vient d'étendre la formule que nous posions sur un seul lien : les
-    // valeurs viennent du modèle, elles ont été remises, rien n'est perdu — mais
-    // la formule n'a pas pu rester. TROUVÉE dans le classeur, la recopie avait
-    // déjà écrasé les valeurs : elles sont perdues, et seule une version
-    // antérieure du classeur peut les rendre.
-    if (a.aLEcriture) return buildAlerteRecopieVive(a);
-
-    const s = section("⚠︎  Valeurs de flux écrasées par Excel");
-    const p = document.createElement("p");
-    p.className = "hint warn";
-    p.textContent =
-        `La formule ${a.formule} occupait ${a.liens} liens à l'identique dans la colonne `
-        + "« Valeur du flux ». C'est la correction automatique d'Excel « Remplir les formules "
-        + "dans les tableaux pour créer des colonnes calculées » : elle a recopié une formule "
-        + "saisie sur un seul lien par-dessus les valeurs des autres. Ces valeurs-là sont "
-        + "perdues dans ce classeur.";
-    s.appendChild(p);
-    s.appendChild(hint(
-        "Le complément vient de retirer la recopie : la colonne ne se remplira plus toute seule. "
-        + "Pour retrouver les valeurs, restaure une version du classeur antérieure à la recopie. "
-        + "Pour que cela ne recommence pas, décoche dans Excel : Préférences ▸ Vérification ▸ "
-        + "Options de correction automatique ▸ Mise en forme automatique au cours de la frappe ▸ "
-        + "« Remplir les formules dans les tableaux pour créer des colonnes calculées »."
-    ));
-    s.appendChild(boutonLuEtMasque());
-    return s;
-}
-
-/**
- * L'alerte de la recopie prise SUR LE FAIT : Excel a étendu à tous les liens la
- * formule que nous venions de poser sur un seul. Le complément a reposé les
- * valeurs — elles viennent du diagramme, aucune n'est perdue — et retiré la
- * formule, seule façon de faire abandonner à Excel sa colonne calculée.
- */
-function buildAlerteRecopieVive(a: Remplissage): HTMLElement {
-    const s = section("⚠︎  Excel recopie ta formule sur tous les liens");
-    const p = document.createElement("p");
-    p.className = "hint warn";
-    p.textContent =
-        `La formule ${a.formule} a été posée sur UN lien, et Excel l'a aussitôt étendue `
-        + `à ${a.liens} liens de la colonne « Valeur du flux » : c'est sa « colonne calculée ». `
-        + "Les valeurs ont été remises — elles viennent du diagramme, aucune n'est perdue — "
-        + "mais la formule a dû être retirée : la garder, c'est la voir recopiée à chaque "
-        + "écriture.";
-    s.appendChild(p);
-    s.appendChild(hint(
-        "Pour pouvoir à nouveau saisir des formules dans cette colonne, décoche dans Excel : "
-        + "Préférences ▸ Vérification ▸ Options de correction automatique ▸ Mise en forme "
-        + "automatique au cours de la frappe ▸ « Remplir les formules dans les tableaux pour "
-        + "créer des colonnes calculées ». En attendant, saisis des VALEURS dans "
-        + "« Valeur du flux » (copier ▸ collage spécial ▸ valeurs)."
-    ));
-    s.appendChild(boutonLuEtMasque());
-    return s;
-}
-
-/**
- * Le bilan des inconnues de flux, nœud par nœud. Une case « Valeur du flux »
- * laissée vide est une inconnue : l'aperçu la déduit quand le nœud n'en a
- * qu'une (src/shared/equilibrage.ts) et l'écrit en italique. Les nœuds qui
- * gardent une inconnue indéterminée sont nommés ici — sans cela, le chiffre
- * manquant dans l'aperçu n'aurait aucune explication.
- */
-function buildEquilibragePanel(
-    eq: ReturnType<typeof resoudreEquilibrage>, actif: boolean
-): HTMLElement | null {
-    const touche = eq.noeuds.filter(e => e.inconnues > 0);
-    if (!touche.length) return null;
-
-    const s = section("Équilibrage des flux");
-    const nom = (id: string) => nodeById(id)?.name || id;
-    const MAX = 8;
-    const combienDe = (e: (typeof touche)[number]) => {
-        const compte = (n: number, sens: string) =>
-            `${n} inconnue${n > 1 ? "s" : ""} ${sens}`;
-        const morceaux: string[] = [];
-        if (e.inconnuesEntrantes) morceaux.push(compte(e.inconnuesEntrantes, "entrante"));
-        if (e.inconnuesSortantes) morceaux.push(compte(e.inconnuesSortantes, "sortante"));
-        return e.etat === "boucle" ? "1 inconnue (boucle)" : morceaux.join(" et ");
-    };
-
-    if (!actif) {
-        s.appendChild(hint(
-            "L'équilibrage est désactivé : les valeurs inconnues restent à zéro. "
-            + "Pour l'activer : « Liens ▸ Valeurs des liens ▸ Déduire les valeurs "
-            + "inconnues »."
-        ));
-        touche.slice(0, MAX).forEach(e => {
-            const p = document.createElement("p");
-            p.className = "hint";
-            p.textContent = `${nom(e.id)} — ${combienDe(e)}.`;
-            s.appendChild(p);
-        });
-        return s;
-    }
-
-    s.appendChild(hint(
-        "Une valeur laissée vide dans « Valeur du flux » est une inconnue. "
-        + "Quand un nœud n'en a qu'une, l'aperçu la déduit de l'égalité "
-        + "entrées = sorties et l'écrit en italique ; une valeur déduite peut "
-        + "débloquer le nœud suivant, et ainsi de suite. Le classeur garde ses cases vides."
-    ));
-    if (!etat.options.linkValueLabels.show) {
-        s.appendChild(hint(
-            "Les valeurs des liens ne sont pas affichées : coche « Liens ▸ Valeurs "
-            + "des liens ▸ Afficher » pour lire les valeurs déduites dans l'aperçu."
-        ));
-    }
-
-    touche.slice(0, MAX).forEach(e => {
-        const combien = combienDe(e);
-        const reste = e.inconnues - e.resolues;
-        // Ce que la propagation a déjà débloqué, avant la raison du blocage.
-        const deja = e.resolues > 0 && e.etat !== "resolue"
-            ? `${e.resolues} déduite${e.resolues > 1 ? "s" : ""} ; `
-            : "";
-
-        const p = document.createElement("p");
-        p.className = "hint";
-        let suite: string;
-        switch (e.etat) {
-            case "resolue": {
-                if (e.valeur !== undefined) {
-                    const lien = eq.model.links.find(l => l.inconnue
-                        && (l.source === e.id || l.target === e.id));
-                    const unite = lien && lien.unit ? " " + lien.unit : "";
-                    suite = `déduite : ${formatValue(e.valeur)}${unite}`;
-                } else {
-                    suite = `${e.resolues} inconnue${e.resolues > 1 ? "s" : ""} `
-                        + `déduite${e.resolues > 1 ? "s" : ""}`;
-                }
-                break;
-            }
-            case "conflit":
-                suite = deja + "les deux extrémités donnent des valeurs différentes";
-                break;
-            case "unites":
-                suite = deja + "unités différentes : l'équilibre n'a pas de sens";
-                break;
-            case "desequilibre":
-                suite = deja + "la valeur déduite serait nulle ou négative : données incohérentes";
-                break;
-            case "isole":
-                suite = deja + "aucun flux connu en face : impossible de la déduire";
-                break;
-            case "boucle":
-                suite = deja + "boucle sur le nœud : rien ne la contraint";
-                break;
-            default:
-                suite = deja + (reste > 1
-                    ? `${reste} inconnues restent à trancher`
-                    : "une inconnue reste à trancher");
-        }
-        p.textContent = `${nom(e.id)} — ${combien} · ${suite}.`;
-        s.appendChild(p);
-    });
-    if (touche.length > MAX) {
-        s.appendChild(hint(
-            `Et ${touche.length - MAX} autre${touche.length - MAX > 1 ? "s" : ""} nœud`
-            + `${touche.length - MAX > 1 ? "s" : ""} dans le même cas.`
-        ));
-    }
-    return s;
-}
-
-/** Le bouton qui écarte l'alerte — la même dans les deux cas. */
-function boutonLuEtMasque(): HTMLElement {
-    const b = document.createElement("button");
-    b.className = "linklike";
-    b.textContent = "J'ai lu — masquer cet avertissement";
-    b.addEventListener("click", () => { alerteRemplissage = null; buildSidebar(); });
-    return b;
-}
-
-/**
- * Le panneau n'a plus de section « Synchronisation Excel » : le classeur est
- * celui qui est ouvert, et les modifications y partent d'elles-mêmes. Il n'y a
- * rien à connecter, rien à dissocier, rien à déclencher — donc rien à montrer.
- *
- * Sauf sur un Excel trop ancien pour `ExcelApi 1.7` : sans ses évènements, il
- * n'y a pas de synchronisation automatique, et ces deux boutons sont alors le
- * SEUL moyen de faire passer quoi que ce soit dans un sens ou dans l'autre.
- * C'est à ce titre qu'ils restent — pas comme confort.
- */
-function buildExcelPanel(): HTMLElement | null {
-    if (!caps().excel || caps().envoiAutomatique) return null;
-
-    const s = section("Synchronisation manuelle");
-    s.appendChild(hint(
-        "Cet Excel est trop ancien pour signaler ses modifications (ExcelApi 1.7) : "
-        + "les échanges avec le classeur passent par ces deux boutons."
-    ));
-    s.appendChild(wideBtn(
-        "⬆︎  Diagramme → Excel",
-        "Écrire la structure du diagramme dans les tableaux (les valeurs saisies dans Excel sont conservées)",
-        () => { pushToExcel(); }
-    ));
-    s.appendChild(wideBtn(
-        "⬇︎  Excel → Diagramme",
-        "Remplacer le diagramme par le contenu des tableaux du classeur",
-        () => { pullExcel(true); }
-    ));
-    if (etat.dirtySinceSync) {
-        const warn = document.createElement("p");
-        warn.className = "hint warn";
-        warn.textContent = "Modifications non encore écrites dans le classeur.";
-        s.appendChild(warn);
-    }
-    return s;
-}
-
-function wideBtn(label: string, title: string, onClick: () => void): HTMLButtonElement {
-    const b = document.createElement("button");
-    b.className = "wide";
-    b.textContent = label;
-    if (title) b.title = title;
-    b.addEventListener("click", onClick);
-    return b;
-}
-
-const FONT_FAMILIES: [string, string][] = [
-    ["\"Source Sans Pro\", system-ui, -apple-system, Helvetica, Arial, sans-serif", "Source Sans Pro"],
-    ["Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif", "Segoe UI"],
-    ["Arial, sans-serif", "Arial"],
-    ["Helvetica, Arial, sans-serif", "Helvetica"],
-    ["Verdana, sans-serif", "Verdana"],
-    ["Tahoma, sans-serif", "Tahoma"],
-    ["Georgia, serif", "Georgia"],
-    ["\"Times New Roman\", Times, serif", "Times New Roman"],
-    ["\"Courier New\", monospace", "Courier New"]
-];
-
-// Titre de la carte d'apparence de chaque type. Au pluriel : c'est une carte de
-// réglages qui vaut pour tous les nœuds du type, là où la liste déroulante du
-// panneau (NODE_KINDS) qualifie UN nœud.
-const TITRES_TYPES: Record<NodeKind, string> = {
-    produit: "Produits / commodités",
-    industrie: "Industries / étapes"
-};
-
-// Graisses réellement embarquées pour Source Sans Pro (cf. styles.css).
-const FONT_WEIGHTS: [string, string][] = [
-    ["300", "Fine"],
-    ["400", "Normale"],
-    ["600", "Semi-grasse"],
-    ["700", "Grasse"]
-];
-
-/**
- * Bloc de choix de police — **le même partout** où le choix se pose : police,
- * graisse, taille, couleur, puis les bascules de style [G] [i] [AA].
- *
- * Un seul bloc, donc un seul jeu d'options : les cartes des types de nœuds
- * offraient la graisse fine que les autres n'avaient pas, les autres offraient
- * les bascules que les types n'avaient pas. Tout le monde a maintenant les deux
- * — et les capitales, qui n'existaient nulle part.
- */
-function fontControls(parent: HTMLElement, o: TextStyle, rr: () => void): void {
-    parent.appendChild(selectField("Police", o.fontFamily, FONT_FAMILIES,
-        v => { o.fontFamily = v; rr(); }));
-
-    /* La graisse se règle de deux façons — la liste (quatre paliers) et la
-       bascule [G] (le raccourci de Word). Ce sont deux vues du MÊME `weight` :
-       chacune remet l'autre en accord, sinon la liste afficherait « Normale »
-       sur un texte que [G] vient de mettre en gras. */
-    let sel: HTMLSelectElement | null = null;
-    const gras = toggleBtn("G", "Gras", "bold",
-        () => o.weight >= 600,
-        v => { o.weight = v ? 700 : 400; if (sel) sel.value = String(o.weight); },
-        rr);
-    const champGraisse = selectField("Graisse", String(o.weight), FONT_WEIGHTS, v => {
-        o.weight = parseInt(v, 10);
-        gras.sync();
-        rr();
-    });
-    sel = champGraisse.querySelector("select");
-    parent.appendChild(champGraisse);
-
-    parent.appendChild(numberField("Taille", o.fontSize, v => { o.fontSize = v; rr(); }));
-    parent.appendChild(colorField("Couleur du texte", o.fontColor, v => { o.fontColor = v; rr(); }));
-    parent.appendChild(rangeField("Opacité du texte (%)", o.opacity, 0, 100,
-        v => { o.opacity = v; rr(); }));
-
-    const group = document.createElement("div");
-    group.className = "style-toggles";
-    group.appendChild(gras);
-    group.appendChild(toggleBtn("i", "Italique", "italic",
-        () => o.italic, v => { o.italic = v; }, rr));
-    group.appendChild(toggleBtn("AA", "Majuscules", "upper",
-        () => o.uppercase, v => { o.uppercase = v; }, rr));
-    parent.appendChild(field("Style", group));
-}
-
-/**
- * Bascule compacte du groupe « Style », comme dans Word. Elle porte son propre
- * `sync()` : la graisse ayant deux commandes, l'une doit pouvoir remettre
- * l'autre en accord sans reconstruire le panneau — ce qui ferait perdre le
- * focus et replier ce que l'utilisatrice vient d'ouvrir.
- */
-type BasculeStyle = HTMLButtonElement & { sync: () => void };
-
-function toggleBtn(
-    label: string,
-    title: string,
-    cls: string,
-    get: () => boolean,
-    set: (v: boolean) => void,
-    rr: () => void
-): BasculeStyle {
-    const b = document.createElement("button") as BasculeStyle;
-    b.type = "button";
-    b.className = "style-toggle " + cls;
-    b.textContent = label;
-    b.title = title;
-    b.sync = () => {
-        b.classList.toggle("active", get());
-        b.setAttribute("aria-pressed", String(get()));
-    };
-    b.sync();
-    b.addEventListener("click", () => {
-        set(!get());
-        b.sync();
-        rr();
-    });
-    return b;
-}
-
-/**
- * Les cartes de réglages, dans l'ordre où l'on travaille : ce qu'on dessine
- * (les nœuds, puis les liens), l'espace qui les range (colonnes, couloirs,
- * filières empilées), et pour finir la page elle-même.
- *
- * Chaque carte est une fonction, et cette liste EST l'ordre du panneau : le
- * réordonner tient en une ligne déplacée, au lieu de trois cents lignes de
- * construction à faire glisser.
- */
-function buildAppearance(): DocumentFragment {
-    const frag = document.createDocumentFragment();
-    const rr = () => { render(); persist(); };
-
-    frag.appendChild(carteNoeuds(rr));
-    NODE_KINDS.forEach(([kind]) => frag.appendChild(carteTypeDeNoeud(kind, rr)));
-    frag.appendChild(carteLiens(rr));
-    frag.appendChild(carteColonnes(rr));
-    frag.appendChild(carteCouloirs(rr));
-    frag.appendChild(carteFilieres(rr));
-    frag.appendChild(carteCadre());
-    frag.appendChild(carteFiligrane());
-    frag.appendChild(carteDevoilement());
-
-    return frag;
-}
-
-/* ---- Nœuds : la boîte ET son étiquette ----
-   Les deux faisaient deux cartes. Elles réglaient pourtant un seul objet —
-   on ne choisit pas la largeur d'un nœud sans regarder le nom qui va
-   dessus — et l'aller-retour entre les deux cartes coûtait à chaque essai.
-   Une seule carte, dans l'ordre où on la lit : la boîte, puis le nom. */
-function carteNoeuds(rr: () => void): HTMLElement {
-    const b = card("Nœuds", false);
-    b.appendChild(colorField("Couleur par défaut", etat.options.nodes.nodeColor,
-        v => { etat.options.nodes.nodeColor = v; rr(); }));
-    b.appendChild(numberField("Largeur des nœuds", etat.options.nodes.nodeWidth,
-        v => { etat.options.nodes.nodeWidth = v; rr(); }));
-    b.appendChild(rangeField("Espacement vertical", etat.options.nodes.nodePadding, 0, 60,
-        v => { etat.options.nodes.nodePadding = v; rr(); }));
-
-    const nl = etat.options.nodeLabels;
-    b.appendChild(divider());
-    b.appendChild(checkField("Afficher l'étiquette", nl.show, v => { nl.show = v; rr(); }));
-    // La note et la case « couleur du nœud » dépendent de la position : le
-    // choix reconstruit donc le panneau.
-    b.appendChild(selectField("Position", nl.position,
-        NODE_LABEL_POSITIONS as [string, string][],
-        v => { nl.position = v as NodeLabelPosition; rr(); buildSidebar(); }));
-    if (nl.position === "centre") {
-        b.appendChild(hint(
-            "L'étiquette se pose sur la boîte du nœud ; aux colonnes de bord elle "
-            + "se cale sur le côté tourné vers l'intérieur pour ne pas sortir du cadre."
-        ));
-    } else if (nl.position === "exterieur") {
-        b.appendChild(hint(
-            "La première colonne écrit ses noms à sa gauche, la dernière à sa droite, "
-            + "sur le fond : le dessin se resserre pour leur faire place. Les colonnes "
-            + "du milieu gardent leurs noms à côté du nœud."
-        ));
-    }
-    /* La case ne vaut que pour les étiquettes posées dehors : elle n'apparaît
-       que si l'un des types au moins les y met (réglage général ou propre). */
-    if (NODE_KINDS.some(([k]) => positionDuType(etat.options, k) === "exterieur")) {
-        b.appendChild(checkField("Étiquettes extérieures de la couleur du nœud", nl.couleurDuNoeud,
-            v => { nl.couleurDuNoeud = v; rr(); }));
-    }
-    fontControls(b, nl, rr);
-    b.appendChild(checkField("Afficher la valeur", nl.showValue, v => {
-        nl.showValue = v; rr(); buildSidebar();
-    }));
-    if (nl.showValue) champsValeurNoeud(b, rr);
-    b.appendChild(divider());
-    b.appendChild(checkField("Arrière-plan", nl.showBackground, v => { nl.showBackground = v; rr(); }));
-    b.appendChild(colorField("Couleur d'arrière-plan", nl.backgroundColor,
-        v => { nl.backgroundColor = v; rr(); }));
-    b.appendChild(rangeField("Opacité de l'arrière-plan (%)", nl.backgroundOpacity, 0, 100,
-        v => { nl.backgroundOpacity = v; rr(); }));
-    b.appendChild(divider());
-    b.appendChild(checkField("Retour à la ligne", nl.wrap, v => { nl.wrap = v; rr(); }));
-    b.appendChild(numberField("Longueur max. par ligne", nl.maxChars, v => { nl.maxChars = v; rr(); }));
-
-    b.appendChild(divider());
-    b.appendChild(hint(
-        "Produits et industries peuvent avoir leur propre largeur, leur propre police, "
-        + "leur propre position d'étiquette, leur propre contour et leur propre "
-        + "mosaïque : voir les deux cartes qui suivent."
-    ));
-    return b.parentElement as HTMLElement;
-}
-
-/**
- * Format de la valeur écrite après le nom d'un nœud : les mêmes réglages que
- * pour les valeurs des liens (unité de repli, multiplicateur, chiffres
- * significatifs), plus la part du total de la colonne. Un réglage sans effet
- * ne reste pas à l'écran — d'où les reconstructions du panneau.
- */
-function champsValeurNoeud(b: HTMLElement, rr: () => void): void {
-    const fv = etat.options.nodeLabels.valeur;
-    b.appendChild(selectField("Valeur affichée", fv.contenu,
-        CONTENUS_VALEUR_NOEUD as [string, string][],
-        x => { fv.contenu = x as ContenuValeurNoeud; rr(); buildSidebar(); }));
-    if (fv.contenu !== "valeur") {
-        b.appendChild(hint(
-            "La part se compte dans la colonne du nœud, couloir par couloir : "
-            + "les nœuds d'une même colonne et d'un même couloir totalisent 100 %."
-        ));
-    }
-    if (fv.contenu === "part") return;
-    b.appendChild(textField("Unité des nœuds (si aucune dans les données)", fv.unitText,
-        x => { fv.unitText = x; rr(); }));
-    b.appendChild(selectField("Multiplicateur de la valeur", fv.multiplicateur,
-        MULTIPLICATEURS_VALEUR.map(([v, t]) => [v, t] as [string, string]),
-        x => { fv.multiplicateur = x as MultiplicateurValeur; rr(); buildSidebar(); }));
-    if (fv.multiplicateur === "aucun") {
-        b.appendChild(numberField("Chiffres significatifs de la valeur", fv.chiffresSignificatifs,
-            x => { fv.chiffresSignificatifs = Math.min(15, Math.max(1, Math.round(x))); rr(); }));
-    } else {
-        b.appendChild(hint(
-            "Les valeurs sont divisées par "
-            + (fv.multiplicateur === "millions" ? "1 000 000" : "1 000")
-            + " et écrites arrondies : à dire dans l'unité — « milliers de tonnes »."
-        ));
-    }
-}
-
-/* ---- Une carte par type de nœud ----
-   Une seule carte porterait deux fois les mêmes intitulés (« Largeur »,
-   « Contour »…), impossibles à distinguer — pour l'utilisatrice comme pour
-   les tests. Chaque type a donc sa carte, repliable indépendamment. */
-function carteTypeDeNoeud(kind: NodeKind, rr: () => void): HTMLElement {
-    const t = etat.options.nodeTypes[kind];
-    const b = card(TITRES_TYPES[kind], false);
-    b.appendChild(hint(
-        kind === "produit"
-            ? "Les commodités qui circulent. Une largeur nulle les réduit à un trait : "
-              + "seuls leur nom et les rubans restent visibles."
-            : "Les étapes de transformation ou de commercialisation qui font circuler "
-              + "les produits. C'est souvent à elles qu'on donne une boîte large."
-    ));
-    b.appendChild(hint(
-        "Tant qu'une case n'est pas cochée, ce type suit les options générales "
-        + "de la carte « Nœuds » ; la cocher reprend la valeur en cours."
-    ));
-
-    b.appendChild(checkField("Largeur propre à ce type", t.width !== null, v => {
-        t.width = v ? etat.options.nodes.nodeWidth : null;
-        rr();
-        buildSidebar();
-    }));
-    if (t.width !== null) {
-        b.appendChild(numberField("Largeur", t.width, v => {
-            t.width = Math.max(0, v); rr();
-        }));
-        if (t.width === 0) {
-            b.appendChild(hint("Largeur nulle : le nœud disparaît, seul son nom reste."));
-        }
-    }
-
-    b.appendChild(divider());
-    b.appendChild(checkField("Police propre à ce type", t.font !== null, v => {
-        // On part de la police EFFECTIVE du type : cocher la case ne change
-        // rien à l'écran, elle ne fait qu'ouvrir les réglages.
-        t.font = v ? policeDuType(etat.options, kind) : null;
-        rr();
-        buildSidebar();
-    }));
-    if (t.font) fontControls(b, t.font, rr);
-
-    /* Position de l'étiquette : un type peut décoller ses noms des boîtes
-       (« En dessous ») pendant que l'autre les garde dessus (« Centré »). */
-    b.appendChild(divider());
-    b.appendChild(checkField("Position d'étiquette propre à ce type", t.position !== null, v => {
-        // On part de la position EFFECTIVE : cocher n'change rien à l'écran.
-        t.position = v ? positionDuType(etat.options, kind) : null;
-        rr();
-        buildSidebar();
-    }));
-    if (t.position !== null) {
-        b.appendChild(selectField("Position de l'étiquette", t.position,
-            NODE_LABEL_POSITIONS as [string, string][],
-            v => { t.position = v as NodeLabelPosition; rr(); buildSidebar(); }));
-    }
-
-    /* Contour : un liseré qui entoure le nœud sans le toucher. */
-    b.appendChild(divider());
-    const o = t.outline;
-    b.appendChild(checkField("Contour", o.show, v => { o.show = v; rr(); buildSidebar(); }));
-    if (o.show) {
-        b.appendChild(numberField("Écart au nœud", o.distance,
-            v => { o.distance = Math.max(0, v); rr(); }));
-        b.appendChild(numberField("Épaisseur du contour", o.width,
-            v => { o.width = Math.max(0, v); rr(); }));
-        b.appendChild(numberField("Arrondi", o.radius,
-            v => { o.radius = Math.max(0, v); rr(); }));
-        b.appendChild(selectField("Couleur du contour", o.mode,
-            [["fonce", "Celle du nœud, assombrie"], ["noir", "Noir transparent"]],
-            v => { o.mode = v as "fonce" | "noir"; rr(); buildSidebar(); }));
-        b.appendChild(rangeField(
-            o.mode === "noir" ? "Opacité du contour (%)" : "Assombrissement (%)",
-            o.intensity, 0, 100, v => { o.intensity = v; rr(); }
-        ));
-    }
-
-    /* Mosaïque : le nœud garde sa couleur, mais la porte en damier. */
-    b.appendChild(divider());
-    const mo = t.mosaique;
-    b.appendChild(checkField("Mosaïque", mo.show, v => {
-        mo.show = v; rr(); buildSidebar();
-    }));
-    if (mo.show) {
-        b.appendChild(hint(
-            "Un carré sur deux garde la couleur du nœud, l'autre est blanc. "
-            + "Visible dans l'aperçu et les exports ; la vue d'édition, elle, "
-            + "garde ses boîtes pleines."
-        ));
-        b.appendChild(numberField("Côté d'un carré", mo.taille,
-            v => { mo.taille = Math.max(1, v); rr(); }));
-    }
-    return b.parentElement as HTMLElement;
-}
-
-/* ---- Liens : le ruban ET la valeur écrite dessus ----
-   Même raison que pour « Nœuds » : l'épaisseur d'un ruban et le chiffre qui
-   l'annonce se règlent d'un même regard. L'intertitre garde le groupe
-   nommé — c'est ainsi qu'on le cherchait quand il faisait carte à part. */
-function carteLiens(rr: () => void): HTMLElement {
-    const b = card("Liens", false);
-    b.appendChild(colorField("Couleur par défaut", etat.options.links.defaultColor,
-        v => { etat.options.links.defaultColor = v; rr(); }));
-    b.appendChild(checkField("Dégradé départ → arrivée", etat.options.links.useGradient,
-        v => { etat.options.links.useGradient = v; rr(); }));
-    b.appendChild(rangeField("Opacité (%)", etat.options.links.opacity, 0, 100,
-        v => { etat.options.links.opacity = v; rr(); }));
-    b.appendChild(selectField("Type de courbe", etat.options.links.curveType,
-        [["courbe", "Courbe"], ["droite", "Ligne droite"], ["marches", "Marches"]],
-        v => { etat.options.links.curveType = v as any; rr(); }));
-    b.appendChild(rangeField("Courbure", etat.options.links.curvature, 0, 100,
-        v => { etat.options.links.curvature = v; rr(); }));
-    b.appendChild(selectField("Colonnes sautées", etat.options.links.traversee,
-        [["passage", "Réserver un passage"], ["direct", "Tracer tout droit"]],
-        v => { etat.options.links.traversee = v as any; rr(); }));
-    if (etat.options.links.traversee !== "direct") {
-        b.appendChild(hint(
-            "Un lien qui saute une colonne (de la 1 à la 3) s'y réserve une place : "
-            + "il se faufile entre les nœuds traversés au lieu de passer dessus."
-        ));
-    }
-    /* Flèches : le bout du ruban se referme en pointe vers le nœud d'arrivée. */
-    const fl = etat.options.links.fleches;
-    b.appendChild(checkField("Flèches au bout des liens", fl.show,
-        v => { fl.show = v; rr(); buildSidebar(); }));
-    if (fl.show) {
-        b.appendChild(numberField("Angle de la pointe (°)", fl.angle,
-            v => { fl.angle = Math.min(170, Math.max(10, v)); rr(); }));
-        b.appendChild(numberField("Écart flèche – nœud", fl.separation,
-            v => { fl.separation = Math.max(0, v); rr(); }));
-        b.appendChild(hint(
-            "La pointe reste dans l'épaisseur du ruban : un angle fermé l'allonge, "
-            + "un angle ouvert la raccourcit. Elle ne prend jamais plus de la moitié "
-            + "de la place entre deux colonnes — sur un ruban très épais, elle s'ouvre "
-            + "donc davantage. L'écart est le trait blanc qui la sépare du nœud."
-        ));
-    }
-    b.appendChild(checkField("Bordure", etat.options.links.showBorder,
-        v => { etat.options.links.showBorder = v; rr(); }));
-    b.appendChild(colorField("Couleur de bordure", etat.options.links.borderColor,
-        v => { etat.options.links.borderColor = v; rr(); }));
-    b.appendChild(numberField("Épaisseur de bordure", etat.options.links.borderWidth,
-        v => { etat.options.links.borderWidth = v; rr(); }));
-    b.appendChild(checkField("Part bio / durable", etat.options.links.bio.show,
-        v => { etat.options.links.bio.show = v; rr(); }));
-    b.appendChild(colorField("Couleur du bio / durable", etat.options.links.bio.color,
-        v => { etat.options.links.bio.color = v; rr(); }));
-    b.appendChild(hint(
-        "Un bandeau recouvre la part bio de chaque ruban, depuis son bord "
-        + "supérieur. Elle se saisit dans le classeur, colonne « Part bio / "
-        + "durable » du tableau des liens : 0,5 ou 50 pour la moitié du flux."
-    ));
-
-    b.appendChild(divider());
-    b.appendChild(subhead("Valeurs des liens"));
-    const vl = etat.options.linkValueLabels;
-    /* Le réglage qui commande TOUT l'équilibrage. Il vit ici, avec les valeurs
-       de liens, et pas dans une carte qui n'apparaît que lorsqu'il y a des
-       inconnues : sans lui, la fonctionnalité n'avait aucun point d'entrée
-       visible. */
-    b.appendChild(checkField("Déduire les valeurs inconnues", etat.options.links.deduireInconnues,
-        x => {
-            etat.options.links.deduireInconnues = x;
-            rr();
-            buildSidebar();
-        }));
-    b.appendChild(hint(
-        "Une case « Valeur du flux » laissée VIDE dans Excel est une inconnue. "
-        + "Cochée, l'aperçu la déduit de l'équilibre entrées = sorties de son nœud, "
-        + "de proche en proche, et l'écrit en italique ; le classeur garde sa case vide. "
-        + "Décochée, l'inconnue vaut zéro et n'est pas calculée."
-    ));
-    b.appendChild(checkField("Afficher", vl.show, x => { vl.show = x; rr(); }));
-    b.appendChild(textField("Unité (si aucune dans les données)", vl.unitText,
-        x => { vl.unitText = x; rr(); }));
-    /* Le multiplicateur commande : dès qu'il agit, les valeurs s'écrivent
-       arrondies et les chiffres significatifs n'ont plus d'effet. On retire
-       alors le champ au lieu de le laisser répondre dans le vide — le panneau
-       se reconstruit donc à ce changement-là. */
-    b.appendChild(selectField("Multiplicateur de l'unité", vl.multiplicateur,
-        MULTIPLICATEURS_VALEUR.map(([v, t]) => [v, t] as [string, string]),
-        x => {
-            vl.multiplicateur = x as MultiplicateurValeur;
-            rr();
-            buildSidebar();
-        }));
-    if (vl.multiplicateur === "aucun") {
-        b.appendChild(numberField("Chiffres significatifs", vl.chiffresSignificatifs,
-            x => { vl.chiffresSignificatifs = Math.min(15, Math.max(1, Math.round(x))); rr(); }));
-    } else {
-        b.appendChild(hint(
-            "Les valeurs sont divisées par "
-            + (vl.multiplicateur === "millions" ? "1 000 000" : "1 000")
-            + " et écrites arrondies : le nombre de chiffres significatifs "
-            + "n'a plus d'effet. À dire dans l'unité — « milliers de tonnes »."
-        ));
-    }
-    fontControls(b, vl, rr);
-    return b.parentElement as HTMLElement;
-}
-
-/* ---- Colonnes ----
-   La colonne est le premier rangement d'un nœud ; ce qui se règle ici, c'est
-   son entête. La carte se lit juste avant « Couloirs », l'autre coordonnée. */
-function carteColonnes(rr: () => void): HTMLElement {
-    const b = card("Colonnes", false);
-    const h = etat.options.columnHeaders;
-    b.appendChild(checkField("Afficher", h.show, v => { h.show = v; rr(); }));
-    fontControls(b, h, rr);
-    b.appendChild(colorField("Couleur de fond", h.backgroundColor, v => { h.backgroundColor = v; rr(); }));
-    b.appendChild(numberField("Marge au-dessus", h.marginTop, v => { h.marginTop = v; rr(); }));
-    b.appendChild(numberField("Marge en dessous", h.marginBottom, v => { h.marginBottom = v; rr(); }));
-    return b.parentElement as HTMLElement;
-}
-
-/* ---- Couloirs ---- */
-function carteCouloirs(rr: () => void): HTMLElement {
-    const b = card("Couloirs", false);
-    const C = etat.options.lanes;
-    const lanes = couloirs();
-    const intro = document.createElement("p");
-    intro.className = "hint";
-    intro.textContent =
-        "Les couloirs sont des bandes horizontales : chaque nœud se range dans celui "
-        + "que porte son champ « Couloir ». De quoi isoler les flux entrants ou sortants "
-        + "du périmètre, par exemple.";
-    b.appendChild(intro);
-
-    if (lanes.length < 2) {
-        const p2 = document.createElement("p");
-        p2.className = "hint";
-        p2.textContent =
-            "Tous les nœuds sont dans le couloir 1 : la mise en page ne change pas. "
-            + "Donne le couloir 2 à un nœud pour créer une deuxième bande.";
-        b.appendChild(p2);
-    } else {
-        b.appendChild(numberField("Espace entre couloirs", C.gap, v => { C.gap = v; rr(); }));
-        b.appendChild(checkField("Afficher les noms", C.showTitles, v => {
-            C.showTitles = v; rr(); buildSidebar();
-        }));
-        if (C.showTitles) {
-            lanes.forEach(lane => {
-                b.appendChild(textField(
-                    "Couloir " + lane,
-                    laneTitle(lane),
-                    v => { setLaneTitle(lane, v); rr(); }
-                ));
-            });
-            fontControls(b, C, rr);
-        }
-    }
-    return b.parentElement as HTMLElement;
-}
-
-/* ---- Empilement par filière ----
-   Le titre ne dit plus « Filières empilées » : le panneau porte déjà, plus
-   haut, « Filières affichées ». Deux intitulés qui commencent pareil et ne
-   font pas la même chose, dans la même colonne, se confondent. */
-function carteFilieres(rr: () => void): HTMLElement {
-    const b = card("Empilement par filière", false);
-    const f = etat.options.filieres;
-
-    b.appendChild(checkField("Un Sankey par filière", f.split, v => {
-        f.split = v;
-        rr();
-        buildSidebar();
-    }));
-    const note = document.createElement("p");
-    note.className = "hint";
-    note.textContent =
-        "Empile un diagramme par filière, chacun sous son nom. Les liens qui traversent "
-        + "deux filières n'apparaissent pas dans ce mode.";
-    b.appendChild(note);
-
-    b.appendChild(numberField("Marge entre les graphiques", f.gap, v => { f.gap = v; rr(); }));
-    b.appendChild(numberField("Espace sous le titre", f.titleSpace, v => {
-        f.titleSpace = v; rr();
-    }));
-    b.appendChild(checkField("Même échelle pour tous", f.sameScale, v => {
-        f.sameScale = v; rr();
-    }));
-    const note2 = document.createElement("p");
-    note2.className = "hint";
-    note2.textContent = f.sameScale
-        ? "Une même unité de flux occupe la même épaisseur dans tous les diagrammes : "
-          + "leurs hauteurs sont proportionnelles aux volumes."
-        : "Chaque diagramme remplit sa case : les épaisseurs ne sont pas comparables "
-          + "d'une filière à l'autre.";
-    b.appendChild(note2);
-
-    const sep2 = document.createElement("div");
-    sep2.className = "divider";
-    b.appendChild(sep2);
-
-    b.appendChild(checkField("Afficher le nom de la filière", f.showTitle, v => {
-        f.showTitle = v; rr(); buildSidebar();
-    }));
-    if (f.showTitle) {
-        b.appendChild(selectField("Alignement du nom", f.align,
-            [["gauche", "À gauche"], ["centre", "Centré"], ["droite", "À droite"]],
-            v => { f.align = v as "gauche" | "centre" | "droite"; rr(); }));
-        fontControls(b, f, rr);
-    }
-    return b.parentElement as HTMLElement;
-}
-
-/**
- * Carte « Cadre du graphique » : la forme de la page — ses marges, et les
- * dimensions du canevas d'export, propres à la combinaison de filières
- * affichées.
- *
- * Les deux vivaient dans deux cartes, dont l'une ne portait que la taille.
- * Séparées, elles obligeaient à faire l'aller-retour pour une seule question :
- * quelle place occupe le dessin.
- *
- * Aucun `render()` sur la taille — elle ne change rien à ce qui est peint à
- * l'écran ; seul `persist()` la range dans le classeur. Et aucun
- * `buildSidebar()` dans les gestionnaires de champ : le panneau reconstruit à
- * chaque frappe ferait perdre le focus dès le premier chiffre. C'est pourquoi
- * le lien de remise à zéro est là en permanence plutôt que d'apparaître avec le
- * premier réglage.
- */
-function carteCadre(): HTMLElement {
-    const b = card("Cadre du graphique", false);
-    const rr = () => { render(); persist(); };
-    const c = etat.options.chart;
-    b.appendChild(numberField("Marge en haut", c.marginTop, v => { c.marginTop = v; rr(); }));
-    b.appendChild(numberField("Marge en bas", c.marginBottom, v => { c.marginBottom = v; rr(); }));
-    b.appendChild(numberField("Marge à gauche", c.marginLeft, v => { c.marginLeft = v; rr(); }));
-    b.appendChild(numberField("Marge à droite", c.marginRight, v => { c.marginRight = v; rr(); }));
-    b.appendChild(hint(
-        "Les marges latérales servent surtout aux libellés : un nom centré sur un nœud "
-        + "de la première ou de la dernière colonne déborde du cadre et se fait couper "
-        + "par le bord. La marge lui rend cette place."
-    ));
-
-    b.appendChild(divider());
-    b.appendChild(subhead("Taille du canevas"));
-    const t = taillePersonnalisee();
-
-    b.appendChild(hint(
-        "Dimensions du canevas choisies par « Dimensions personnalisées », dans le menu "
-        + "des boutons PNG et SVG. Le PNG est rastérisé au double pour rester net."
-    ));
-    b.appendChild(numberField("Largeur (px)", t.width, v => {
-        reglerTaillePersonnalisee("width", v);
-        persist();
-    }));
-    b.appendChild(numberField("Hauteur (px)", t.height, v => {
-        reglerTaillePersonnalisee("height", v);
-        persist();
-    }));
-    b.appendChild(hint(
-        "Ces dimensions valent pour les filières affichées en ce moment — "
-        + libelleFilieresAffichees() + ". Une autre combinaison retrouve les siennes."
-    ));
-    const reprendre = document.createElement("button");
-    reprendre.className = "linklike";
-    reprendre.textContent = "Reprendre la taille de la fenêtre";
-    reprendre.addEventListener("click", () => {
-        oublierTaillePersonnalisee();
-        buildSidebar();
-        persist();
-    });
-    // Dans une rangée, comme les liens du panneau des filières : seul, un bouton
-    // occupe toute la largeur de la grille et son libellé se retrouve centré.
-    const rangee = document.createElement("div");
-    rangee.className = "check-row";
-    rangee.appendChild(reprendre);
-    b.appendChild(rangee);
-    return b.parentElement as HTMLElement;
-}
-
-/**
- * « Filigrane » : la marque BASIC dans le coin bas gauche du dessin.
- *
- * Un interrupteur et une opacité, pas davantage : la marque est un repère de
- * propriété, pas une matière du diagramme. Elle est peinte par le MOTEUR
- * (`src/renderer/filigrane.ts`), donc l'aperçu et tous les exports — PNG, SVG,
- * PowerPoint, page HTML — la portent sans qu'aucun ait à y penser.
- *
- * L'opacité disparaît quand la marque est éteinte : un réglage sans effet ne
- * reste pas à l'écran (même règle que le champ des chiffres significatifs).
- */
-function carteFiligrane(): HTMLElement {
-    const b = card("Filigrane", false);
-    const f = etat.options.filigrane;
-    b.appendChild(checkField("Afficher la marque BASIC en bas à gauche", f.show, v => {
-        f.show = v;
-        render();
-        persist();
-        buildSidebar();
-    }));
-    if (f.show) {
-        b.appendChild(rangeField("Opacité", f.opacity, 0, 100, v => {
-            f.opacity = v;
-            render();
-            persist();
-        }));
-    }
-    b.appendChild(hint(
-        "La marque est peinte avec le dessin, en bas à gauche du canevas : elle "
-        + "apparaît dans l'aperçu et dans tous les exports (PNG, SVG, PowerPoint, "
-        + "HTML). L'opacité la fond dans le fond blanc."
-    ));
-    return b.parentElement as HTMLElement;
-}
-
-/**
- * « Dévoilement » : montrer les colonnes une à une. Désactivé par défaut —
- * un diagramme qu'on ouvre doit se voir entier. L'aperçu part des deux
- * premières colonnes ; les flèches ← / → (et les deux boutons de la barre
- * d'outils) font apparaître les suivantes. La disposition ne bouge pas : elle
- * est calculée pour le diagramme entier.
- */
-function carteDevoilement(): HTMLElement {
-    const b = card("Dévoilement", false);
-    b.appendChild(checkField("Dévoiler colonne par colonne", etat.options.devoilement.show, v => {
-        etat.options.devoilement.show = v;
-        etat.colonnesRevelees = 2;
-        render();
-        persist();
-        if (v && etat.view === "preview") {
-            setStatus(`Colonnes 2 sur ${Math.max(2, nombreDeColonnes(dom.canvas))} — flèches ← →.`);
-        }
-    }));
-    b.appendChild(hint(
-        "L'aperçu ne montre d'abord que les deux premières colonnes ; les flèches "
-        + "← et → font apparaître les suivantes. La disposition est celle du diagramme "
-        + "entier : une colonne qui arrive ne déplace rien. La vue d'édition et les "
-        + "exports PNG / SVG montrent toujours tout ; l'export HTML garde les flèches."
-    ));
-    return b.parentElement as HTMLElement;
-}
-
-/** Crée une carte repliable ; renvoie le corps où empiler les contrôles. */
-// Le panneau est reconstruit à chaque changement d'option : sans mémoire, toutes
-// les sections se replieraient sous les doigts de l'utilisatrice.
-const cartesOuvertes = new Map<string, boolean>();
-
-function card(title: string, open: boolean): HTMLElement {
-    if (!cartesOuvertes.has(title)) cartesOuvertes.set(title, open);
-    const details = document.createElement("details");
-    details.className = "panel card-collapsible";
-    details.open = cartesOuvertes.get(title) as boolean;
-    details.addEventListener("toggle", () => cartesOuvertes.set(title, details.open));
-    const summary = document.createElement("summary");
-    summary.textContent = title;
-    details.appendChild(summary);
-    const body = document.createElement("div");
-    body.className = "card-body";
-    details.appendChild(body);
-    return body;
 }
 
 /* --------------------------- petits helpers UI --------------------- */
@@ -3991,199 +2580,17 @@ function sep(): HTMLElement {
     d.className = "toolbar-sep";
     return d;
 }
-function section(title: string): HTMLElement {
-    const d = document.createElement("div");
-    d.className = "panel";
-    const h = document.createElement("h3");
-    h.textContent = title;
-    d.appendChild(h);
-    return d;
-}
-function divider(): HTMLElement {
-    const d = document.createElement("div");
-    d.className = "divider";
-    return d;
-}
-/** Intertitre d'un groupe de réglages à l'intérieur d'une carte. */
-function subhead(texte: string): HTMLElement {
-    const h = document.createElement("h4");
-    h.className = "subhead";
-    h.textContent = texte;
-    return h;
-}
-/** Paragraphe d'explication (même style que les autres notes du panneau). */
-function hint(texte: string): HTMLElement {
-    const p = document.createElement("p");
-    p.className = "hint";
-    p.textContent = texte;
-    return p;
-}
-function field(label: string, control: HTMLElement, modifier?: string): HTMLElement {
-    const w = document.createElement("label");
-    w.className = "field" + (modifier ? " " + modifier : "");
-    const span = document.createElement("span");
-    span.textContent = label;
-    w.appendChild(span);
-    w.appendChild(control);
-    return w;
-}
-/**
- * Champ texte. `onCommit` est appelé à la validation (perte de focus ou Entrée),
- * jamais à chaque frappe : un gestionnaire qui reconstruit le panneau détruirait
- * le champ en cours de saisie et ferait perdre le focus dès le 1er caractère.
- */
-function textField(
-    label: string,
-    value: string,
-    onChange: (v: string) => void,
-    onCommit?: (v: string) => void
-): HTMLElement {
-    const i = document.createElement("input");
-    i.type = "text";
-    i.value = value;
-    i.addEventListener("input", () => onChange(i.value));
-    if (onCommit) i.addEventListener("change", () => onCommit(i.value));
-    return field(label, i);
-}
-function numberField(label: string, value: number, onChange: (v: number) => void): HTMLElement {
-    const i = document.createElement("input");
-    i.type = "number";
-    i.value = String(value);
-    i.addEventListener("input", () => { const n = parseFloat(i.value); if (!isNaN(n)) onChange(n); });
-    return field(label, i, "half");
-}
-/**
- * Couleurs déjà présentes dans le diagramme : couleurs propres des nœuds,
- * surcharges de liens et couleurs choisies dans les options d'apparence.
- * Classées par fréquence d'emploi, les plus utilisées d'abord.
- */
-function couleursDuDocument(): string[] {
-    const compte = new Map<string, number>();
-    const ajoute = (c?: string | null) => {
-        const h = normalizeHex(c || "");
-        if (h) compte.set(h, (compte.get(h) || 0) + 1);
-    };
-    etat.model.nodes.forEach(n => ajoute(n.color));
-    etat.model.links.forEach(l => ajoute(l.colorOverride));
-    ajoute(etat.options.nodes.nodeColor);
-    ajoute(etat.options.links.defaultColor);
-    ajoute(etat.options.links.borderColor);
-    ajoute(etat.options.nodeLabels.fontColor);
-    ajoute(etat.options.nodeLabels.backgroundColor);
-    ajoute(etat.options.columnHeaders.fontColor);
-    ajoute(etat.options.columnHeaders.backgroundColor);
-    ajoute(etat.options.linkValueLabels.fontColor);
-    NODE_KINDS.forEach(([kind]) => {
-        const f = etat.options.nodeTypes[kind].font;
-        if (f) ajoute(f.fontColor);
-    });
-    return [...compte.entries()].sort((a, b) => b[1] - a[1]).map(([hex]) => hex);
-}
-
-/**
- * Champ « couleur » : un bouton pastille qui ouvre la palette en surcouche
- * (une teinte par colonne, les nuances en lignes — comme dans Word/Excel).
- */
-function colorField(
-    label: string,
-    value: string,
-    onChange: (v: string) => void
-): HTMLElement {
-    const trigger = document.createElement("button");
-    trigger.type = "button";
-    trigger.className = "color-btn";
-
-    const chip = document.createElement("span");
-    chip.className = "color-chip";
-    const hex = document.createElement("span");
-    hex.className = "color-hex";
-    const paint = (v: string) => {
-        const h = normalizeHex(v) || toHex(v);
-        chip.style.background = h;
-        hex.textContent = h;
-    };
-    paint(value);
-    trigger.appendChild(chip);
-    trigger.appendChild(hex);
-
-    trigger.addEventListener("click", () => {
-        openColorPopover({
-            anchor: trigger,
-            label,
-            value: normalizeHex(value) || toHex(value),
-            usedColors: couleursDuDocument(),
-            onBeforeChange: () => { snapshot(); },
-            onPick: v => { paint(v); onChange(v); }
-        });
-    });
-
-    return field(label, trigger, "half");
-}
-function checkField(label: string, value: boolean, onChange: (v: boolean) => void): HTMLElement {
-    const i = document.createElement("input");
-    i.type = "checkbox";
-    i.checked = value;
-    i.addEventListener("change", () => onChange(i.checked));
-    const w = document.createElement("label");
-    w.className = "field check";
-    w.appendChild(i);
-    const span = document.createElement("span");
-    span.textContent = label;
-    w.appendChild(span);
-    return w;
-}
-function rangeField(label: string, value: number, min: number, max: number, onChange: (v: number) => void): HTMLElement {
-    const i = document.createElement("input");
-    i.type = "range";
-    i.min = String(min);
-    i.max = String(max);
-    i.value = String(value);
-    i.addEventListener("input", () => onChange(parseFloat(i.value)));
-    return field(label, i);
-}
-function selectField(label: string, value: string, opts: [string, string][], onChange: (v: string) => void): HTMLElement {
-    const sel = document.createElement("select");
-    opts.forEach(([val, txt]) => {
-        const o = document.createElement("option");
-        o.value = val;
-        o.textContent = txt;
-        if (val === value) o.selected = true;
-        sel.appendChild(o);
-    });
-    sel.addEventListener("change", () => onChange(sel.value));
-    return field(label, sel);
-}
-function readonly(label: string, value: string): HTMLElement {
-    const d = document.createElement("div");
-    d.className = "readonly";
-    d.textContent = value;
-    return field(label, d);
-}
-function dangerBtn(label: string, onClick: () => void): HTMLElement {
-    const b = document.createElement("button");
-    b.className = "danger";
-    b.textContent = label;
-    b.addEventListener("click", onClick);
-    return b;
-}
-
-function attachSnapshotOnFocus(container: HTMLElement): void {
-    // Snapshot avant la 1re modification d'un champ : permet l'annulation Cmd+Z.
-    container.querySelectorAll("input, select").forEach(el => {
-        el.addEventListener("focus", () => { snapshot(); });
-    });
-}
 
 export function setStatus(msg: string): void {
     if (dom.statusEl) dom.statusEl.textContent = msg;
 }
-function formatValue(v: number): string {
+export function formatValue(v: number): string {
     return (v ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 }
 function truncate(s: string, n: number): string {
     return s.length > n ? s.slice(0, n - 1) + "…" : s;
 }
-function toHex(c: string): string {
+export function toHex(c: string): string {
     if (/^#[0-9a-fA-F]{6}$/.test(c)) return c;
     const named: { [k: string]: string } = {
         red: "#ff0000", orange: "#ffa500", blue: "#0000ff", green: "#008000",
@@ -4303,7 +2710,7 @@ function tronquer(texte: string, max: number): string {
 }
 
 /** Ce que la carte « Cadre du graphique » annonce comme portée du réglage. */
-function libelleFilieresAffichees(): string {
+export function libelleFilieresAffichees(): string {
     const visibles = distinctFilieres().filter(f => !etat.hiddenFilieres.has(f));
     if (!visibles.length) return "aucune filière affichée";
     return visibles.map(f => f === "" ? "(sans filière)" : f).join(", ");
@@ -4315,7 +2722,7 @@ function libelleFilieresAffichees(): string {
  * Tant qu'aucune n'a été réglée, ce sont celles de la fenêtre : le point de
  * départ du réglage est ce qu'on voit, pas un chiffre arbitraire.
  */
-function taillePersonnalisee(): TailleExport {
+export function taillePersonnalisee(): TailleExport {
     const t = etat.options.exportation.tailles[cleFilieresAffichees()];
     return t ? { width: t.width, height: t.height } : tailleFenetre();
 }
@@ -4325,13 +2732,13 @@ function aUneTaillePersonnalisee(): boolean {
     return !!etat.options.exportation.tailles[cleFilieresAffichees()];
 }
 
-function reglerTaillePersonnalisee(champ: "width" | "height", v: number): void {
+export function reglerTaillePersonnalisee(champ: "width" | "height", v: number): void {
     const t = taillePersonnalisee();
     t[champ] = borneExport(v);
     etat.options.exportation.tailles[cleFilieresAffichees()] = t;
 }
 
-function oublierTaillePersonnalisee(): void {
+export function oublierTaillePersonnalisee(): void {
     delete etat.options.exportation.tailles[cleFilieresAffichees()];
 }
 
