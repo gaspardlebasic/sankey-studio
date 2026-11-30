@@ -6,7 +6,7 @@
  * Electron n'est pas le produit : c'est un navigateur pilotable, le seul qui
  * accepte de vraies frappes et de vrais glissers (cf. tests/pont-essai.js).
  *
- * Usage : npm run smoke   (sortie non nulle si un test échoue)
+ * Usage : npm run smoke   (sortie non nulle si un test échoue ; via tests/lancer.mjs --smoke)
  */
 "use strict";
 const { app, BrowserWindow, ipcMain } = require("electron");

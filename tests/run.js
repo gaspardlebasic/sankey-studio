@@ -9,8 +9,9 @@
  * déclare les mêmes capacités que le volet.
  *
  * Usage :
- *   npm test                 tous les tests
+ *   npm test                 tous les tests (via tests/lancer.mjs, qui lance Electron)
  *   npm test -- liaison      seulement ceux dont le nom contient « liaison »
+ *   Directement : electron tests/run.js --no-sandbox [filtre]  (option APRÈS le script)
  */
 "use strict";
 const { app, BrowserWindow, ipcMain } = require("electron");

@@ -11,9 +11,10 @@
     "addin:manifeste": "node build.mjs && node scripts/manifeste-prod.mjs",
     "onlyoffice:package": "node build.mjs",
     "excel:cache": "node scripts/vider-cache-excel.mjs",
-    "test": "node build.mjs && node tests/cache-excel.test.js && node tests/agregation.test.js && node tests/equilibrage.test.js && node tests/sous-flux.test.js && node tests/addin-office.test.js && node tests/addin-onlyoffice.test.js && node tests/addin-synchro.test.js && node tests/addin-protocole.test.js && node tests/addin-manifeste.test.js && node tests/addin-date-build.test.js && electron tests/run.js",
-    "test:addin": "node tests/cache-excel.test.js && node tests/agregation.test.js && node tests/equilibrage.test.js && node tests/sous-flux.test.js && node tests/addin-office.test.js && node tests/addin-onlyoffice.test.js && node tests/addin-synchro.test.js && node tests/addin-protocole.test.js && node tests/addin-manifeste.test.js && node tests/addin-date-build.test.js",
-    "smoke": "node build.mjs && electron scripts/smoke.js"
+    "test": "node build.mjs && node tests/lancer.mjs",
+    "test:addin": "node tests/lancer.mjs --sans-electron",
+    "smoke": "node build.mjs && node tests/lancer.mjs --smoke",
+    "knip": "knip"
   },
   "author": "Mathieu Peychet",
   "license": "MIT",
@@ -27,6 +28,7 @@
     "@types/office-js": "^1.0.608",
     "electron": "^32.2.0",
     "esbuild": "^0.24.0",
+    "knip": "^6.49.0",
     "office-addin-dev-certs": "^2.0.10",
     "typescript": "^5.4.5"
   }

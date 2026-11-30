@@ -1,0 +1,21 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/visionneuse/visionneuse.ts",
+    "src/renderer/index.ts",
+    "src/addin/index.ts",
+    "src/addin/fenetre.ts",
+    "src/addin/sonde.js",
+    "src/onlyoffice/index.ts",
+    "src/onlyoffice/plugins.js",
+    "scripts/*.{js,mjs}",
+    "tests/*.{js,mjs}"
+  ],
+  "project": [
+    "src/**/*.{ts,js}",
+    "scripts/**/*.{js,mjs}",
+    "tests/**/*.{js,mjs}"
+  ],
+  "ignoreDependencies": ["@types/office-js"],
+  "ignoreBinaries": ["reg"]
+}

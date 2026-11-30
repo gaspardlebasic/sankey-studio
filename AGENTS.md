@@ -67,22 +67,12 @@ pas « fix: preserve scrollTop ».
 On ne peut pas cliquer dans le ruban d'Excel depuis un agent. Tout le reste s'éprouve, et
 plutôt bien — du plus au moins pratique :
 
-**Dans l'environnement de l'agent DeepSeek Harness de ce poste (constaté le 2026-11-04)**,
-Electron ne démarre pas tel quel : `ELECTRON_RUN_AS_NODE=1` est posé — les scripts tournent
-alors sous Node et `app` vaut `undefined` (un `npx electron --version` qui répond un numéro
-de Node le trahit) — et le bac à sable de Chromium est refusé. La commande qui marche :
-
-```bash
-env -u ELECTRON_RUN_AS_NODE npx electron tests/run.js --no-sandbox [filtre]
-env -u ELECTRON_RUN_AS_NODE npx electron scripts/smoke.js --no-sandbox
-```
-
-`--no-sandbox` doit passer **après** le script : `tests/run.js` lit son filtre dans
-`process.argv.slice(2)`, et un `--no-sandbox` placé avant le script lui fait prendre le chemin
-du script pour un filtre — d'où un `0/0 tests passés` trompeur. Les suites Node
-(`npm run test:addin`) ne sont pas concernées ; `npm test` et `npm run smoke` appellent
-`electron` sans ces options, donc dans cet environnement on lance `npm run test:addin` d'un
-côté et les deux lignes ci-dessus de l'autre.
+**Tous les tests passent par un seul lanceur, `tests/lancer.mjs`** (`npm test`, `npm run
+test:addin`, `npm run smoke`). Il découvre seul les `tests/*.test.js` — un nouveau fichier de
+test tourne sans qu'on touche à `package.json` — et lance Electron comme il faut partout (poste,
+environnements d'agent, CI Linux) : sans `ELECTRON_RUN_AS_NODE`, avec `--no-sandbox` placé
+**après** le script. Il échoue si le banc annonce `0/0`. Plus besoin d'appeler `electron` à la
+main.
 
 1. **`npm test`** — suite des fonctionnalités d'édition (`tests/run.js`), sur un diagramme
    complexe : deux filières dont une masquée, ordres qui se télescopent entre filières, noms
@@ -353,14 +343,15 @@ Mesures de la phase 0 dans `RESULTATS-PHASE-0.md`, fonctionnement dans « La coq
 ### Scripts
 ```bash
 npm run build       # construit dist/addin (le produit) et dist/renderer (le banc)
-npm test            # tout : Office.js, synchro, tunnel, manifestes, puis l'édition
-npm test -- liaison # filtre les tests d'édition par nom
+npm test            # tout : build, chaque tests/*.test.js, puis le banc d'édition Electron
+npm test -- liaison # le banc d'édition SEUL, filtré par nom (pas les suites Node)
 npm run smoke       # test de fumée (amorçage depuis le classeur, barre d'outils, aperçu, panneau)
+npm run knip        # code mort et exports inutiles (knip.json) — pas encore dans npm test
 npm run serve       # sert dist/renderer sur http://localhost:8811 (banc navigateur)
                     # + /volet-essai.html   : le renderer sous les capacités du complément
                     # + /fenetre-essai.html : volet courtier + fenêtre d'édition (phase 4)
                     # + /sonde-essai.html   : la sonde elle-même, hors d'Excel (phase 6)
-npm run test:addin  # adaptateur Office.js, rythme de synchro, tunnel, manifestes, date de build
+npm run test:addin  # les suites Node seules (tests/*.test.js), sans build ni Electron
 npm run addin:certs   # UNE FOIS : certificat HTTPS de dev (demande le mot de passe)
 npm run addin:install # charge le manifeste de côté (-- --sonde, -- --retirer)
 npm run addin:install -- --enligne  # pose le manifeste PUBLIÉ : ni serveur local ni certificat
@@ -387,13 +378,25 @@ conteneur d'Excel, ceux de WebKit et le cache des compléments d'Office.
   publication peut ramener l'ancienne page.
 Avant de proposer un changement : `npx tsc --noEmit -p tsconfig.json`, `npm test`, `npm run smoke`.
 
+**`npm run knip`** cherche fichiers, dépendances et exports inutilisés, depuis les points
+d'entrée de `knip.json` (ceux de `build.mjs`, les scripts, les tests). Piège : les suites qui
+compilent un module TypeScript par `esbuild` (`entryPoints: ["src/addin/…"]`) sont invisibles
+pour knip — un export que seul un test consomme ainsi (`DATE_BUILD`, `DECLENCHEUR_NOUS`,
+`verifierColonnesManquantes`) est signalé à tort. Vérifier par `grep` dans `tests/` avant de
+retirer un export.
+
+**La CI éprouve aussi l'éditeur** : le job `banc-editeur` de `complement.yml` lance `npm test`
+et `npm run smoke` sous `xvfb-run`, sur Linux. Il ne conditionne pas encore le déploiement (la
+géométrie peinte peut différer de macOS) : un échec s'y lit, il ne bloque pas la publication.
+
 **Il n'y a plus de commande d'empaquetage.** Livrer, c'est publier le site du complément :
 pousser sur `main` déclenche `.github/workflows/complement.yml` (DIFFUSION.md). Installer sur
 un poste, c'est `npm run addin:install -- --enligne`.
 
 **Quand la publication ne part pas.** Le workflow ne se déclenche que sur les chemins listés
-dans `complement.yml` (`src/addin`, `src/renderer`, `src/shared`, `build.mjs`, `package.json`,
-le workflow) : **une correction dans `src/onlyoffice/` ne le relance pas**, alors qu'elle peut
+dans `complement.yml` (`src/addin`, `src/renderer`, `src/shared`, `src/visionneuse`, `tests`,
+`scripts/manifeste-prod.mjs`, `build.mjs`, `tsconfig.json`, `package.json`,
+`package-lock.json`, le workflow) : **une correction dans `src/onlyoffice/` ne le relance pas**, alors qu'elle peut
 réparer un `tsc` qui a fait échouer la publication. Pour republier l'arbre de `main` :
 `gh workflow run complement.yml --ref main` (déclencheur `workflow_dispatch`), puis
 `gh run watch <id> --exit-status`.

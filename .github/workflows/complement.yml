@@ -1,6 +1,6 @@
 name: Publier le complément Excel
 
-# Phase 5 du PLAN-COMPLEMENT-EXCEL.md — l'hébergement du complément Office.
+# Phase 5 du plan du complément (docs/archives/PLAN-COMPLEMENT-EXCEL.md) — l'hébergement du complément Office.
 #
 # POURQUOI GitHub Pages : un complément doit être servi en HTTPS, depuis une
 # origine unique, sans certificat à installer sur les postes. Pages coche les
@@ -22,12 +22,21 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # Tout ce qui entre dans `dist/addin` ou qui conditionne sa publication.
+    # La visionneuse est gravée dans les bundles du complément (build.mjs) ; les
+    # tests et le script du manifeste décident de ce qui part. Une correction
+    # ailleurs (src/onlyoffice, par ex.) ne republie pas : `workflow_dispatch`.
     paths:
       - "src/addin/**"
       - "src/renderer/**"
       - "src/shared/**"
+      - "src/visionneuse/**"
+      - "tests/**"
+      - "scripts/manifeste-prod.mjs"
       - "build.mjs"
+      - "tsconfig.json"
       - "package.json"
+      - "package-lock.json"
       - ".github/workflows/complement.yml"
 
 permissions:
@@ -76,6 +85,33 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/addin
+
+  # Le banc d'édition (tests/run.js, ~140 scénarios) et le test de fumée, dans
+  # un Electron sous écran virtuel. Job À PART, qui NE conditionne PAS le
+  # déploiement : la géométrie peinte peut différer sous Linux (polices, rendu),
+  # et l'on veut d'abord voir ce banc vert ici avant de lui confier la porte.
+  banc-editeur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Installer les dépendances
+        run: npm install
+
+      - name: Installer l'écran virtuel
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      # `npm test` construit, lance les suites Node puis le banc d'édition ;
+      # le lanceur (tests/lancer.mjs) passe `--no-sandbox` à Electron.
+      - name: Éprouver l'éditeur (suites Node + banc Electron)
+        run: xvfb-run -a npm test
+
+      - name: Test de fumée
+        run: xvfb-run -a npm run smoke
 
   deployer:
     needs: construire
