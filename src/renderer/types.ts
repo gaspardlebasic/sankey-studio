@@ -244,11 +244,11 @@ export interface NodeTypeStyle {
     mosaique: NodeMosaique;
 }
 
-export function defaultOutline(): NodeOutline {
+function defaultOutline(): NodeOutline {
     return { show: false, distance: 4, width: 1.5, radius: 3, mode: "fonce", intensity: 45 };
 }
 
-export function defaultMosaique(): NodeMosaique {
+function defaultMosaique(): NodeMosaique {
     return { show: false, taille: 10 };
 }
 

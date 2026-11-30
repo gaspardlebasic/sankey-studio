@@ -346,7 +346,7 @@ npm run build       # construit dist/addin (le produit) et dist/renderer (le ban
 npm test            # tout : build, chaque tests/*.test.js, puis le banc d'édition Electron
 npm test -- liaison # le banc d'édition SEUL, filtré par nom (pas les suites Node)
 npm run smoke       # test de fumée (amorçage depuis le classeur, barre d'outils, aperçu, panneau)
-npm run knip        # code mort et exports inutiles (knip.json) — pas encore dans npm test
+npm run knip        # code mort et exports inutiles (knip.json) — aussi lancé par npm test
 npm run serve       # sert dist/renderer sur http://localhost:8811 (banc navigateur)
                     # + /volet-essai.html   : le renderer sous les capacités du complément
                     # + /fenetre-essai.html : volet courtier + fenêtre d'édition (phase 4)
@@ -379,11 +379,13 @@ conteneur d'Excel, ceux de WebKit et le cache des compléments d'Office.
 Avant de proposer un changement : `npx tsc --noEmit -p tsconfig.json`, `npm test`, `npm run smoke`.
 
 **`npm run knip`** cherche fichiers, dépendances et exports inutilisés, depuis les points
-d'entrée de `knip.json` (ceux de `build.mjs`, les scripts, les tests). Piège : les suites qui
-compilent un module TypeScript par `esbuild` (`entryPoints: ["src/addin/…"]`) sont invisibles
-pour knip — un export que seul un test consomme ainsi (`DATE_BUILD`, `DECLENCHEUR_NOUS`,
-`verifierColonnesManquantes`) est signalé à tort. Vérifier par `grep` dans `tests/` avant de
-retirer un export.
+d'entrée de `knip.json` (ceux de `build.mjs`, les scripts, les tests). **Il tourne avec les
+suites Node** (`tests/lancer.mjs`, donc `npm test`, `npm run test:addin` et la CI) : un export
+que plus rien n'importe fait échouer les tests — retirer le mot-clé `export` (ou le code).
+Piège : les suites qui compilent un module TypeScript par `esbuild` (`entryPoints: [...]`)
+sont invisibles pour knip. Un export que seul un tel test consomme porte la balise JSDoc
+`@luParTest <suite>` (exclue par `"tags"` dans `knip.json`) — aujourd'hui `DATE_BUILD` et
+`DECLENCHEUR_NOUS`. Vérifier par `grep` dans `tests/` avant de retirer un export.
 
 **La CI éprouve aussi l'éditeur** : le job `banc-editeur` de `complement.yml` lance `npm test`
 et `npm run smoke` sous `xvfb-run`, sur Linux. Il ne conditionne pas encore le déploiement (la

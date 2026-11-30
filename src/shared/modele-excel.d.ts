@@ -38,29 +38,17 @@ export const LINK_COLS_ECRITES: string[];
 export const NODE_START: number;
 export const GAP: number;
 export const LINK_START: number;
-export const TYPE_LABELS: { produit: string; industrie: string };
 
 export function toInt(v: unknown, dflt: number): number;
 export function toNum(v: unknown, dflt: number): number;
-export function couloirDe(n: unknown): number;
-export function typeDe(n: unknown): string;
 export function typeDepuisTexte(v: unknown): NodeKind;
 /** Part bio / durable lue dans une cellule, de 0 à 1 (au-delà de 1 : des %). */
 export function partBioDepuisTexte(v: unknown): number;
-export function comparerTexte(a: unknown, b: unknown): number;
-/** Compare deux filières : une filière vide descend en bas du tableau. */
-export function comparerFiliere(a: unknown, b: unknown): number;
-/** Ancre les références A1 d'une formule (« Lentilles!C68 » -> « Lentilles!$C$68 »). */
-export function ancrerFormule(f: unknown): string;
-export function comparerPlacement(a: unknown, b: unknown): number;
-export function filiereDuLien(sNode: unknown, tNode: unknown): string;
 /**
  * Parents utilisables : ID du nœud -> ID de son parent. Un parent inconnu,
  * d'une autre filière, ou pris dans une boucle est écarté.
  */
 export function parentsValides(nodes: NoeudModele[]): Map<string, string>;
-/** Les nœuds en plan : filière, placement, chaque enfant sous son parent. */
-export function rangerEnPlan<T extends NoeudModele>(nodes: T[]): T[];
 
 /**
  * Une formule « Valeur du flux » retrouvée dans le classeur.

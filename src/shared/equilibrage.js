@@ -308,4 +308,4 @@ function resoudreEquilibrage(model) {
   return { model: Object.assign({}, model, { links: liens }), noeuds, resume };
 }
 
-module.exports = { resoudreEquilibrage, estInconnue };
+module.exports = { resoudreEquilibrage };

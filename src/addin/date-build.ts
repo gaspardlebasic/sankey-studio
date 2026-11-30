@@ -19,6 +19,8 @@ declare const __DATE_BUILD__: string;
  * Instant de la construction, en ISO 8601 — ou `""` si le bundle a été fabriqué
  * sans la gravure (un banc, un test qui compile un module isolé). `typeof` et
  * non un accès direct : une variable non déclarée lèverait.
+ *
+ * @luParTest tests/addin-date-build.test.js (module compilé par esbuild, que knip ne suit pas)
  */
 export const DATE_BUILD: string =
   typeof __DATE_BUILD__ === "string" ? __DATE_BUILD__ : "";

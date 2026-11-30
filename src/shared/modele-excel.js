@@ -399,7 +399,5 @@ function buildModelRows(model, formulaMap) {
 module.exports = {
   NODE_COLS, LINK_COLS, LINK_COL_ANNEE, LINK_COL_BIO, LINK_COLS_ECRITES,
   NODE_START, GAP, LINK_START,
-  toInt, toNum, couloirDe, TYPE_LABELS, typeDe, typeDepuisTexte, partBioDepuisTexte,
-  comparerTexte, comparerFiliere, comparerPlacement, filiereDuLien,
-  ancrerFormule, parentsValides, rangerEnPlan, buildModelRows
+  toInt, toNum, typeDepuisTexte, partBioDepuisTexte, parentsValides, buildModelRows
 };

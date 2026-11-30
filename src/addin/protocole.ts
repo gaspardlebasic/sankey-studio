@@ -31,16 +31,16 @@
  */
 
 /** À incrémenter dès que la forme des messages change. Cf. `desaccord`. */
-export const VERSION_PROTOCOLE = 1;
+const VERSION_PROTOCOLE = 1;
 
 /** Marque nos messages : le canal peut en porter d'autres (essais, hôte). */
-export const MARQUE = "sankey";
+const MARQUE = "sankey";
 
 /** Au-delà, un appel est perdu. Une écriture coûte 12 ms : c'est large. */
-export const DELAI_APPEL = 20000;
+const DELAI_APPEL = 20000;
 
 /** Rythme des « bonjour » répétés tant que le volet n'a pas répondu. */
-export const DELAI_BONJOUR = 800;
+const DELAI_BONJOUR = 800;
 
 /** Ce que le volet dit de lui-même à l'ouverture de la fenêtre. */
 export interface Accueil {

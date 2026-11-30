@@ -5,7 +5,6 @@
 import type { NoeudModele } from "./modele-excel.js";
 
 export const PREFIXE_RESTE: string;
-export const NOM_RESTE: string;
 
 export interface LienAgregeable {
   id?: string; source: string; target: string; value: number;

@@ -185,7 +185,7 @@ function couchesModele(model: FlowModel, dense: Map<number, number>): Map<string
  * colonne -> couche et même nombre de couches, pour que la colonne 3 de chaque
  * filière tombe à la même abscisse.
  */
-export interface GrilleColonnes {
+interface GrilleColonnes {
     dense: Map<number, number>;
     nCols: number;
     /** Place réservée aux étiquettes posées à l'extérieur, la même pour tous

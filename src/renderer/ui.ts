@@ -10,14 +10,14 @@
 
 /* --------------------------- couleurs de base --------------------------- */
 
-export interface Hue {
+interface Hue {
     name: string;
     light: string;
     dark: string;
 }
 
 /** Palette du design system : versions claires + foncées de chaque teinte. */
-export const DESIGN_COLORS: Hue[] = [
+const DESIGN_COLORS: Hue[] = [
     { name: "wheat", light: "#ffe141", dark: "#9e8c28" },
     { name: "peach", light: "#fdbd5d", dark: "#9d753a" },
     { name: "buckwheat", light: "#f18831", dark: "#95541e" },
@@ -38,7 +38,7 @@ export const DESIGN_COLORS: Hue[] = [
 ];
 
 /** Neutres de la charte BASIC, présentés sur une ligne à part. */
-export const NEUTRALS: string[] = [
+const NEUTRALS: string[] = [
     "#000000", "#3d3d3d", "#6b6b6b", "#8f8f8f",
     "#d4d4d4", "#ececec", "#f7f7f5", "#ffffff"
 ];
@@ -72,7 +72,7 @@ function mix(a: string, b: string, t: number): string {
 }
 
 /** Les 6 nuances d'une teinte, de la plus claire à la plus foncée. */
-export function shadesOf(h: Hue): string[] {
+function shadesOf(h: Hue): string[] {
     return [
         mix(h.light, "#ffffff", 0.72),
         mix(h.light, "#ffffff", 0.42),
@@ -170,7 +170,7 @@ function ouvrirSurcouche(
 }
 
 /** Une ligne d'un menu : son intitulé, une précision facultative, son action. */
-export interface MenuItem {
+interface MenuItem {
     label: string;
     /** Seconde ligne, en petit — les dimensions d'un export, par exemple. */
     detail?: string;

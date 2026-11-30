@@ -261,6 +261,6 @@ function nombreDeNiveaux(nodes) {
 }
 
 module.exports = {
-  PREFIXE_RESTE, NOM_RESTE,
+  PREFIXE_RESTE,
   hierarchie, alignerSurParents, projeter, depliesAuNiveau, nombreDeNiveaux
 };

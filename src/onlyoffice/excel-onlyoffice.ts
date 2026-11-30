@@ -22,7 +22,7 @@ const FEUILLE_DEFAUT = "Diagramme";
 const CLE_APPARENCE = "sankey-studio-apparence";
 
 /** Exécute une commande dans le bac à sable Document Server ONLYOFFICE. */
-export function executerCommande<T>(commande: () => any, donnees?: any): Promise<T> {
+function executerCommande<T>(commande: () => any, donnees?: any): Promise<T> {
   return new Promise((resolve, reject) => {
     if (
       typeof window === "undefined" ||

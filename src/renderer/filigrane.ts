@@ -15,8 +15,8 @@ import { select } from "d3-selection";
 import { SankeyOptions } from "./types";
 
 /** Dimensions du repère de la marque. */
-export const MARQUE_LARGEUR = 1400;
-export const MARQUE_HAUTEUR = 300;
+const MARQUE_LARGEUR = 1400;
+const MARQUE_HAUTEUR = 300;
 
 /** Écart entre la marque et le bord gauche / bas du canevas, en pixels. */
 const MARGE = 16;
@@ -41,7 +41,7 @@ const TRACES: string[] = [
 ];
 
 /** La place de la marque dans un canevas, en bas à gauche. */
-export interface BoiteFiligrane {
+interface BoiteFiligrane {
     x: number;
     y: number;
     largeur: number;
@@ -56,7 +56,7 @@ export interface BoiteFiligrane {
  * même marque, à l'échelle de leur dessin. La marge, elle, reste fixe — c'est un
  * blanc de respiration, pas une proportion.
  */
-export function boiteFiligrane(largeur: number, hauteur: number): BoiteFiligrane {
+function boiteFiligrane(largeur: number, hauteur: number): BoiteFiligrane {
     const dispo = Math.max(1, largeur - 2 * MARGE);
     const voulue = largeur * PART_LARGEUR;
     const largeurMarque = Math.max(

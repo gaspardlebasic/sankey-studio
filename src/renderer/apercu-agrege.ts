@@ -14,7 +14,7 @@ import { poserCommandes } from "./depliage";
 import { filtrerChaine } from "../shared/sous-flux.js";
 
 /** Teinte du nœud « (non détaillé) » : un reste, pas une catégorie. */
-export const COULEUR_RESTE = "#bdbdbd";
+const COULEUR_RESTE = "#bdbdbd";
 
 /** Le modèle a-t-il des niveaux ? Sinon, ni ⊕ ni boutons de niveaux. */
 export function aDesNiveaux(m: FlowModel): boolean {
@@ -22,7 +22,7 @@ export function aDesNiveaux(m: FlowModel): boolean {
 }
 
 /** Le réglage « Liens ▸ Déduire les valeurs inconnues » est-il actif ? */
-export function equilibrageActif(options?: SankeyOptions): boolean {
+function equilibrageActif(options?: SankeyOptions): boolean {
     return !options || options.links.deduireInconnues !== false;
 }
 
@@ -66,7 +66,7 @@ export function modeleAffiche(
  * qui traversent deux filières n'appartiennent à aucun bloc : ils disparaissent
  * de l'aperçu séparé, par construction.
  */
-export function groupesParFiliere(m: FlowModel): { nom: string; model: FlowModel }[] {
+function groupesParFiliere(m: FlowModel): { nom: string; model: FlowModel }[] {
     const ordre: string[] = [];
     m.nodes.forEach(n => {
         const f = n.filiere || "";
@@ -93,7 +93,7 @@ export function groupesParFiliere(m: FlowModel): { nom: string; model: FlowModel
  * (aucun lien ne les relie, c'est donc le même que bloc par bloc), puis
  * redécoupés ; ceux que le filtre a vidés disparaissent.
  */
-export function blocsDessines(
+function blocsDessines(
     m: FlowModel, options: SankeyOptions, deplies: Set<string>, filtre: string[] = []
 ): { empiles: boolean; blocs: { nom: string; model: FlowModel }[] } {
     /* L'équilibrage se calcule sur le diagramme ENTIER, avant de le découper

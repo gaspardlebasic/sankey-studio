@@ -22,7 +22,11 @@ export interface EvenementClasseur {
   address?: string;
 }
 
-/** Valeur d'`Excel.EventTriggerSource` qui désigne NOTRE complément. */
+/**
+ * Valeur d'`Excel.EventTriggerSource` qui désigne NOTRE complément.
+ *
+ * @luParTest tests/addin-synchro.test.js (module compilé par esbuild, que knip ne suit pas)
+ */
 export const DECLENCHEUR_NOUS = "ThisLocalAddin";
 
 /**
@@ -31,7 +35,7 @@ export const DECLENCHEUR_NOUS = "ThisLocalAddin";
  * coûte qu'une relecture manquée — et la modification suivante la rattrape —
  * tandis qu'un faux négatif fait boucler la synchro.
  */
-export const FENETRE_ECHO = 1200;
+const FENETRE_ECHO = 1200;
 
 export class FiltreEcho {
   private enVol = 0;

@@ -21,6 +21,11 @@
  *   - avec `--no-sandbox` APRÈS le chemin du script : placé avant, tests/run.js
  *     prendrait le chemin du script pour un filtre et annoncerait `0/0`.
  * Garde-fou : un banc qui annonce 0 test passé fait échouer le lanceur.
+ *
+ * knip (code mort, exports inutiles — knip.json) tourne avec les suites Node :
+ * `npm test`, `npm run test:addin` et la CI le lancent, donc un export que
+ * plus rien n'importe fait échouer les tests. Ni le filtre ni --smoke ne le
+ * lancent.
  */
 import { spawn } from "child_process";
 import { readdirSync } from "fs";
@@ -112,15 +117,21 @@ if (smoke) {
     const { code } = await lancer(process.execPath, [chemin]);
     if (code !== 0) echecs.push(chemin);
   }
+  // knip lit tout le dépôt depuis knip.json : il ne dépend d'aucune construction.
+  console.log("\n▶ knip");
+  const binKnip = join(dirname(createRequire(import.meta.url).resolve("knip")), "..", "bin", "knip.js");
+  const { code: codeKnip } = await lancer(process.execPath, [binKnip]);
+  const knipOk = codeKnip === 0;
   let bancOk = true;
   if (!sansElectron) {
     console.log("\n▶ electron tests/run.js");
     bancOk = await banc();
   }
   console.log(`\n── Bilan : ${suites.length - echecs.length}/${suites.length} suites Node vertes`
+    + `, knip ${knipOk ? "vert" : "EN ÉCHEC (code mort ou export inutile : npm run knip)"}`
     + (sansElectron ? "" : `, banc d'édition ${bancOk ? "vert" : "EN ÉCHEC"}`));
   if (echecs.length) console.log("Suites en échec :\n  - " + echecs.join("\n  - "));
-  ok = !echecs.length && bancOk;
+  ok = !echecs.length && knipOk && bancOk;
 }
 
 process.exit(ok ? 0 : 1);

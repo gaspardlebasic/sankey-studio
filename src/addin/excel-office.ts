@@ -32,7 +32,7 @@ import type {
 /* ------------------------------ contrat ------------------------------ */
 /* Ces formes sont consommées telles quelles par le renderer (editor.ts).  */
 
-export interface NoeudExcel {
+interface NoeudExcel {
   id: string | null; name: string; column: number; title: string;
   order: number; lane: number; kind: NodeKind; filiere: string; color: string | null;
   /**
@@ -44,7 +44,7 @@ export interface NoeudExcel {
   /** Parent (niveaux d'agrégation) : l'ID d'abord, sinon le nom saisi à la main. */
   parentId: string | null; parentName: string;
 }
-export interface LienExcel {
+interface LienExcel {
   sourceId: string | null; targetId: string | null;
   sourceName: string; targetName: string;
   value: number; unit: string;
@@ -80,7 +80,7 @@ export interface OptionsEcriture {
   progression?: (p: Progression) => void;
 }
 
-export interface ColonnesManquantes {
+interface ColonnesManquantes {
   noeuds: string[];
   liens: string[];
 }
@@ -96,7 +96,7 @@ export interface ResultatAjoutColonnes {
  * `id:…` puis `name:…`. Les deux clés d'une même ligne portent le même
  * `source` : buildModelRows s'en sert pour ne servir chaque formule qu'UNE fois.
  */
-export type Formules = Map<string, FormulePreservee>;
+type Formules = Map<string, FormulePreservee>;
 
 const FEUILLE_DEFAUT = "Diagramme";
 /** Un tableau Excel ne peut pas avoir zéro ligne : on en garde une, vide. */
@@ -440,7 +440,7 @@ export async function lireDiagramme(nomFeuille?: string): Promise<DonneesExcel |
 }
 
 /** Un remplissage d'Excel reconnu dans « Valeur du flux », et non réémis. */
-export interface Remplissage {
+interface Remplissage {
   /** La formule recopiée, « = » compris. */
   formule: string;
   /** Nombre de liens qu'elle occupait. */
@@ -1249,7 +1249,7 @@ function poser(plage: () => Excel.Range, quoi: "values" | "formulas", donnees: C
  * repérage des tableaux, relecture de leur contenu, ajout / retrait de lignes,
  * cellules, vérification de « Valeur du flux », enregistrement.
  */
-export type EtapeEcriture =
+type EtapeEcriture =
   "reperage" | "lecture" | "lignes" | "cellules" | "verification" | "enregistrement";
 
 /**
@@ -1544,7 +1544,7 @@ function reposerLesNombres(
  *
  * Retourne les colonnes manquantes pour chaque tableau.
  */
-export function verifierColonnesManquantes(t: Tableaux): ColonnesManquantes {
+function verifierColonnesManquantes(t: Tableaux): ColonnesManquantes {
   const manquantes: ColonnesManquantes = { noeuds: [], liens: [] };
 
   if (t.noeuds) {
@@ -1704,39 +1704,6 @@ export async function ajouterColonnesManquantes(nomFeuille?: string): Promise<Re
     return {
       ok: false,
       message: `Erreur lors de l'ajout des colonnes : ${(e as Error).message || String(e)}`
-    };
-  }
-}
-
-/**
- * Vérifie si le classeur a des colonnes manquantes et retourne les informations.
- * Utilisé par le renderer pour savoir quoi proposer.
- */
-export async function verifierEtRetournerColonnesManquantes(nomFeuille?: string): Promise<{
-  ok: boolean;
-  manquantes: ColonnesManquantes;
-  message?: string;
-  feuille?: string;
-}> {
-  try {
-    return await Excel.run(async context => {
-      const t = await trouverTableaux(context, nomFeuille);
-      const manquantes = verifierColonnesManquantes(t);
-
-      return {
-        ok: true,
-        manquantes,
-        feuille: t.feuille || nomFeuille || FEUILLE_DEFAUT,
-        message: !!(manquantes.noeuds.length || manquantes.liens.length)
-          ? `Colonnes manquantes - Nœuds: [${manquantes.noeuds.join(", ")}] - Liens: [${manquantes.liens.join(", ")}]`
-          : "Toutes les colonnes sont présentes"
-      };
-    });
-  } catch (e) {
-    return {
-      ok: false,
-      manquantes: { noeuds: [], liens: [] },
-      message: `Erreur lors de la vérification : ${(e as Error).message || String(e)}`
     };
   }
 }

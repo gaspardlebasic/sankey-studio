@@ -52,8 +52,6 @@ export function resoudreEquilibrage<M extends { nodes: { id: string }[]; links: 
   model: M
 ): ResultatEquilibrage<M>;
 
-export function estInconnue(l: { inconnue?: boolean } | null | undefined): boolean;
-
 /** Le type du modèle d'édition, pour les appelants TypeScript. */
 export type ModeleEquilibre = FlowModel;
 export type LienEquilibre = FlowLink;

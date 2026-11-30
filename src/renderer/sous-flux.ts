@@ -15,9 +15,9 @@ import { cleLien, Retenu } from "../shared/sous-flux.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 /** Classe posée sur le SVG le temps du survol : elle estompe tout le dessin. */
-export const CLASSE_SURVOL = "survol-sous-flux";
+const CLASSE_SURVOL = "survol-sous-flux";
 /** Classe des bandes peintes par-dessus les rubans. */
-export const CLASSE_BANDE = "sous-flux-bande";
+const CLASSE_BANDE = "sous-flux-bande";
 /** Classe des éléments qui ne participent pas au sous-flux. */
 const CLASSE_ETEINT = "sous-flux-eteint";
 /**
@@ -25,7 +25,7 @@ const CLASSE_ETEINT = "sous-flux-eteint";
  * s'estompent davantage que les rubans dont une part seulement est retenue —
  * le reste de ceux-là se lit encore, en pâle, sous la bande.
  */
-export const CLASSE_EXCLU = "sous-flux-exclu";
+const CLASSE_EXCLU = "sous-flux-exclu";
 const CLASSE_CALQUE = "sous-flux-calque";
 /** Ruban dont une part au moins passe par le nœud (sert aux tests et au débogage). */
 const CLASSE_RETENU = "sous-flux-retenu";
@@ -154,7 +154,7 @@ export function partsPeintes(svg: SVGSVGElement): ((source: string, cible: strin
 }
 
 /** Classe du fantôme de l'ancien dessin, le temps de son effacement. */
-export const CLASSE_FANTOME = "sous-flux-fantome";
+const CLASSE_FANTOME = "sous-flux-fantome";
 
 /**
  * Copie FIGÉE de ce qui, dans le dessin en place, ne survit pas au filtre :

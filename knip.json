@@ -16,6 +16,7 @@
     "scripts/**/*.{js,mjs}",
     "tests/**/*.{js,mjs}"
   ],
+  "tags": ["-luParTest"],
   "ignoreDependencies": ["@types/office-js"],
   "ignoreBinaries": ["reg"]
 }

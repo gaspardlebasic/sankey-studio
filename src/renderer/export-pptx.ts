@@ -374,7 +374,7 @@ function crc32(octets: Uint8Array): number {
  * Archive zip SANS compression (méthode 0, « stored ») : les PNG le sont déjà,
  * et le XML est petit. Noms en UTF-8 (bit 11).
  */
-export function zipper(fichiers: [string, string | Uint8Array][]): Uint8Array {
+function zipper(fichiers: [string, string | Uint8Array][]): Uint8Array {
     const enc = new TextEncoder();
     const morceaux: Uint8Array[] = [];
     const central: Uint8Array[] = [];

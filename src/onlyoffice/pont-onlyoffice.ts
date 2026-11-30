@@ -31,7 +31,7 @@ export interface PontOnlyOffice {
 
 let rappelChangement: (() => void) | null = null;
 
-export function construirePontOnlyOffice(nomFichier: string): PontOnlyOffice {
+function construirePontOnlyOffice(nomFichier: string): PontOnlyOffice {
   return {
     capacites: {
       excel: true,

@@ -18,7 +18,7 @@ export interface NoeudDepliable { id: string; name: string; depliable?: boolean;
 export interface CadreDepliage { id: string; name: string; profondeur: number; membres: string[]; }
 
 /** Classe des éléments posés par ce module : on les retire d'un seul sélecteur. */
-export const CLASSE_COMMANDES = "commandes-depliage";
+const CLASSE_COMMANDES = "commandes-depliage";
 const RAYON = 8;
 /** Écart entre un cadre et ses nœuds ; un cadre englobant s'écarte davantage. */
 const ECART_CADRE = 7;
