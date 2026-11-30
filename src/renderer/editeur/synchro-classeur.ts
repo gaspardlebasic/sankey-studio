@@ -11,6 +11,7 @@ import { alignerSurParents } from "../../shared/agregation";
 import { caps, majProgressionEcriture, pont } from "./acces-pont";
 import { anneeRetenue } from "./apercu";
 import { dom, etat } from "./etat";
+import { newId } from "./modele";
 import { signalerRemplissage } from "./panneau/alertes";
 import { buildSidebar, saisieEnCours } from "./panneau/panneau";
 import { laneOf, NODE_H, NODE_W, renumeroterEnPlan } from "./placement";
@@ -18,7 +19,7 @@ import {
     appliquerApparence, appliquerCouleursDeLiens, guessCounter, serialiserApparence
 } from "./projet";
 import { render } from "./rendu";
-import { newId, setStatus } from "../editor";
+import { setStatus } from "./utilitaires";
 
 let syncedNodeIds = new Set<string>();
 let syncedLinkIds = new Set<string>();

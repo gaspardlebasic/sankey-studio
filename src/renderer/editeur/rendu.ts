@@ -10,8 +10,8 @@ import {
 } from "./apercu";
 import { renderEditor } from "./canevas";
 import { dom, etat } from "./etat";
+import { viewNodes } from "./modele";
 import { layoutGrid, NODE_W, nodeH, PASSAGE_H } from "./placement";
-import { viewNodes } from "../editor";
 
 /* ----------------------------- rendu ------------------------------- */
 

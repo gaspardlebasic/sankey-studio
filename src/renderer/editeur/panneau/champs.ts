@@ -5,7 +5,8 @@
 import { NODE_KINDS, TextStyle } from "../../types";
 import { normalizeHex, openColorPopover } from "../../ui";
 import { etat } from "../etat";
-import { snapshot, toHex } from "../../editor";
+import { snapshot } from "../historique";
+import { toHex } from "../utilitaires";
 
 const FONT_FAMILIES: [string, string][] = [
     ["\"Source Sans Pro\", system-ui, -apple-system, Helvetica, Arial, sans-serif", "Source Sans Pro"],

@@ -2,16 +2,17 @@
 // enregistrement par le pont. Règles : docs/regles/exports.md.
 
 import { FlowNode, TailleExport } from "../types";
+import { anneesDistinctes } from "../../shared/annees";
 import { openMenuPopover } from "../ui";
 import { calquesDevoilement, construirePptx } from "../export-pptx";
 import {
     CODE_VISIONNEUSE, FICHIERS_POLICE, graissesEmployees, pageInteractive, PoliceEmbarquee
 } from "../export-html";
-import { anneesDistinctes } from "../../shared/annees";
 import { anneeRetenue, dessinerApercu } from "./apercu";
 import { dom, etat } from "./etat";
+import { distinctFilieres, liensAffichesToutesAnnees, viewModel } from "./modele";
 import { SVGNS } from "./placement";
-import { distinctFilieres, liensAffichesToutesAnnees, setStatus, viewModel } from "../editor";
+import { setStatus } from "./utilitaires";
 
 /* ------------------------------ Export ----------------------------- */
 

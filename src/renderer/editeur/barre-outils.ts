@@ -5,10 +5,10 @@ import { caps } from "./acces-pont";
 import { construireAnnee } from "./apercu";
 import { dom, etat, type View } from "./etat";
 import { exportHtml, ouvrirMenuExport } from "./exports";
+import { addNode } from "./modele";
 import { SVGNS } from "./placement";
 import { render } from "./rendu";
 import { resynchroniser, TITRE_RESYNC } from "./synchro-classeur";
-import { addNode } from "../editor";
 
 /* --------------------------- barre d'outils ------------------------ */
 

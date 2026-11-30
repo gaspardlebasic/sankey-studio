@@ -7,6 +7,7 @@ import { resoudreEquilibrage } from "../../../shared/equilibrage";
 import { anneeDeLien } from "../../../shared/annees";
 import { couleurDuNoeud } from "../canevas";
 import { dom, etat } from "../etat";
+import { deleteSelected, distinctFilieres, nodeById, viewModel } from "../modele";
 import { buildAlertePanel, buildExcelPanel } from "./alertes";
 import { buildAppearance } from "./apparence";
 import {
@@ -18,7 +19,7 @@ import { panneauNiveaux } from "./niveaux";
 import { descendantsDe, laneOf, moveNodeToCell, setColumnTitle } from "../placement";
 import { render } from "../rendu";
 import { persist } from "../synchro-classeur";
-import { deleteSelected, distinctFilieres, formatValue, nodeById, viewModel } from "../../editor";
+import { formatValue } from "../utilitaires";
 
 /* --------------------------- panneau latéral ----------------------- */
 

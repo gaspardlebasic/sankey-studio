@@ -9,7 +9,8 @@ import {
 } from "../types";
 import { etat } from "./etat";
 import { borneExport } from "./exports";
-import { newId, setStatus } from "../editor";
+import { newId } from "./modele";
+import { setStatus } from "./utilitaires";
 
 /* --------------------------- persistance --------------------------- */
 

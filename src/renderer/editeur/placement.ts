@@ -8,7 +8,8 @@ import { hierarchie } from "../../shared/agregation";
 import { wrapText } from "../engine";
 import { parentsValides } from "../../shared/modele-excel";
 import { etat } from "./etat";
-import { nodeById, truncate, viewLinks, viewNodes } from "../editor";
+import { nodeById, viewLinks, viewNodes } from "./modele";
+import { truncate } from "./utilitaires";
 
 export const NODE_W = 132;
 /**

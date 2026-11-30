@@ -6,6 +6,10 @@ import { FlowNode } from "../types";
 import { filtrerSousFlux, revelerColonnes } from "./apercu";
 import { linkPathD, pointsDePassage } from "./canevas";
 import { dom, etat } from "./etat";
+import { redo, snapshot, undo } from "./historique";
+import {
+    addLink, addNode, deleteSelected, dupliquerNoeud, lienExiste, nodeById, select, viewNodes
+} from "./modele";
 import { creerGroupe, degrouper } from "./panneau/niveaux";
 import { buildSidebar } from "./panneau/panneau";
 import {
@@ -14,10 +18,7 @@ import {
 } from "./placement";
 import { render } from "./rendu";
 import { persist } from "./synchro-classeur";
-import {
-    addLink, addNode, deleteSelected, dupliquerNoeud, lienExiste, nodeById, redo, select,
-    setStatus, snapshot, undo, viewNodes
-} from "../editor";
+import { setStatus } from "./utilitaires";
 
 /* --------------------------- interactions -------------------------- */
 

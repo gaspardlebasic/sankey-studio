@@ -3,6 +3,7 @@
 
 import { FlowNode } from "../types";
 import { dom } from "./etat";
+import { snapshot } from "./historique";
 import { buildSidebar } from "./panneau/panneau";
 import {
     COL_W, columnTitle, GRID_Y, gridX, LANE_LABEL_H, laneBounds, laneTitle, NODE_W, nodeH,
@@ -10,7 +11,6 @@ import {
 } from "./placement";
 import { render } from "./rendu";
 import { persist } from "./synchro-classeur";
-import { snapshot } from "../editor";
 
 /* ---------------------- édition inline du nom ---------------------- */
 

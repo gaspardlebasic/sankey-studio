@@ -7,12 +7,14 @@ import { hierarchie, PREFIXE_RESTE, projeter } from "../../../shared/agregation"
 import { setView } from "../barre-outils";
 import { editNodeName } from "../edition-en-place";
 import { etat } from "../etat";
+import { snapshot } from "../historique";
+import { newId, nodeById, select } from "../modele";
 import { field, readonly, selectField, subhead } from "./champs";
 import { buildSidebar } from "./panneau";
 import { descendantsDe, enPlan, laneOf, renumeroterEnPlan } from "../placement";
 import { render } from "../rendu";
 import { persist, planifierEnregistrementApparence } from "../synchro-classeur";
-import { formatValue, newId, nodeById, select, setStatus, snapshot } from "../../editor";
+import { formatValue, setStatus } from "../utilitaires";
 
 /* ------------------- niveaux d'agrégation : le panneau ------------------- */
 

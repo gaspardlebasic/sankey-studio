@@ -12,11 +12,12 @@ import {
 } from "../apercu-agrege";
 import { sousFlux } from "../../shared/sous-flux";
 import { dom, etat } from "./etat";
+import { nodeById, viewModel, viewNodes } from "./modele";
 import { buildSidebar } from "./panneau/panneau";
 import { SVGNS } from "./placement";
 import { render } from "./rendu";
 import { planifierEnregistrementApparence } from "./synchro-classeur";
-import { nodeById, setStatus, viewModel, viewNodes } from "../editor";
+import { setStatus } from "./utilitaires";
 
 /** Le modèle affiché a-t-il des niveaux ? Sinon, ni ⊕ ni boutons de niveaux. */
 function aDesNiveaux(): boolean {

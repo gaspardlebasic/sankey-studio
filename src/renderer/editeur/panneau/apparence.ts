@@ -19,7 +19,7 @@ import { buildSidebar } from "./panneau";
 import { couloirs, laneTitle, setLaneTitle } from "../placement";
 import { render } from "../rendu";
 import { persist } from "../synchro-classeur";
-import { setStatus } from "../../editor";
+import { setStatus } from "../utilitaires";
 
 /**
  * Les cartes de réglages, dans l'ordre où l'on travaille : ce qu'on dessine

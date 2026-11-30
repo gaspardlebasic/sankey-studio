@@ -3,8 +3,9 @@
 
 import { resoudreEquilibrage } from "../../../shared/equilibrage";
 import { etat } from "../etat";
+import { nodeById } from "../modele";
 import { hint, section } from "./champs";
-import { formatValue, nodeById } from "../../editor";
+import { formatValue } from "../utilitaires";
 
 /**
  * Le bilan des inconnues de flux, nœud par nœud. Une case « Valeur du flux »

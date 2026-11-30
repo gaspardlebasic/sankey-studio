@@ -3,12 +3,16 @@
 // accolades des groupes. Règles : docs/regles/panneau-canevas.md.
 
 import { FlowLink, FlowNode, kindOf, texteAffiche } from "../types";
-import { normalizeHex, openColorPopover } from "../ui";
 import { hierarchie } from "../../shared/agregation";
+import { normalizeHex, openColorPopover } from "../ui";
 import { policeDuType } from "../engine";
 import { editColumnTitle, editLaneTitle, editNodeName } from "./edition-en-place";
 import { dom, etat } from "./etat";
+import { snapshot } from "./historique";
 import { type LinkDir, onNodeClick, onNodeMouseDown, startLinkDrag } from "./interactions";
+import {
+    addLinkedNode, isVisibleNode, nodeById, select, trierColonneParValeur, viewLinks, viewNodes
+} from "./modele";
 import { couleursDuDocument } from "./panneau/champs";
 import { buildSidebar } from "./panneau/panneau";
 import {
@@ -18,10 +22,7 @@ import {
 } from "./placement";
 import { render } from "./rendu";
 import { persist } from "./synchro-classeur";
-import {
-    addLinkedNode, isVisibleNode, nodeById, select, snapshot, toHex, trierColonneParValeur,
-    viewLinks, viewNodes
-} from "../editor";
+import { toHex } from "./utilitaires";
 
 /**
  * Tracé d'un lien, éventuellement dérouté par les places qu'il s'est réservées
