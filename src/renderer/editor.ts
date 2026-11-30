@@ -2,38 +2,36 @@
 // panneau de propriétés, et bascule Édition / Aperçu Sankey.
 
 import {
-    FlowModel, FlowNode, FlowLink, SankeyOptions, defaultOptions,
-    NodeKind, NodeTypeStyle, NodeLabelPosition, NODE_KINDS, NODE_LABEL_POSITIONS,
-    kindOf, defaultTypeStyle, TextStyle, texteAffiche, partBio, TailleExport,
-    MultiplicateurValeur, MULTIPLICATEURS_VALEUR, ContenuValeurNoeud, CONTENUS_VALEUR_NOEUD,
-    defaultFormatValeurNoeud, defaultFleches
+    CONTENUS_VALEUR_NOEUD, ContenuValeurNoeud, defaultFleches, defaultFormatValeurNoeud,
+    defaultOptions, defaultTypeStyle, FlowLink, FlowModel, FlowNode, kindOf,
+    MULTIPLICATEURS_VALEUR, MultiplicateurValeur, NODE_KINDS, NODE_LABEL_POSITIONS, NodeKind,
+    NodeLabelPosition, NodeTypeStyle, partBio, SankeyOptions, TailleExport, texteAffiche,
+    TextStyle
 } from "./types";
+import { policeDuType, positionDuType, wrapText } from "./engine";
+import { normalizeHex, openColorPopover, openMenuPopover } from "./ui";
 import {
-    wrapText, policeDuType, positionDuType
-} from "./engine";
-import { openColorPopover, openMenuPopover, normalizeHex } from "./ui";
-import {
-    projeter, alignerSurParents, depliesAuNiveau, nombreDeNiveaux, hierarchie, PREFIXE_RESTE
+    alignerSurParents, depliesAuNiveau, hierarchie, nombreDeNiveaux, PREFIXE_RESTE, projeter
 } from "../shared/agregation";
 import { parentsValides } from "../shared/modele-excel";
-import type { Cadre } from "../shared/agregation";
-import { commandeCliquee, instantane, animerTransition, Instantane } from "./depliage";
+import { animerTransition, commandeCliquee, instantane, Instantane } from "./depliage";
 import { appliquerDevoilement, nombreDeColonnes } from "./devoilement";
 import { calquesDevoilement, construirePptx } from "./export-pptx";
 import {
-    CODE_VISIONNEUSE, FICHIERS_POLICE, PoliceEmbarquee, graissesEmployees, pageInteractive
+    CODE_VISIONNEUSE, FICHIERS_POLICE, graissesEmployees, pageInteractive, PoliceEmbarquee
 } from "./export-html";
 import {
-    dessinerAgrege, poserCommandesAgregees, aDesNiveaux as aDesNiveauxModele, modeleDessine
+    aDesNiveaux as aDesNiveauxModele, dessinerAgrege, modeleDessine, poserCommandesAgregees
 } from "./apercu-agrege";
 import { sousFlux } from "../shared/sous-flux";
 import { resoudreEquilibrage } from "../shared/equilibrage";
 import {
-    anneesDistinctes, anneeParDefaut, anneeDeLien, liensPourAnnee, cleLienAnnee
+    anneeDeLien, anneeParDefaut, anneesDistinctes, cleLienAnnee, liensPourAnnee
 } from "../shared/annees";
 import {
-    peindreSousFlux, effacerSousFlux, partsPeintes, fantomeDuDessin, poserFantome
+    effacerSousFlux, fantomeDuDessin, partsPeintes, peindreSousFlux, poserFantome
 } from "./sous-flux";
+import { dom, etat, type View } from "./editeur/etat";
 
 const NODE_W = 132;
 const NODE_H = 38; // hauteur d'un nœud dont le nom tient sur une ligne
@@ -146,7 +144,7 @@ function colonneTriee(column: number, lane: number, sauf?: FlowNode): FlowNode[]
 
 /** Descendants d'un nœud (hiérarchie valide), à toute profondeur. */
 function descendantsDe(id: string): Set<string> {
-    const h = hierarchie(model.nodes);
+    const h = hierarchie(etat.model.nodes);
     const out = new Set<string>();
     const pile = [id];
     while (pile.length) {
@@ -159,7 +157,7 @@ function descendantsDe(id: string): Set<string> {
 
 /** Des nœuds EN PLAN : racines par ordre, chaque enfant sous son parent. */
 function enPlan(noeuds: FlowNode[]): FlowNode[] {
-    const parents = parentsValides(model.nodes);
+    const parents = parentsValides(etat.model.nodes);
     if (!parents.size) return noeuds.slice().sort((a, b) => a.order - b.order);
     const ici = new Set(noeuds.map(n => n.id));
     const enfants = new Map<string, FlowNode[]>();
@@ -187,10 +185,10 @@ function enPlan(noeuds: FlowNode[]): FlowNode[] {
  * n'est jamais touchée : un diagramme sans niveaux garde ses ordres.
  */
 function renumeroterEnPlan(): boolean {
-    const parents = parentsValides(model.nodes);
+    const parents = parentsValides(etat.model.nodes);
     if (!parents.size) return false;
     const cellules = new Map<string, FlowNode[]>();
-    model.nodes.forEach(n => {
+    etat.model.nodes.forEach(n => {
         const k = n.column + " " + laneOf(n);
         if (!cellules.has(k)) cellules.set(k, []);
         cellules.get(k)!.push(n);
@@ -240,7 +238,7 @@ function bandLeft(column: number): number {
 */
 
 /** Place réservée dans une colonne à un lien qui ne fait que la traverser. */
-interface Escale {
+export interface Escale {
     id: string; // identifiant du lien
     column: number;
     lane: number;
@@ -248,16 +246,13 @@ interface Escale {
     y: number; // haut de la place, arrêté par la seconde passe de layoutGrid()
 }
 
-/** Escales en place, renseignées par layoutGrid(). Vide sans lien traversant. */
-let escales: Escale[] = [];
-
 function escalesDe(column: number, lane: number): Escale[] {
-    return escales.filter(e => e.column === column && e.lane === lane);
+    return etat.escales.filter(e => e.column === column && e.lane === lane);
 }
 
 /** Escales d'un lien, de la colonne la plus à gauche à la plus à droite. */
 function escalesDuLien(id: string): Escale[] {
-    return escales.filter(e => e.id === id).sort((a, b) => a.column - b.column);
+    return etat.escales.filter(e => e.id === id).sort((a, b) => a.column - b.column);
 }
 
 /** Une place dans l'empilement d'une cellule : un nœud, ou l'escale d'un lien. */
@@ -295,11 +290,11 @@ function casesEmpilees(noeuds: FlowNode[], esc: Escale[]): CaseCellule[] {
  * passe n'a pas lieu et le résultat est celui d'avant, au pixel près.
  */
 function layoutGrid(): void {
-    escales = [];
+    etat.escales = [];
     placerNoeuds();
-    if (options.links.traversee !== "direct") {
-        escales = planifierEscales();
-        if (escales.length) placerNoeuds();
+    if (etat.options.links.traversee !== "direct") {
+        etat.escales = planifierEscales();
+        if (etat.escales.length) placerNoeuds();
     }
 }
 
@@ -317,7 +312,7 @@ function placerNoeuds(): void {
         });
         // Une colonne traversée peut n'avoir aucun nœud dans ce couloir : la
         // place réservée y compte quand même dans la hauteur de la bande.
-        escales.filter(e => e.lane === lane).forEach(e => {
+        etat.escales.filter(e => e.lane === lane).forEach(e => {
             if (!byCol.has(e.column)) byCol.set(e.column, []);
         });
         let hauteur = NODE_H;
@@ -413,12 +408,12 @@ function rangDansCellule(column: number, lane: number, y: number): number {
 
 /** Nom affiché d'un couloir. */
 function laneTitle(lane: number): string {
-    return (options.lanes.titles && options.lanes.titles[String(lane)]) || "";
+    return (etat.options.lanes.titles && etat.options.lanes.titles[String(lane)]) || "";
 }
 function setLaneTitle(lane: number, titre: string): void {
-    if (!options.lanes.titles) options.lanes.titles = {};
-    if (titre) options.lanes.titles[String(lane)] = titre;
-    else delete options.lanes.titles[String(lane)];
+    if (!etat.options.lanes.titles) etat.options.lanes.titles = {};
+    if (titre) etat.options.lanes.titles[String(lane)] = titre;
+    else delete etat.options.lanes.titles[String(lane)];
 }
 
 /**
@@ -438,7 +433,7 @@ function moveNodeToCell(
     if (oldCol !== column) n.title = columnTitle(column, n);
     // Un parent emmène ses enfants : ils partagent sa cellule (cas A).
     const desc = descendantsDe(n.id);
-    const bloc = [n, ...enPlan(model.nodes.filter(x => desc.has(x.id)))];
+    const bloc = [n, ...enPlan(etat.model.nodes.filter(x => desc.has(x.id)))];
     // On ne réordonne que parmi les nœuds VISIBLES de la cellule cible.
     const others = colonneTriee(column, lane, n);
     const r = Math.max(0, Math.min(rank, others.length));
@@ -465,75 +460,11 @@ function moveNodeToCell(
     }
 }
 
-type View = "edit" | "preview";
-
-interface Selection {
-    type: "node" | "link" | null;
-    id: string;
-}
-
-let model: FlowModel = { nodes: [], links: [] };
-let options: SankeyOptions = defaultOptions();
-let view: View = "edit";
-let selection: Selection = { type: null, id: "" };
-/** Nom du classeur qui héberge le complément — affiché, jamais ouvert. */
-let excelPath: string | null = null;
-let idCounter = 1;
 let undoStack: string[] = [];
 let redoStack: string[] = [];
 let syncedNodeIds = new Set<string>();
 let syncedLinkIds = new Set<string>();
-let dirtySinceSync = false; // modifications app non encore poussées vers Excel
 let pushEnCours = false; // évite qu'une écriture Excel se relance sur elle-même
-// Le classeur a-t-il été lu ? Tant que non, rien ne part vers Excel : envoyer
-// un modèle vide écraserait les tableaux de l'utilisatrice.
-let amorceFaite = false;
-
-let hiddenFilieres = new Set<string>(); // filières masquées du schéma
-
-/**
- * Niveaux d'agrégation : les parents DÉPLIÉS dans l'aperçu. Vide au départ —
- * on montre d'abord le diagramme agrégé, le détail se demande (⊕). C'est aussi
- * la VUE DE PRÉSENTATION : rangée avec l'apparence, elle revient à l'ouverture
- * et c'est elle qu'ouvre l'export HTML.
- */
-let deplies = new Set<string>();
-/** Les cadres du dernier aperçu peint : d'où partent les nœuds qu'on replie. */
-let derniersCadres: Cadre[] = [];
-/** Le prochain rendu de l'aperçu suit un ⊕ / ⊖ : il s'anime. */
-let animerProchainRendu = false;
-/**
- * Dévoilement colonne par colonne : nombre de colonnes montrées dans l'aperçu.
- * Deux au départ — l'option montre d'abord les deux premières colonnes —, puis
- * les flèches ← / → l'avancent et le reculent. C'est un état de PRÉSENTATION,
- * pas un réglage : il n'est pas rangé dans l'apparence et repart à deux à
- * chaque entrée dans l'aperçu.
- */
-let colonnesRevelees = 2;
-/**
- * Année de la vue : les liens peuvent porter une valeur par année. Le
- * sélecteur de l'aperçu choisit celle qu'on dessine ; sans colonne « Année »
- * (ou avec une seule valeur), il n'y a rien à choisir et tous les liens sont
- * dessinés. C'est un état de séance, pas un réglage : il n'est pas rangé dans
- * l'apparence.
- */
-let anneeChoisie = "";
-/**
- * Filtre de SOUS-FLUX de l'aperçu : les nœuds cliqués, dans l'ordre. Vide, on
- * dessine tout. Chaque clic resserre le filtre sur ce qui reste à l'écran
- * (src/shared/sous-flux.ts) — c'est ce que le survol venait de montrer.
- * Un état de séance, comme le dévoilement : rien n'est rangé, et il se défait
- * en quittant l'aperçu.
- */
-let filtreSousFlux: string[] = [];
-/** Nœud dont le sous-flux est peint au survol, s'il y en a un. */
-let survolSousFlux: string | null = null;
-/**
- * Transition d'un clic de filtre, relevée sur l'ancien dessin juste avant de le
- * remplacer : l'instantané (rubans partant de leur bande) et le fantôme du
- * diagramme global qui s'efface dessous. Consommée par le rendu suivant.
- */
-let transitionFiltre: { avant: Instantane; fantome: SVGGElement | null } | null = null;
 
 interface ExcelNode {
     id: string | null; name: string; column: number; title: string;
@@ -571,57 +502,50 @@ interface ExcelData {
     colonnesManquantes?: { noeuds: string[]; liens: string[] };
 }
 
-let canvas: SVGSVGElement;
-let sidebar: HTMLElement;
-let toolbar: HTMLElement;
-let statusEl: HTMLElement;
-/** Le bouton « resynchroniser » du ruban, gardé pour pouvoir le griser. */
-let resyncEl: HTMLButtonElement | null = null;
-
 /* ------------------------------------------------------------------ */
 
 export function createApp(root: HTMLElement): void {
-    toolbar = root.querySelector("#toolbar") as HTMLElement;
-    canvas = root.querySelector("#canvas") as unknown as SVGSVGElement;
-    sidebar = root.querySelector("#sidebar") as HTMLElement;
-    statusEl = root.querySelector("#status") as HTMLElement;
+    dom.toolbar = root.querySelector("#toolbar") as HTMLElement;
+    dom.canvas = root.querySelector("#canvas") as unknown as SVGSVGElement;
+    dom.sidebar = root.querySelector("#sidebar") as HTMLElement;
+    dom.statusEl = root.querySelector("#status") as HTMLElement;
     // Témoin des opérations Excel, à droite de la barre d'état (cf. pont()).
     const barre = root.querySelector("#statusbar");
     if (barre) {
-        excelOpEl = document.createElement("span");
-        excelOpEl.id = "excel-op";
-        barre.appendChild(excelOpEl);
+        dom.excelOpEl = document.createElement("span");
+        dom.excelOpEl.id = "excel-op";
+        barre.appendChild(dom.excelOpEl);
     }
     // Voile posé sur toute l'application pendant une écriture vers Excel.
-    voileEl = document.createElement("div");
-    voileEl.id = "voile-excel";
-    voileEl.setAttribute("role", "status");
-    voileEl.setAttribute("aria-live", "polite");
+    dom.voileEl = document.createElement("div");
+    dom.voileEl.id = "voile-excel";
+    dom.voileEl.setAttribute("role", "status");
+    dom.voileEl.setAttribute("aria-live", "polite");
     const roue = document.createElement("div");
     roue.className = "voile-roue";
-    voileTexteEl = document.createElement("div");
-    voileTexteEl.className = "voile-texte";
-    voileEl.append(roue, voileTexteEl);
-    root.appendChild(voileEl);
+    dom.voileTexteEl = document.createElement("div");
+    dom.voileTexteEl.className = "voile-texte";
+    dom.voileEl.append(roue, dom.voileTexteEl);
+    root.appendChild(dom.voileEl);
 
     buildToolbar();
     // Le modèle vient du classeur (amorcerDepuisClasseur), et de lui seul. Ni
     // cache local ni exemple — les envoyer dans le classeur de l'utilisatrice
     // détruirait ses tableaux.
-    excelPath = (pont() && pont().nomClasseur) || "Classeur Excel";
+    etat.excelPath = (pont() && pont().nomClasseur) || "Classeur Excel";
 
-    canvas.addEventListener("click", onApercuClick);
+    dom.canvas.addEventListener("click", onApercuClick);
     // Survoler un nœud de l'aperçu peint son sous-flux sur le diagramme entier.
-    canvas.addEventListener("mouseover", survolerApercu);
-    canvas.addEventListener("mouseleave", () => {
-        if (survolSousFlux === null) return;
-        survolSousFlux = null;
-        effacerSousFlux(canvas);
+    dom.canvas.addEventListener("mouseover", survolerApercu);
+    dom.canvas.addEventListener("mouseleave", () => {
+        if (etat.survolSousFlux === null) return;
+        etat.survolSousFlux = null;
+        effacerSousFlux(dom.canvas);
     });
-    canvas.addEventListener("dblclick", onCanvasDblClick);
+    dom.canvas.addEventListener("dblclick", onCanvasDblClick);
     // Les ⊕ / ⊖ se prennent aussi au clavier (Tab, puis Entrée ou Espace).
-    canvas.addEventListener("keydown", e => {
-        if (view !== "preview" || (e.key !== "Enter" && e.key !== " ")) return;
+    dom.canvas.addEventListener("keydown", e => {
+        if (etat.view !== "preview" || (e.key !== "Enter" && e.key !== " ")) return;
         const commande = commandeCliquee(e.target);
         if (!commande) return;
         e.preventDefault();
@@ -636,7 +560,7 @@ export function createApp(root: HTMLElement): void {
     // modifié ; `focusout` le reste. Au tour suivant : pendant ces évènements,
     // le focus n'a pas toujours quitté le champ.
     const saisieFinie = () => {
-        setTimeout(() => { if (dirtySinceSync) planifierEnvoiExcel(true); }, 0);
+        setTimeout(() => { if (etat.dirtySinceSync) planifierEnvoiExcel(true); }, 0);
     };
     document.addEventListener("change", saisieFinie, true);
     document.addEventListener("focusout", saisieFinie);
@@ -646,34 +570,34 @@ export function createApp(root: HTMLElement): void {
         caps: () => caps(),
         reconcile: (data: ExcelData) => reconcileFromExcel(data),
         setSynced: () => markAllSynced(),
-        model: () => model,
+        model: () => etat.model,
         refresh: () => { render(); buildSidebar(); },
-        setDirty: (v: boolean) => { dirtySinceSync = v; },
+        setDirty: (v: boolean) => { etat.dirtySinceSync = v; },
         /** Déclare le classeur lu : sans ça rien ne part vers Excel (garde-fou). */
-        amorce: (v: boolean) => { amorceFaite = v; },
+        amorce: (v: boolean) => { etat.amorceFaite = v; },
         /** Rejoue l'amorçage d'ouverture (lecture du classeur puis synchro). */
         amorcer: () => amorcerDepuisClasseur(),
         wireWatchers: () => wireExcelWatchers(),
-        setExcelPath: (v: string | null) => { excelPath = v; buildSidebar(); },
-        nodeCount: () => model.nodes.length,
+        setExcelPath: (v: string | null) => { etat.excelPath = v; buildSidebar(); },
+        nodeCount: () => etat.model.nodes.length,
         // --- crochets utilisés par tests/run.js ---
         loadProject: (p: ProjectFile) => {
             applyProject(p);
             render();
             buildSidebar();
         },
-        links: () => model.links,
+        links: () => etat.model.links,
         /** Les liens réellement dessinés (filières affichées, année choisie). */
         liensAffiches: () => viewLinks(),
         annee: () => anneeRetenue(),
         annees: () => anneesCourantes(),
-        selection: () => selection,
-        view: () => view,
-        hidden: () => Array.from(hiddenFilieres),
-        deplies: () => Array.from(deplies)
+        selection: () => etat.selection,
+        view: () => etat.view,
+        hidden: () => Array.from(etat.hiddenFilieres),
+        deplies: () => Array.from(etat.deplies)
     };
 
-    dirtySinceSync = false; // le chargement initial n'est pas une « modification »
+    etat.dirtySinceSync = false; // le chargement initial n'est pas une « modification »
     render();
     buildSidebar();
     amorcerDepuisClasseur();
@@ -682,38 +606,38 @@ export function createApp(root: HTMLElement): void {
 /* --------------------------- barre d'outils ------------------------ */
 
 function buildToolbar(): void {
-    toolbar.innerHTML = "";
-    toolbar.appendChild(btn("＋ Nœud", () => addNode()));
+    dom.toolbar.innerHTML = "";
+    dom.toolbar.appendChild(btn("＋ Nœud", () => addNode()));
 
-    toolbar.appendChild(sep());
+    dom.toolbar.appendChild(sep());
 
-    toolbar.appendChild(viewToggle());
+    dom.toolbar.appendChild(viewToggle());
 
     // Niveaux d'agrégation : visibles en aperçu seulement (majNiveaux).
-    niveauxEl = document.createElement("span");
-    niveauxEl.className = "niveaux";
-    niveauxEl.hidden = true;
-    toolbar.appendChild(niveauxEl);
+    dom.niveauxEl = document.createElement("span");
+    dom.niveauxEl.className = "niveaux";
+    dom.niveauxEl.hidden = true;
+    dom.toolbar.appendChild(dom.niveauxEl);
 
     // Dévoilement colonne par colonne : « Colonnes 2 / 6 », flèches ← →.
-    devoilementEl = document.createElement("span");
-    devoilementEl.className = "devoilement";
-    devoilementEl.hidden = true;
-    toolbar.appendChild(devoilementEl);
+    dom.devoilementEl = document.createElement("span");
+    dom.devoilementEl.className = "devoilement";
+    dom.devoilementEl.hidden = true;
+    dom.toolbar.appendChild(dom.devoilementEl);
 
     // Dimension année : « Année [2024] », en aperçu seulement et s'il y a
     // plusieurs années à choisir.
-    anneeEl = document.createElement("span");
-    anneeEl.className = "annee";
-    anneeEl.hidden = true;
-    construireAnnee(anneeEl);
-    toolbar.appendChild(anneeEl);
+    dom.anneeEl = document.createElement("span");
+    dom.anneeEl.className = "annee";
+    dom.anneeEl.hidden = true;
+    construireAnnee(dom.anneeEl);
+    dom.toolbar.appendChild(dom.anneeEl);
 
     // Filtre de sous-flux : « Sous-flux : A › B ✕ », quand un nœud a été cliqué.
-    sousFluxEl = document.createElement("span");
-    sousFluxEl.className = "sous-flux-temoin";
-    sousFluxEl.hidden = true;
-    toolbar.appendChild(sousFluxEl);
+    dom.sousFluxEl = document.createElement("span");
+    dom.sousFluxEl.className = "sous-flux-temoin";
+    dom.sousFluxEl.hidden = true;
+    dom.toolbar.appendChild(dom.sousFluxEl);
 
     // Ni « Enregistrer sous… » ni « Ouvrir » : il n'y a pas de fichier projet.
     // Le diagramme vit dans les tableaux, l'apparence dans le classeur (Cmd+S).
@@ -721,29 +645,29 @@ function buildToolbar(): void {
     // Les exports se rangent à droite du ruban.
     const spacer = document.createElement("span");
     spacer.className = "toolbar-spacer";
-    toolbar.appendChild(spacer);
+    dom.toolbar.appendChild(spacer);
 
     // À gauche des exports : refaire la synchro avec le classeur.
     if (caps().excel) {
-        resyncEl = resyncBtn(() => { resynchroniser(); });
-        toolbar.appendChild(resyncEl);
+        dom.resyncEl = resyncBtn(() => { resynchroniser(); });
+        dom.toolbar.appendChild(dom.resyncEl);
     }
 
     // Les deux boutons ouvrent un menu plutôt que d'exporter tout de suite : la
     // taille de l'image se décide au moment de l'export, pas avant.
     const pngBtn = exportBtn("PNG", b => ouvrirMenuExport(b, "png"));
     pngBtn.title = "Exporter le Sankey en image PNG";
-    toolbar.appendChild(pngBtn);
+    dom.toolbar.appendChild(pngBtn);
     const svgBtn = exportBtn("SVG", b => ouvrirMenuExport(b, "svg"));
     svgBtn.title = "Exporter le Sankey en SVG vectoriel";
-    toolbar.appendChild(svgBtn);
+    dom.toolbar.appendChild(svgBtn);
     // Pas de menu de taille : la page s'adapte à la fenêtre qui l'ouvre.
     const htmlBtn = exportBtn("HTML", () => { exportHtml(); });
     htmlBtn.title = "Exporter une page HTML interactive (⊕ / ⊖, niveaux), lisible sans Excel";
-    toolbar.appendChild(htmlBtn);
+    dom.toolbar.appendChild(htmlBtn);
     const pptBtn = exportBtn("PPT", b => ouvrirMenuExport(b, "pptx"));
     pptBtn.title = "Exporter une diapositive PowerPoint où les colonnes apparaissent au clic (flèches du diaporama)";
-    toolbar.appendChild(pptBtn);
+    dom.toolbar.appendChild(pptBtn);
 
     updateToolbarState();
 }
@@ -768,18 +692,18 @@ function viewToggle(): HTMLElement {
 }
 
 function updateToolbarState(): void {
-    toolbar.querySelectorAll("button[data-role]").forEach(b => {
-        b.classList.toggle("active", (b as HTMLElement).dataset.role === view);
+    dom.toolbar.querySelectorAll("button[data-role]").forEach(b => {
+        b.classList.toggle("active", (b as HTMLElement).dataset.role === etat.view);
     });
 }
 
 function setView(v: View): void {
-    view = v;
+    etat.view = v;
     // Le dévoilement est une présentation : elle repart des deux premières
     // colonnes chaque fois qu'on entre dans l'aperçu.
-    if (v === "preview") colonnesRevelees = 2;
+    if (v === "preview") etat.colonnesRevelees = 2;
     // Le filtre de sous-flux est un geste d'aperçu : la vue d'édition montre tout.
-    if (v === "edit") filtreSousFlux = [];
+    if (v === "edit") etat.filtreSousFlux = [];
     updateToolbarState();
     render();
 }
@@ -787,7 +711,7 @@ function setView(v: View): void {
 /* ----------------------------- modèle ------------------------------ */
 
 function idExists(id: string): boolean {
-    return model.nodes.some(n => n.id === id) || model.links.some(l => l.id === id);
+    return etat.model.nodes.some(n => n.id === id) || etat.model.links.some(l => l.id === id);
 }
 
 /**
@@ -799,15 +723,15 @@ function idExists(id: string): boolean {
  * renvoie alors le mauvais nœud et les liens se raccrochent ailleurs.
  */
 function newId(prefix: string): string {
-    let id = `${prefix}${idCounter++}`;
-    while (idExists(id)) id = `${prefix}${idCounter++}`;
+    let id = `${prefix}${etat.idCounter++}`;
+    while (idExists(id)) id = `${prefix}${etat.idCounter++}`;
     return id;
 }
 
 /** Filière par défaut d'un nouveau nœud (celle du nœud sélectionné). */
 function currentFiliereForNew(): string {
-    if (selection.type === "node") {
-        const n = nodeById(selection.id);
+    if (etat.selection.type === "node") {
+        const n = nodeById(etat.selection.id);
         if (n) return n.filiere || "";
     }
     return "";
@@ -818,12 +742,12 @@ function addNode(column?: number, rank?: number, lane?: number): void {
     // Colonne : donnée (double-clic) sinon colonne du nœud de référence + 1
     if (column === undefined) {
         const ref =
-            selection.type === "node"
-                ? nodeById(selection.id)
-                : model.nodes[model.nodes.length - 1];
+            etat.selection.type === "node"
+                ? nodeById(etat.selection.id)
+                : etat.model.nodes[etat.model.nodes.length - 1];
         column = ref ? ref.column + 1 : 1;
     }
-    const ref = selection.type === "node" ? nodeById(selection.id) : undefined;
+    const ref = etat.selection.type === "node" ? nodeById(etat.selection.id) : undefined;
     const n: FlowNode = {
         id: newId("n"),
         name: "Nouveau nœud",
@@ -845,7 +769,7 @@ function addNode(column?: number, rank?: number, lane?: number): void {
         x: 0,
         y: 0
     };
-    model.nodes.push(n);
+    etat.model.nodes.push(n);
     moveNodeToCell(n, column, n.lane, rank ?? Number.MAX_SAFE_INTEGER);
     select("node", n.id);
     render();
@@ -856,7 +780,7 @@ function addNode(column?: number, rank?: number, lane?: number): void {
 /** Un lien du couple existe-t-il déjà POUR L'ANNÉE choisie ? */
 function lienExiste(sourceId: string, targetId: string): boolean {
     const annee = anneeRetenue();
-    return model.links.some(l =>
+    return etat.model.links.some(l =>
         l.source === sourceId && l.target === targetId && anneeDeLien(l) === annee);
 }
 
@@ -873,7 +797,7 @@ function addLink(sourceId: string, targetId: string): void {
         unit: ""
     };
     if (annee) l.annee = annee;
-    model.links.push(l);
+    etat.model.links.push(l);
     select("link", l.id);
     render();
     buildSidebar();
@@ -881,75 +805,75 @@ function addLink(sourceId: string, targetId: string): void {
 }
 
 function deleteSelected(): void {
-    if (!selection.type) return;
+    if (!etat.selection.type) return;
     snapshot();
-    if (selection.type === "node") {
+    if (etat.selection.type === "node") {
         // Ses enfants remontent d'un niveau : ils ne perdent pas leur place.
-        const parti = nodeById(selection.id);
-        model.nodes.forEach(n => {
-            if (n.parent === selection.id) n.parent = (parti && parti.parent) || null;
+        const parti = nodeById(etat.selection.id);
+        etat.model.nodes.forEach(n => {
+            if (n.parent === etat.selection.id) n.parent = (parti && parti.parent) || null;
         });
-        model.nodes = model.nodes.filter(n => n.id !== selection.id);
-        model.links = model.links.filter(
-            l => l.source !== selection.id && l.target !== selection.id
+        etat.model.nodes = etat.model.nodes.filter(n => n.id !== etat.selection.id);
+        etat.model.links = etat.model.links.filter(
+            l => l.source !== etat.selection.id && l.target !== etat.selection.id
         );
-    } else if (selection.type === "link") {
-        model.links = model.links.filter(l => l.id !== selection.id);
+    } else if (etat.selection.type === "link") {
+        etat.model.links = etat.model.links.filter(l => l.id !== etat.selection.id);
     }
-    selection = { type: null, id: "" };
+    etat.selection = { type: null, id: "" };
     render();
     buildSidebar();
     persist();
 }
 
 function select(type: "node" | "link" | null, id: string): void {
-    selection = { type, id };
+    etat.selection = { type, id };
     buildSidebar();
     // En édition, la sélection change le dessin (halo, points de liaison, « + »).
     // Dans l'aperçu, refaire le Sankey pour un simple clic serait cher pour
     // rien : seul le repère de sélection bouge, et il se pose sur place.
-    if (view === "edit") render();
+    if (etat.view === "edit") render();
     else marquerSelectionApercu();
 }
 
 /* ----------------------------- rendu ------------------------------- */
 
 function render(): void {
-    const wrap = canvas.parentElement as HTMLElement;
+    const wrap = dom.canvas.parentElement as HTMLElement;
     const visW = Math.max(1, wrap.clientWidth);
     const visH = Math.max(1, wrap.clientHeight);
     // Un ⊕ / ⊖ vient d'être cliqué : on relève l'ancien dessin pour l'animer.
     // Un filtre de sous-flux vient d'être posé ou défait : relevé fait d'avance.
-    const filtre = view === "preview" ? transitionFiltre : null;
-    transitionFiltre = null;
+    const filtre = etat.view === "preview" ? etat.transitionFiltre : null;
+    etat.transitionFiltre = null;
     const avant: Instantane | null = filtre ? filtre.avant
-        : animerProchainRendu && view === "preview"
-        && canvas.classList.contains("apercu") ? instantane(canvas, derniersCadres) : null;
-    animerProchainRendu = false;
-    while (canvas.firstChild) canvas.removeChild(canvas.firstChild);
+        : etat.animerProchainRendu && etat.view === "preview"
+        && dom.canvas.classList.contains("apercu") ? instantane(dom.canvas, etat.derniersCadres) : null;
+    etat.animerProchainRendu = false;
+    while (dom.canvas.firstChild) dom.canvas.removeChild(dom.canvas.firstChild);
     // Le survol était peint sur l'ancien dessin : il part avec lui.
-    canvas.classList.remove("survol-sous-flux");
-    survolSousFlux = null;
+    dom.canvas.classList.remove("survol-sous-flux");
+    etat.survolSousFlux = null;
 
-    canvas.classList.toggle("apercu", view === "preview");
+    dom.canvas.classList.toggle("apercu", etat.view === "preview");
     majNiveaux();
     majSousFlux();
     majAnnee();
 
-    if (view === "preview") {
+    if (etat.view === "preview") {
         wrap.style.overflow = "hidden";
         sizeCanvas(visW, visH);
-        dessinerApercu(canvas, visW, visH);
+        dessinerApercu(dom.canvas, visW, visH);
         // Le dessin est celui du diagramme ENTIER : on ne masque qu'après coup,
         // si bien qu'une colonne qui arrive ne déplace rien.
-        if (options.devoilement.show) {
-            colonnesRevelees = bornerColonnes(colonnesRevelees, nombreDeColonnes(canvas));
-            appliquerDevoilement(canvas, colonnesRevelees);
+        if (etat.options.devoilement.show) {
+            etat.colonnesRevelees = bornerColonnes(etat.colonnesRevelees, nombreDeColonnes(dom.canvas));
+            appliquerDevoilement(dom.canvas, etat.colonnesRevelees);
         }
         majDevoilement();
         poserCommandesApercu();
-        if (avant) animerTransition(canvas, avant, derniersCadres);
-        if (filtre && filtre.fantome) poserFantome(canvas, filtre.fantome);
+        if (avant) animerTransition(dom.canvas, avant, etat.derniersCadres);
+        if (filtre && filtre.fantome) poserFantome(dom.canvas, filtre.fantome);
         marquerSelectionApercu();
         return;
     }
@@ -965,7 +889,7 @@ function render(): void {
     });
     // Une place réservée peut clore une colonne : elle compte dans la hauteur,
     // sans quoi le passage du dernier lien serait rogné par le bas du canevas.
-    escales.forEach(e => {
+    etat.escales.forEach(e => {
         maxY = Math.max(maxY, e.y + PASSAGE_H + 80);
     });
     sizeCanvas(maxX, maxY);
@@ -973,28 +897,28 @@ function render(): void {
 }
 
 function sizeCanvas(w: number, h: number): void {
-    canvas.setAttribute("width", String(w));
-    canvas.setAttribute("height", String(h));
-    canvas.style.width = w + "px";
-    canvas.style.height = h + "px";
+    dom.canvas.setAttribute("width", String(w));
+    dom.canvas.setAttribute("height", String(h));
+    dom.canvas.style.width = w + "px";
+    dom.canvas.style.height = h + "px";
 }
 
 function nodeById(id: string): FlowNode | undefined {
-    return model.nodes.find(n => n.id === id);
+    return etat.model.nodes.find(n => n.id === id);
 }
 
 /* ---- Filtre par filière : sous-ensemble affiché du modèle ---- */
 function isVisibleNode(n: FlowNode): boolean {
-    return !hiddenFilieres.has(n.filiere || "");
+    return !etat.hiddenFilieres.has(n.filiere || "");
 }
 function viewNodes(): FlowNode[] {
-    return model.nodes.filter(isVisibleNode);
+    return etat.model.nodes.filter(isVisibleNode);
 }
 function viewLinks(): FlowLink[] {
     const vis = new Set(viewNodes().map(n => n.id));
     // Une seule valeur par couple : l'année choisie (les lignes sans année
     // valent pour toutes). Sans colonne « Année », `liensPourAnnee` rend tout.
-    return liensPourAnnee(model.links, anneeRetenue())
+    return liensPourAnnee(etat.model.links, anneeRetenue())
         .filter(l => vis.has(l.source) && vis.has(l.target));
 }
 function viewModel(): FlowModel {
@@ -1004,7 +928,7 @@ function viewModel(): FlowModel {
 /** Tous les liens entre les nœuds affichés, TOUTES années comprises (export HTML). */
 function liensAffichesToutesAnnees(): FlowLink[] {
     const vis = new Set(viewNodes().map(n => n.id));
-    return model.links.filter(l => vis.has(l.source) && vis.has(l.target));
+    return etat.model.links.filter(l => vis.has(l.source) && vis.has(l.target));
 }
 
 /** Le modèle affiché a-t-il des niveaux ? Sinon, ni ⊕ ni boutons de niveaux. */
@@ -1018,7 +942,7 @@ function aDesNiveaux(): boolean {
  * visionneuse de l'export HTML partage.
  */
 function poserCommandesApercu(): void {
-    derniersCadres = poserCommandesAgregees(canvas, viewModel(), deplies);
+    etat.derniersCadres = poserCommandesAgregees(dom.canvas, viewModel(), etat.deplies);
 }
 
 /**
@@ -1027,22 +951,20 @@ function poserCommandesApercu(): void {
  * ici : ils montrent ce qu'on voit, filtre compris.
  */
 function dessinerApercu(svgEl: SVGSVGElement, w: number, h: number, fond = "#ffffff"): void {
-    dessinerAgrege(svgEl, viewModel(), options, deplies, w, h, fond, filtreSousFlux);
+    dessinerAgrege(svgEl, viewModel(), etat.options, etat.deplies, w, h, fond, etat.filtreSousFlux);
 }
 
 /* ---- Sous-flux : survoler un nœud le montre, le cliquer filtre ----
    Le calcul (src/shared/sous-flux.ts) porte sur le modèle DESSINÉ — projeté,
    déjà filtré : ce que le survol montre est exactement ce que le clic garde. */
 
-/** Le témoin de la barre d'outils : le chemin des nœuds cliqués, et ✕. */
-let sousFluxEl: HTMLElement | null = null;
 
 function majSousFlux(): void {
-    if (!sousFluxEl) return;
-    sousFluxEl.innerHTML = "";
-    const noms = filtreSousFlux.map(nomDuNoeudDessine);
-    sousFluxEl.hidden = view !== "preview" || !noms.length;
-    if (sousFluxEl.hidden) return;
+    if (!dom.sousFluxEl) return;
+    dom.sousFluxEl.innerHTML = "";
+    const noms = etat.filtreSousFlux.map(nomDuNoeudDessine);
+    dom.sousFluxEl.hidden = etat.view !== "preview" || !noms.length;
+    if (dom.sousFluxEl.hidden) return;
     const titre = document.createElement("span");
     titre.className = "sous-flux-titre";
     titre.textContent = "Sous-flux : " + noms.join(" › ");
@@ -1054,7 +976,7 @@ function majSousFlux(): void {
     fermer.textContent = "✕";
     fermer.title = "Revoir tout le diagramme (Échap)";
     fermer.addEventListener("click", () => filtrerSousFlux(null));
-    sousFluxEl.append(titre, fermer);
+    dom.sousFluxEl.append(titre, fermer);
 }
 
 /** Nom d'un nœud de l'aperçu, « (non détaillé) » d'un groupe compris. */
@@ -1071,24 +993,24 @@ function nomDuNoeudDessine(id: string): string {
  */
 function filtrerSousFlux(id: string | null): void {
     if (id === null) {
-        if (!filtreSousFlux.length) return;
-        filtreSousFlux = [];
+        if (!etat.filtreSousFlux.length) return;
+        etat.filtreSousFlux = [];
         setStatus("Tout le diagramme est de nouveau affiché.");
-    } else if (filtreSousFlux[filtreSousFlux.length - 1] === id) {
-        filtreSousFlux = filtreSousFlux.slice(0, -1);
-        setStatus(filtreSousFlux.length ? "Filtre desserré d'un cran." : "Tout le diagramme est de nouveau affiché.");
+    } else if (etat.filtreSousFlux[etat.filtreSousFlux.length - 1] === id) {
+        etat.filtreSousFlux = etat.filtreSousFlux.slice(0, -1);
+        setStatus(etat.filtreSousFlux.length ? "Filtre desserré d'un cran." : "Tout le diagramme est de nouveau affiché.");
     } else {
-        filtreSousFlux = [...filtreSousFlux, id];
+        etat.filtreSousFlux = [...etat.filtreSousFlux, id];
         setStatus(`Sous-flux de « ${nomDuNoeudDessine(id)} » — clic dans le vide ou Échap pour tout revoir.`);
     }
     /* L'animation, relevée sur le dessin en place. Resserrer : le global
        s'efface (fantôme) pendant que le sous-flux grandit depuis ses bandes.
        Desserrer : ce qui revient apparaît en fondu, ce qui reste glisse. */
-    if (view === "preview" && canvas.classList.contains("apercu")) {
-        const resserre = id !== null && filtreSousFlux[filtreSousFlux.length - 1] === id;
-        transitionFiltre = {
-            avant: instantane(canvas, derniersCadres, resserre ? partsPeintes(canvas) : undefined),
-            fantome: resserre ? fantomeDuDessin(canvas) : null
+    if (etat.view === "preview" && dom.canvas.classList.contains("apercu")) {
+        const resserre = id !== null && etat.filtreSousFlux[etat.filtreSousFlux.length - 1] === id;
+        etat.transitionFiltre = {
+            avant: instantane(dom.canvas, etat.derniersCadres, resserre ? partsPeintes(dom.canvas) : undefined),
+            fantome: resserre ? fantomeDuDessin(dom.canvas) : null
         };
     }
     render();
@@ -1096,48 +1018,46 @@ function filtrerSousFlux(id: string | null): void {
 
 /** Survol : peint le sous-flux du nœud visé, ou efface quand on n'en vise plus. */
 function survolerApercu(e: MouseEvent): void {
-    if (view !== "preview" || dragState || linkDrag) return;
+    if (etat.view !== "preview" || etat.dragState || etat.linkDrag) return;
     const cible = e.target instanceof Element
         ? e.target.closest("g[data-label-for], rect[data-id]") : null;
     const id = cible && (cible.getAttribute("data-label-for") || cible.getAttribute("data-id"));
     const visible = id && cible && cible.getAttribute("visibility") !== "hidden" ? id : null;
-    if (visible === survolSousFlux) return;
-    survolSousFlux = visible;
-    if (!visible) { effacerSousFlux(canvas); return; }
-    const dessine = modeleDessine(viewModel(), options, deplies, filtreSousFlux);
-    if (!dessine.nodes.some(n => n.id === visible)) { effacerSousFlux(canvas); return; }
-    peindreSousFlux(canvas, visible, sousFlux(dessine, visible));
+    if (visible === etat.survolSousFlux) return;
+    etat.survolSousFlux = visible;
+    if (!visible) { effacerSousFlux(dom.canvas); return; }
+    const dessine = modeleDessine(viewModel(), etat.options, etat.deplies, etat.filtreSousFlux);
+    if (!dessine.nodes.some(n => n.id === visible)) { effacerSousFlux(dom.canvas); return; }
+    peindreSousFlux(dom.canvas, visible, sousFlux(dessine, visible));
 }
 
 /** ⊕ / ⊖ : bascule un parent, puis redessine en animant. */
 function basculerDepliage(id: string, deplier: boolean): void {
-    if (deplier) deplies.add(id);
-    else deplies.delete(id);
-    animerProchainRendu = true;
+    if (deplier) etat.deplies.add(id);
+    else etat.deplies.delete(id);
+    etat.animerProchainRendu = true;
     render();
     // L'état de l'aperçu EST la vue de présentation : il est rangé avec l'apparence.
     planifierEnregistrementApparence();
 }
 
-/** Les boutons de niveaux : n'apparaissent qu'en aperçu, et s'il y a des niveaux. */
-let niveauxEl: HTMLElement | null = null;
 function majNiveaux(): void {
-    if (!niveauxEl) return;
-    niveauxEl.innerHTML = "";
-    const n = view === "preview" && aDesNiveaux() ? nombreDeNiveaux(viewNodes()) : 0;
-    niveauxEl.hidden = n < 2;
+    if (!dom.niveauxEl) return;
+    dom.niveauxEl.innerHTML = "";
+    const n = etat.view === "preview" && aDesNiveaux() ? nombreDeNiveaux(viewNodes()) : 0;
+    dom.niveauxEl.hidden = n < 2;
     if (n < 2) return;
     const etiquette = document.createElement("span");
     etiquette.className = "niveaux-titre";
     etiquette.textContent = "Niveau";
-    niveauxEl.appendChild(etiquette);
+    dom.niveauxEl.appendChild(etiquette);
     const groupe = document.createElement("div");
     groupe.className = "segmented";
     groupe.setAttribute("role", "group");
     // Un niveau est « actif » quand l'état de dépliage est exactement le sien —
     // après un ⊕ isolé, aucun ne l'est.
     const parents = new Set(viewNodes().map(x => x.parent).filter(Boolean) as string[]);
-    const effectifs = Array.from(deplies).filter(id => parents.has(id));
+    const effectifs = Array.from(etat.deplies).filter(id => parents.has(id));
     for (let k = 1; k <= n; k++) {
         const b = document.createElement("button");
         b.type = "button";
@@ -1149,14 +1069,14 @@ function majNiveaux(): void {
         b.classList.toggle("active",
             voulu.size === effectifs.length && effectifs.every(id => voulu.has(id)));
         b.addEventListener("click", () => {
-            deplies = depliesAuNiveau(viewNodes(), k);
-            animerProchainRendu = true;
+            etat.deplies = depliesAuNiveau(viewNodes(), k);
+            etat.animerProchainRendu = true;
             render();
             planifierEnregistrementApparence();
         });
         groupe.appendChild(b);
     }
-    niveauxEl.appendChild(groupe);
+    dom.niveauxEl.appendChild(groupe);
 }
 
 /* ---- Dévoilement colonne par colonne ----
@@ -1164,8 +1084,6 @@ function majNiveaux(): void {
    l'export HTML) ; le nombre de colonnes montrées, lui, est un état de la
    séance : il repart à deux à chaque entrée dans l'aperçu. */
 
-/** Le témoin du dévoilement dans la barre d'outils, avec ses deux flèches. */
-let devoilementEl: HTMLElement | null = null;
 
 /** Ramène un nombre de colonnes montrées dans [2, total]. */
 function bornerColonnes(n: number, total: number): number {
@@ -1179,14 +1097,14 @@ function bornerColonnes(n: number, total: number): number {
  * rien — au risque, si le modèle était tronqué, de la faire bouger.
  */
 function revelerColonnes(pas: number): void {
-    if (view !== "preview" || !options.devoilement.show) return;
-    const total = Math.max(2, nombreDeColonnes(canvas));
-    const avant = bornerColonnes(colonnesRevelees, total);
+    if (etat.view !== "preview" || !etat.options.devoilement.show) return;
+    const total = Math.max(2, nombreDeColonnes(dom.canvas));
+    const avant = bornerColonnes(etat.colonnesRevelees, total);
     const apres = bornerColonnes(avant + pas, total);
     if (apres === avant) return;
-    colonnesRevelees = apres;
+    etat.colonnesRevelees = apres;
     // Seules les colonnes qui ARRIVENT s'animent ; un retour en arrière est net.
-    appliquerDevoilement(canvas, apres, apres > avant ? avant : undefined);
+    appliquerDevoilement(dom.canvas, apres, apres > avant ? avant : undefined);
     // Les ⊕ / ⊖ ne se posent que sur les nœuds montrés : ils suivent.
     poserCommandesApercu();
     marquerSelectionApercu();
@@ -1196,17 +1114,17 @@ function revelerColonnes(pas: number): void {
 
 /** « Colonnes 2 / 6 », avec ses deux flèches — en aperçu seulement. */
 function majDevoilement(): void {
-    if (!devoilementEl) return;
-    devoilementEl.innerHTML = "";
-    const total = view === "preview" ? nombreDeColonnes(canvas) : 0;
-    const actif = view === "preview" && options.devoilement.show && total > 2;
-    devoilementEl.hidden = !actif;
+    if (!dom.devoilementEl) return;
+    dom.devoilementEl.innerHTML = "";
+    const total = etat.view === "preview" ? nombreDeColonnes(dom.canvas) : 0;
+    const actif = etat.view === "preview" && etat.options.devoilement.show && total > 2;
+    dom.devoilementEl.hidden = !actif;
     if (!actif) return;
-    const montre = bornerColonnes(colonnesRevelees, total);
+    const montre = bornerColonnes(etat.colonnesRevelees, total);
     const titre = document.createElement("span");
     titre.className = "devoilement-titre";
     titre.textContent = `Colonnes ${montre} / ${total}`;
-    devoilementEl.appendChild(titre);
+    dom.devoilementEl.appendChild(titre);
     const groupe = document.createElement("div");
     groupe.className = "segmented";
     groupe.setAttribute("role", "group");
@@ -1223,7 +1141,7 @@ function majDevoilement(): void {
     };
     fleche(-1, "←", "Masquer la dernière colonne (flèche gauche)");
     fleche(1, "→", "Afficher la colonne suivante (flèche droite)");
-    devoilementEl.appendChild(groupe);
+    dom.devoilementEl.appendChild(groupe);
 }
 
 /* ---- Dimension ANNÉE des valeurs de liens ----
@@ -1232,15 +1150,13 @@ function majDevoilement(): void {
    dessine qu'une à la fois. Le sélecteur n'apparaît que s'il y a vraiment
    quelque chose à choisir : deux années ou plus. */
 
-/** Le témoin « Année [2024] » de la barre d'outils, en aperçu seulement. */
-let anneeEl: HTMLElement | null = null;
 let anneeSelect: HTMLSelectElement | null = null;
 /** Signature de la liste affichée : évite de reconstruire les options pour rien. */
 let signatureAnnees = "";
 
 /** Les années que porte le modèle, de la plus ancienne à la plus récente. */
 function anneesCourantes(): string[] {
-    return anneesDistinctes(model.links);
+    return anneesDistinctes(etat.model.links);
 }
 
 /**
@@ -1250,21 +1166,21 @@ function anneesCourantes(): string[] {
 function anneeRetenue(): string {
     const annees = anneesCourantes();
     if (!annees.length) {
-        anneeChoisie = "";
+        etat.anneeChoisie = "";
         return "";
     }
-    if (annees.indexOf(anneeChoisie) < 0) anneeChoisie = anneeParDefaut(annees);
-    return anneeChoisie;
+    if (annees.indexOf(etat.anneeChoisie) < 0) etat.anneeChoisie = anneeParDefaut(annees);
+    return etat.anneeChoisie;
 }
 
 /** Met le sélecteur d'année en accord avec le modèle et la vue. */
 function majAnnee(): void {
-    if (!anneeEl) return;
+    if (!dom.anneeEl) return;
     const annees = anneesCourantes();
     // Le choix n'a de sens que dans l'aperçu, et qu'à partir de deux années :
     // une seule valeur dans la colonne, et il n'y a rien à changer.
-    const actif = view === "preview" && annees.length > 1;
-    anneeEl.hidden = !actif;
+    const actif = etat.view === "preview" && annees.length > 1;
+    dom.anneeEl.hidden = !actif;
     if (!actif || !anneeSelect) return;
     const signature = annees.join("\u0000");
     if (signature !== signatureAnnees) {
@@ -1290,10 +1206,10 @@ function construireAnnee(hote: HTMLElement): void {
     anneeSelect.id = "annee-select";
     anneeSelect.className = "annee-select";
     anneeSelect.addEventListener("change", () => {
-        anneeChoisie = anneeSelect!.value;
+        etat.anneeChoisie = anneeSelect!.value;
         render();
         buildSidebar();
-        setStatus(`Année ${anneeChoisie} — ${anneesCourantes().length} années dans le classeur.`);
+        setStatus(`Année ${etat.anneeChoisie} — ${anneesCourantes().length} années dans le classeur.`);
     });
     hote.append(titre, anneeSelect);
 }
@@ -1308,9 +1224,9 @@ function construireAnnee(hote: HTMLElement): void {
  * système de coordonnées : rien à convertir.
  */
 function marquerSelectionApercu(): void {
-    canvas.querySelectorAll("." + CLASSE_HALO).forEach(el => el.remove());
-    if (view !== "preview" || selection.type !== "node") return;
-    const groupe = etiquetteApercu(selection.id);
+    dom.canvas.querySelectorAll("." + CLASSE_HALO).forEach(el => el.remove());
+    if (etat.view !== "preview" || etat.selection.type !== "node") return;
+    const groupe = etiquetteApercu(etat.selection.id);
     if (!groupe) return;                      // nœud masqué, ou étiquettes éteintes
     const b = groupe.getBBox();
     const halo = document.createElementNS(SVGNS, "rect");
@@ -1326,7 +1242,7 @@ function marquerSelectionApercu(): void {
 
 /** Groupe de l'étiquette d'un nœud dans l'aperçu, s'il est peint. */
 function etiquetteApercu(id: string): SVGGraphicsElement | null {
-    const groupes = canvas.querySelectorAll("g[data-label-for]");
+    const groupes = dom.canvas.querySelectorAll("g[data-label-for]");
     for (let i = 0; i < groupes.length; i++) {
         if (groupes[i].getAttribute("data-label-for") === id) {
             return groupes[i] as SVGGraphicsElement;
@@ -1337,17 +1253,13 @@ function etiquetteApercu(id: string): SVGGraphicsElement | null {
 
 function distinctFilieres(): string[] {
     const set = new Set<string>();
-    model.nodes.forEach(n => set.add(n.filiere || ""));
+    etat.model.nodes.forEach(n => set.add(n.filiere || ""));
     return Array.from(set).sort((a, b) => a.localeCompare(b));
 }
 
 /* Repère de la sélection dans l'aperçu : classe du halo et écart à l'étiquette. */
 const CLASSE_HALO = "apercu-selection";
 const HALO_MARGE = 3;
-
-/* Registres des éléments SVG du mode édition (utilisés par l'animation du drag). */
-let nodeEls = new Map<string, SVGGElement>();
-let linkEls: { link: FlowLink; line: SVGPathElement; hit: SVGPathElement }[] = [];
 
 /**
  * Tracé d'un lien, éventuellement dérouté par les places qu'il s'est réservées
@@ -1434,15 +1346,15 @@ function boutonTriColonne(column: number, label: SVGTextElement): SVGGElement {
 }
 
 function renderEditor(): void {
-    canvas.setAttribute("class", "mode-move");
-    nodeEls = new Map();
-    linkEls = [];
+    dom.canvas.setAttribute("class", "mode-move");
+    dom.nodeEls = new Map();
+    dom.linkEls = [];
 
     // Grille : bandes de colonnes + libellés (derrière tout le reste)
     const maxCol = Math.max(1, ...viewNodes().map(n => n.column));
-    const canvasH = parseFloat(canvas.getAttribute("height") || "0");
+    const canvasH = parseFloat(dom.canvas.getAttribute("height") || "0");
     const gGrid = document.createElementNS(SVGNS, "g");
-    canvas.appendChild(gGrid);
+    dom.canvas.appendChild(gGrid);
     for (let c = 1; c <= maxCol + 1; c++) {
         if (c % 2 === 0) {
             const band = document.createElementNS(SVGNS, "rect");
@@ -1474,7 +1386,7 @@ function renderEditor(): void {
     // (sans quoi la vue est exactement celle d'avant).
     const lanes = couloirs();
     if (lanes.length > 1) {
-        const canvasW = parseFloat(canvas.getAttribute("width") || "0");
+        const canvasW = parseFloat(dom.canvas.getAttribute("width") || "0");
         lanes.forEach(lane => {
             const b = laneBounds.get(lane);
             if (!b) return;
@@ -1503,7 +1415,7 @@ function renderEditor(): void {
 
     // Liens
     const gl = document.createElementNS(SVGNS, "g");
-    canvas.appendChild(gl);
+    dom.canvas.appendChild(gl);
     viewLinks().forEach(l => {
         const s = nodeById(l.source);
         const t = nodeById(l.target);
@@ -1512,7 +1424,7 @@ function renderEditor(): void {
         const d = linkPathD(s.x + NODE_W, s.y + nodeH(s) / 2, t.x, t.y + nodeH(t) / 2, via);
 
         const g = document.createElementNS(SVGNS, "g");
-        g.setAttribute("class", "edit-link" + (selection.id === l.id ? " selected" : ""));
+        g.setAttribute("class", "edit-link" + (etat.selection.id === l.id ? " selected" : ""));
 
         const line = document.createElementNS(SVGNS, "path");
         line.setAttribute("class", "link-line");
@@ -1530,21 +1442,21 @@ function renderEditor(): void {
 
         g.addEventListener("click", e => { e.stopPropagation(); select("link", l.id); });
         gl.appendChild(g);
-        linkEls.push({ link: l, line, hit });
+        dom.linkEls.push({ link: l, line, hit });
     });
 
     dessinerAccolades();
 
     // Nœuds
     const gn = document.createElementNS(SVGNS, "g");
-    canvas.appendChild(gn);
+    dom.canvas.appendChild(gn);
     viewNodes().forEach(n => {
         const g = document.createElementNS(SVGNS, "g");
         g.setAttribute("transform", `translate(${n.x},${n.y})`);
         g.dataset.id = n.id; // repère stable pour les tests et le débogage
         g.dataset.kind = kindOf(n);
         let cls = "edit-node";
-        if (selection.type === "node" && selection.id === n.id) cls += " selected";
+        if (etat.selection.type === "node" && etat.selection.id === n.id) cls += " selected";
         g.setAttribute("class", cls);
 
         const rect = document.createElementNS(SVGNS, "rect");
@@ -1571,7 +1483,7 @@ function renderEditor(): void {
            capitales, elles, ne changent rien à la découpe des lignes — elle se
            compte en signes — ni au nom du nœud, que le double-clic rouvre tel
            qu'il est écrit dans le classeur. */
-        const policeType = policeDuType(options, kindOf(n));
+        const policeType = policeDuType(etat.options, kindOf(n));
         label.style.fontWeight = String(policeType.weight);
         label.style.fontStyle = policeType.italic ? "italic" : "normal";
         // Une ligne par tspan, bloc centré verticalement dans la boîte.
@@ -1590,16 +1502,16 @@ function renderEditor(): void {
         g.addEventListener("click", e => onNodeClick(e, n));
         g.addEventListener("dblclick", e => {
             e.stopPropagation();
-            if (view === "edit") editNodeName(n);
+            if (etat.view === "edit") editNodeName(n);
         });
         gn.appendChild(g);
-        nodeEls.set(n.id, g);
+        dom.nodeEls.set(n.id, g);
     });
 
     // Nœud sélectionné : points de liaison de part et d'autre + bouton « + ».
-    if (selection.type === "node") {
-        const n = nodeById(selection.id);
-        if (n && !hiddenFilieres.has(n.filiere || "")) {
+    if (etat.selection.type === "node") {
+        const n = nodeById(etat.selection.id);
+        if (n && !etat.hiddenFilieres.has(n.filiere || "")) {
             gn.appendChild(linkDot(n, "in"));
             gn.appendChild(linkDot(n, "out"));
             gn.appendChild(plusHandle(n));
@@ -1607,9 +1519,9 @@ function renderEditor(): void {
     }
 
     // Si un tracé de lien est en cours lors d'un rafraîchissement, ré-attache son aperçu
-    if (linkDrag && linkDrag.preview) {
-        canvas.appendChild(linkDrag.preview);
-        if (linkDrag.overId) nodeEls.get(linkDrag.overId)?.classList.add("drop-target");
+    if (etat.linkDrag && etat.linkDrag.preview) {
+        dom.canvas.appendChild(etat.linkDrag.preview);
+        if (etat.linkDrag.overId) dom.nodeEls.get(etat.linkDrag.overId)?.classList.add("drop-target");
     }
 }
 
@@ -1658,15 +1570,15 @@ function pastilleCouleur(n: FlowNode): SVGGElement {
 
 /** Couleur effective d'un nœud : la sienne, ou celle par défaut du diagramme. */
 function couleurDuNoeud(n: FlowNode): string {
-    return n.color || options.nodes.nodeColor;
+    return n.color || etat.options.nodes.nodeColor;
 }
 
 /** Ouvre la palette sur la pastille du nœud, en vue d'édition. */
 function ouvrirCouleurDuNoeud(n: FlowNode): void {
     // Sélectionner reconstruit le canevas : c'est la NOUVELLE pastille qu'il
     // faut ancrer, celle d'où vient le clic vient d'être retirée du document.
-    if (selection.type !== "node" || selection.id !== n.id) select("node", n.id);
-    const ancre = nodeEls.get(n.id)?.querySelector(".node-color-dot");
+    if (etat.selection.type !== "node" || etat.selection.id !== n.id) select("node", n.id);
+    const ancre = dom.nodeEls.get(n.id)?.querySelector(".node-color-dot");
     if (!ancre) return;
     const valeur = couleurDuNoeud(n);
     openColorPopover({
@@ -1774,7 +1686,7 @@ function plusHandle(src: FlowNode): SVGGElement {
 
 /* --------------------------- interactions -------------------------- */
 
-interface DragState {
+export interface DragState {
     id: string;
     dx: number;
     dy: number;
@@ -1794,13 +1706,12 @@ interface DragState {
     /** Le parent du nœud au début du geste (niveaux d'agrégation). */
     parentInitial: string | null;
 }
-let dragState: DragState | null = null;
 
 /* ------------------- création d'un lien par glisser-déposer ------------- */
 
 type LinkDir = "in" | "out";
 
-interface LinkDragState {
+export interface LinkDragState {
     from: FlowNode;
     dir: LinkDir;
     originX: number;
@@ -1808,15 +1719,14 @@ interface LinkDragState {
     overId: string | null;
     preview: SVGPathElement | null;
 }
-let linkDrag: LinkDragState | null = null;
 
 function startLinkDrag(from: FlowNode, dir: LinkDir, originX: number, originY: number): void {
-    if (view !== "edit") return;
+    if (etat.view !== "edit") return;
     const preview = document.createElementNS(SVGNS, "path");
     preview.setAttribute("class", "link-preview");
-    canvas.appendChild(preview);
-    linkDrag = { from, dir, originX, originY, overId: null, preview };
-    canvas.classList.add("linking");
+    dom.canvas.appendChild(preview);
+    etat.linkDrag = { from, dir, originX, originY, overId: null, preview };
+    dom.canvas.classList.add("linking");
     updateLinkPreview(originX, originY);
     setStatus(
         dir === "out"
@@ -1838,27 +1748,27 @@ function nodeAtPoint(x: number, y: number): FlowNode | null {
 
 /** Le lien envisagé est-il traçable (pas de boucle, pas de doublon) ? */
 function linkDragTarget(over: FlowNode | null): FlowNode | null {
-    if (!linkDrag || !over || over.id === linkDrag.from.id) return null;
-    const src = linkDrag.dir === "out" ? linkDrag.from.id : over.id;
-    const dst = linkDrag.dir === "out" ? over.id : linkDrag.from.id;
+    if (!etat.linkDrag || !over || over.id === etat.linkDrag.from.id) return null;
+    const src = etat.linkDrag.dir === "out" ? etat.linkDrag.from.id : over.id;
+    const dst = etat.linkDrag.dir === "out" ? over.id : etat.linkDrag.from.id;
     if (lienExiste(src, dst)) return null;
     return over;
 }
 
 function onLinkDragMove(e: MouseEvent): void {
-    if (!linkDrag) return;
+    if (!etat.linkDrag) return;
     const pt = toCanvas(e);
     const over = linkDragTarget(nodeAtPoint(pt.x, pt.y));
 
-    if ((over ? over.id : null) !== linkDrag.overId) {
-        if (linkDrag.overId) nodeEls.get(linkDrag.overId)?.classList.remove("drop-target");
-        linkDrag.overId = over ? over.id : null;
-        if (over) nodeEls.get(over.id)?.classList.add("drop-target");
+    if ((over ? over.id : null) !== etat.linkDrag.overId) {
+        if (etat.linkDrag.overId) dom.nodeEls.get(etat.linkDrag.overId)?.classList.remove("drop-target");
+        etat.linkDrag.overId = over ? over.id : null;
+        if (over) dom.nodeEls.get(over.id)?.classList.add("drop-target");
     }
     // Aimante l'extrémité sur le bord du nœud survolé.
     if (over) {
         updateLinkPreview(
-            linkDrag.dir === "out" ? over.x : over.x + NODE_W,
+            etat.linkDrag.dir === "out" ? over.x : over.x + NODE_W,
             over.y + nodeH(over) / 2
         );
     } else {
@@ -1867,19 +1777,19 @@ function onLinkDragMove(e: MouseEvent): void {
 }
 
 function updateLinkPreview(x: number, y: number): void {
-    if (!linkDrag || !linkDrag.preview) return;
+    if (!etat.linkDrag || !etat.linkDrag.preview) return;
     // Le tracé va toujours de l'origine vers la destination : la courbe garde
     // le sens de lecture du diagramme, quel que soit le point tiré.
     const d =
-        linkDrag.dir === "out"
-            ? linkPathD(linkDrag.originX, linkDrag.originY, x, y)
-            : linkPathD(x, y, linkDrag.originX, linkDrag.originY);
-    linkDrag.preview.setAttribute("d", d);
+        etat.linkDrag.dir === "out"
+            ? linkPathD(etat.linkDrag.originX, etat.linkDrag.originY, x, y)
+            : linkPathD(x, y, etat.linkDrag.originX, etat.linkDrag.originY);
+    etat.linkDrag.preview.setAttribute("d", d);
 }
 
 function onLinkDragEnd(): void {
-    if (!linkDrag) return;
-    const { from, dir, overId } = linkDrag;
+    if (!etat.linkDrag) return;
+    const { from, dir, overId } = etat.linkDrag;
     endLinkDrag();
     if (!overId) {
         setStatus("Liaison annulée.");
@@ -1890,11 +1800,11 @@ function onLinkDragEnd(): void {
 }
 
 function endLinkDrag(): void {
-    if (!linkDrag) return;
-    if (linkDrag.overId) nodeEls.get(linkDrag.overId)?.classList.remove("drop-target");
-    linkDrag.preview?.remove();
-    linkDrag = null;
-    canvas.classList.remove("linking");
+    if (!etat.linkDrag) return;
+    if (etat.linkDrag.overId) dom.nodeEls.get(etat.linkDrag.overId)?.classList.remove("drop-target");
+    etat.linkDrag.preview?.remove();
+    etat.linkDrag = null;
+    dom.canvas.classList.remove("linking");
     window.removeEventListener("mousemove", onLinkDragMove);
     window.removeEventListener("mouseup", onLinkDragEnd);
 }
@@ -1902,14 +1812,14 @@ function endLinkDrag(): void {
 /* ----------------------- déplacement d'un nœud ------------------------- */
 
 function onNodeMouseDown(e: MouseEvent, n: FlowNode): void {
-    if (view !== "edit") return;
+    if (etat.view !== "edit") return;
     e.preventDefault();
     // Sélection dès l'enfoncement : si un champ du panneau a le focus, sa
     // validation reconstruit le canevas entre le mousedown et le mouseup, et le
     // clic n'atteindrait jamais le nœud (il fallait cliquer deux fois).
-    if (!(selection.type === "node" && selection.id === n.id)) select("node", n.id);
+    if (!(etat.selection.type === "node" && etat.selection.id === n.id)) select("node", n.id);
     const pt = toCanvas(e);
-    dragState = {
+    etat.dragState = {
         id: n.id,
         dx: pt.x - n.x,
         dy: pt.y - n.y,
@@ -1937,8 +1847,8 @@ function currentRank(n: FlowNode): number {
 }
 
 function onDragMove(e: MouseEvent): void {
-    if (!dragState) return;
-    const ds = dragState;
+    if (!etat.dragState) return;
+    const ds = etat.dragState;
     let n = nodeById(ds.id);
     if (!n) return;
     if (!ds.moved) {
@@ -1951,7 +1861,7 @@ function onDragMove(e: MouseEvent): void {
         if (ds.dupliquer) {
             n = dupliquerNoeud(n);
             ds.id = n.id;
-            selection = { type: "node", id: n.id };
+            etat.selection = { type: "node", id: n.id };
             // La copie n'a pas encore d'élément dans le canevas : sans ce
             // rendu, le glisser n'aurait rien à faire suivre à la souris.
             render();
@@ -1966,12 +1876,12 @@ function onDragMove(e: MouseEvent): void {
         viewNodes().forEach(v => ds.disp.set(v.id, { x: v.x, y: v.y }));
         ds.liens = preparerLiensDuDrag();
         // Le nœud saisi passe au premier plan + style « en cours de déplacement »
-        const g = nodeEls.get(n.id);
+        const g = dom.nodeEls.get(n.id);
         if (g) {
             g.classList.add("dragging");
             g.parentElement?.appendChild(g);
         }
-        canvas.classList.add("dragging-active");
+        dom.canvas.classList.add("dragging-active");
         ds.raf = requestAnimationFrame(dragAnimStep);
     }
     // Le nœud saisi suit librement la souris…
@@ -2009,9 +1919,9 @@ interface LienAnime {
  * très maillé, des centaines de parcours du modèle par image.
  */
 function preparerLiensDuDrag(): LienAnime[] {
-    const parId = new Map(model.nodes.map(n => [n.id, n]));
+    const parId = new Map(etat.model.nodes.map(n => [n.id, n]));
     const out: LienAnime[] = [];
-    linkEls.forEach(({ link, line }) => {
+    dom.linkEls.forEach(({ link, line }) => {
         const s = parId.get(link.source);
         const t = parId.get(link.target);
         if (!s || !t) return;
@@ -2034,7 +1944,7 @@ function preparerLiensDuDrag(): LienAnime[] {
  * `render()` final.
  */
 function applyDragFrame(): void {
-    const ds = dragState;
+    const ds = etat.dragState;
     if (!ds || !ds.moved) return;
     const bouges = new Set<string>();
     viewNodes().forEach(v => {
@@ -2059,7 +1969,7 @@ function applyDragFrame(): void {
         }
         if (p.x === x0 && p.y === y0 && !bouges.has(v.id)) return;
         bouges.add(v.id);
-        const g = nodeEls.get(v.id);
+        const g = dom.nodeEls.get(v.id);
         if (g) g.setAttribute("transform", `translate(${p.x},${p.y})`);
     });
     if (!bouges.size) return;
@@ -2075,25 +1985,25 @@ function applyDragFrame(): void {
 }
 
 function dragAnimStep(): void {
-    if (!dragState) return;
+    if (!etat.dragState) return;
     applyDragFrame();
-    dragState.raf = requestAnimationFrame(dragAnimStep);
+    etat.dragState.raf = requestAnimationFrame(dragAnimStep);
 }
 
 function onDragEnd(): void {
-    if (dragState) {
-        cancelAnimationFrame(dragState.raf);
-        canvas.classList.remove("dragging-active");
-        if (dragState.moved) persist();
+    if (etat.dragState) {
+        cancelAnimationFrame(etat.dragState.raf);
+        dom.canvas.classList.remove("dragging-active");
+        if (etat.dragState.moved) persist();
         // Sortir d'un groupe ne se voit qu'à peine : on le dit.
-        const n = nodeById(dragState.id);
-        if (dragState.moved && n && dragState.parentInitial && !n.parent) {
-            const p = nodeById(dragState.parentInitial);
+        const n = nodeById(etat.dragState.id);
+        if (etat.dragState.moved && n && etat.dragState.parentInitial && !n.parent) {
+            const p = nodeById(etat.dragState.parentInitial);
             setStatus(`« ${n.name} » est sorti du groupe « ${p ? p.name : "?"} ».`);
         }
     }
-    const moved = dragState?.moved;
-    dragState = null;
+    const moved = etat.dragState?.moved;
+    etat.dragState = null;
     window.removeEventListener("mousemove", onDragMove);
     window.removeEventListener("mouseup", onDragEnd);
     if (moved) render(); // ré-aimante proprement tout le monde sur la grille
@@ -2101,8 +2011,8 @@ function onDragEnd(): void {
 
 function onNodeClick(e: MouseEvent, n: FlowNode): void {
     e.stopPropagation();
-    if (view !== "edit") return;
-    if (dragState && dragState.moved) return;
+    if (etat.view !== "edit") return;
+    if (etat.dragState && etat.dragState.moved) return;
     select("node", n.id);
 }
 
@@ -2119,28 +2029,28 @@ function onNodeClick(e: MouseEvent, n: FlowNode): void {
  * de refermer la carte du panneau.
  */
 function onApercuClick(e: MouseEvent): void {
-    if (view !== "preview") return;
+    if (etat.view !== "preview") return;
     const commande = commandeCliquee(e.target);
     if (commande) { basculerDepliage(commande.id, commande.deplier); return; }
     const cible = (e.target as Element).closest("g[data-label-for], rect[data-id]");
     const id = cible && (cible.getAttribute("data-label-for") || cible.getAttribute("data-id"));
     if (!id) {
         // Le vide défait tout : la sélection ET le filtre de sous-flux.
-        if (selection.type) { selection = { type: null, id: "" }; buildSidebar(); }
-        if (filtreSousFlux.length) filtrerSousFlux(null);
+        if (etat.selection.type) { etat.selection = { type: null, id: "" }; buildSidebar(); }
+        if (etat.filtreSousFlux.length) filtrerSousFlux(null);
         else marquerSelectionApercu();
         return;
     }
     // Un nœud du dessin qui n'est pas dans le modèle (« (non détaillé) » d'un
     // groupe, escale) se filtre mais ne se sélectionne pas : il n'a pas de carte.
-    if (nodeById(id)) { selection = { type: "node", id }; buildSidebar(); }
+    if (nodeById(id)) { etat.selection = { type: "node", id }; buildSidebar(); }
     // Le clic filtre sur le sous-flux que le survol montrait : le dessin est
     // refait, donc le repère de sélection suit (render → marquerSelectionApercu).
     filtrerSousFlux(id);
 }
 
 function onCanvasDblClick(e: MouseEvent): void {
-    if (view !== "edit") return;
+    if (etat.view !== "edit") return;
     if ((e.target as Element).tagName !== "svg") return;
     const pt = toCanvas(e);
     const column = Math.max(1, Math.round((pt.x - GRID_X) / COL_W) + 1);
@@ -2154,7 +2064,7 @@ function onGlobalKey(e: KeyboardEvent): void {
        cocher du panneau garde le focus après le clic, et l'aperçu doit rester
        pilotable sans avoir à cliquer dans le vide. On écarte en revanche les
        champs où les flèches déplacent un curseur ou changent une valeur. */
-    if (view === "preview" && options.devoilement.show
+    if (etat.view === "preview" && etat.options.devoilement.show
         && (e.key === "ArrowLeft" || e.key === "ArrowRight")
         && !texteEnSaisie() && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
@@ -2174,8 +2084,8 @@ function onGlobalKey(e: KeyboardEvent): void {
         return;
     }
     // Ctrl+G : groupe autour du nœud sélectionné ; Ctrl+Maj+G : le dégrouper.
-    if (meta && key === "g" && view === "edit" && selection.type === "node") {
-        const n = nodeById(selection.id);
+    if (meta && key === "g" && etat.view === "edit" && etat.selection.type === "node") {
+        const n = nodeById(etat.selection.id);
         if (n) {
             e.preventDefault();
             if (e.shiftKey) degrouper(n);
@@ -2189,17 +2099,17 @@ function onGlobalKey(e: KeyboardEvent): void {
         return;
     }
     if (e.key === "Delete" || e.key === "Backspace") {
-        if (selection.type) {
+        if (etat.selection.type) {
             e.preventDefault();
             deleteSelected();
         }
         return;
     }
     if (e.key === "Escape") {
-        if (linkDrag) {
+        if (etat.linkDrag) {
             endLinkDrag();
             setStatus("Liaison annulée.");
-        } else if (view === "preview" && filtreSousFlux.length) {
+        } else if (etat.view === "preview" && etat.filtreSousFlux.length) {
             filtrerSousFlux(null);
         }
     }
@@ -2236,8 +2146,8 @@ function texteEnSaisie(): boolean {
 /* ------------------------------ historique ------------------------- */
 
 function snapshot(): void {
-    dirtySinceSync = true; // une modification structurelle est en cours
-    const s = JSON.stringify(model);
+    etat.dirtySinceSync = true; // une modification structurelle est en cours
+    const s = JSON.stringify(etat.model);
     if (undoStack[undoStack.length - 1] === s) return; // évite les doublons
     undoStack.push(s);
     if (undoStack.length > 200) undoStack.shift();
@@ -2245,8 +2155,8 @@ function snapshot(): void {
 }
 
 function restore(json: string): void {
-    model = JSON.parse(json);
-    if (!selectionValid()) selection = { type: null, id: "" };
+    etat.model = JSON.parse(json);
+    if (!selectionValid()) etat.selection = { type: null, id: "" };
     render();
     buildSidebar();
     persist();
@@ -2254,19 +2164,19 @@ function restore(json: string): void {
 
 function undo(): void {
     if (!undoStack.length) return;
-    redoStack.push(JSON.stringify(model));
+    redoStack.push(JSON.stringify(etat.model));
     restore(undoStack.pop() as string);
 }
 
 function redo(): void {
     if (!redoStack.length) return;
-    undoStack.push(JSON.stringify(model));
+    undoStack.push(JSON.stringify(etat.model));
     restore(redoStack.pop() as string);
 }
 
 function selectionValid(): boolean {
-    if (selection.type === "node") return model.nodes.some(n => n.id === selection.id);
-    if (selection.type === "link") return model.links.some(l => l.id === selection.id);
+    if (etat.selection.type === "node") return etat.model.nodes.some(n => n.id === etat.selection.id);
+    if (etat.selection.type === "link") return etat.model.links.some(l => l.id === etat.selection.id);
     return false;
 }
 
@@ -2292,7 +2202,7 @@ function addLinkedNode(src: FlowNode): void {
         x: 0,
         y: 0
     };
-    model.nodes.push(n);
+    etat.model.nodes.push(n);
     moveNodeToCell(n, column, n.lane, Number.MAX_SAFE_INTEGER);
     const annee = anneeRetenue();
     const lien: FlowLink = {
@@ -2303,8 +2213,8 @@ function addLinkedNode(src: FlowNode): void {
         unit: ""
     };
     if (annee) lien.annee = annee;
-    model.links.push(lien);
-    selection = { type: "node", id: n.id };
+    etat.model.links.push(lien);
+    etat.selection = { type: "node", id: n.id };
     render();
     buildSidebar();
     persist();
@@ -2326,13 +2236,13 @@ function addLinkedNode(src: FlowNode): void {
  */
 function dupliquerNoeud(src: FlowNode): FlowNode {
     const copie: FlowNode = { ...src, id: newId("n") };
-    model.nodes.push(copie);
+    etat.model.nodes.push(copie);
     moveNodeToCell(copie, src.column, laneOf(src), currentRank(src) + 1);
     // La liste des liens à recopier est figée AVANT d'écrire dans `model.links` :
     // parcourir le tableau qu'on est en train d'allonger recopierait les copies.
-    const aRecopier = model.links.filter(l => l.source === src.id || l.target === src.id);
+    const aRecopier = etat.model.links.filter(l => l.source === src.id || l.target === src.id);
     aRecopier.forEach(l => {
-        model.links.push({
+        etat.model.links.push({
             ...l,
             id: newId("l"),
             source: l.source === src.id ? copie.id : l.source,
@@ -2345,7 +2255,7 @@ function dupliquerNoeud(src: FlowNode): FlowNode {
 /* ---------------------- édition inline du nom ---------------------- */
 
 function editNodeName(n: FlowNode): void {
-    const wrap = canvas.parentElement as HTMLElement;
+    const wrap = dom.canvas.parentElement as HTMLElement;
     const input = document.createElement("input");
     input.type = "text";
     input.value = n.name;
@@ -2373,7 +2283,7 @@ function editNodeName(n: FlowNode): void {
             persist();
         }
         input.remove();
-        canvas.focus();
+        dom.canvas.focus();
     };
     input.addEventListener("keydown", e => {
         e.stopPropagation();
@@ -2393,7 +2303,7 @@ function editNodeName(n: FlowNode): void {
  * couloir est une donnée d'apparence : il vit dans le projet, pas dans Excel.
  */
 function editLaneTitle(lane: number): void {
-    const wrap = canvas.parentElement as HTMLElement;
+    const wrap = dom.canvas.parentElement as HTMLElement;
     const b = laneBounds.get(lane);
     const current = laneTitle(lane);
     const input = document.createElement("input");
@@ -2422,7 +2332,7 @@ function editLaneTitle(lane: number): void {
             persist();
         }
         input.remove();
-        canvas.focus();
+        dom.canvas.focus();
     };
     input.addEventListener("keydown", e => {
         e.stopPropagation();
@@ -2440,13 +2350,13 @@ function svgTitle(text: string): SVGTitleElement {
 
 /** Intitulé affiché d'une colonne : le 1er titre non vide de ses nœuds. */
 function columnTitle(column: number, sauf?: FlowNode): string {
-    const n = model.nodes.find(x => x.column === column && x !== sauf && !!x.title);
+    const n = etat.model.nodes.find(x => x.column === column && x !== sauf && !!x.title);
     return n ? n.title : "";
 }
 
 /** Applique un intitulé à TOUS les nœuds d'une colonne. */
 function setColumnTitle(column: number, titre: string): void {
-    model.nodes.forEach(n => {
+    etat.model.nodes.forEach(n => {
         if (n.column === column) n.title = titre;
     });
 }
@@ -2457,7 +2367,7 @@ function setColumnTitle(column: number, titre: string): void {
  * TOUS les nœuds de la colonne — y compris ceux d'une filière masquée.
  */
 function editColumnTitle(column: number): void {
-    const wrap = canvas.parentElement as HTMLElement;
+    const wrap = dom.canvas.parentElement as HTMLElement;
     const current = columnTitle(column);
     const input = document.createElement("input");
     input.type = "text";
@@ -2486,7 +2396,7 @@ function editColumnTitle(column: number): void {
             persist();
         }
         input.remove();
-        canvas.focus();
+        dom.canvas.focus();
     };
     input.addEventListener("keydown", e => {
         e.stopPropagation();
@@ -2503,7 +2413,7 @@ function editColumnTitle(column: number): void {
  * l'aperçu : un tri par valeur qui ignorerait l'inconnue résolue rangerait la
  * colonne autrement que ce qu'on voit.
  */
-function valeurNoeud(id: string, liens: FlowLink[] = model.links): number {
+function valeurNoeud(id: string, liens: FlowLink[] = etat.model.links): number {
     let entree = 0, sortie = 0;
     liens.forEach(l => {
         const v = l.value > 0 ? l.value : 0;
@@ -2523,7 +2433,7 @@ function valeurNoeud(id: string, liens: FlowLink[] = model.links): number {
  */
 function trierColonneParValeur(column: number): void {
     const cellules = new Map<number, FlowNode[]>();
-    model.nodes.forEach(n => {
+    etat.model.nodes.forEach(n => {
         if (n.column !== column) return;
         const l = laneOf(n);
         if (!cellules.has(l)) cellules.set(l, []);
@@ -2535,9 +2445,9 @@ function trierColonneParValeur(column: number): void {
     // inconnues déduites comprises, seulement si le réglage d'équilibrage est
     // actif. Toutes les filières comptent — une filière masquée garde ses flux
     // dans le total de sa colonne, c'est ce qui rend le rang stable.
-    const liensAnnee = liensPourAnnee(model.links, anneeRetenue());
-    const liens = options.links.deduireInconnues !== false
-        ? resoudreEquilibrage({ nodes: model.nodes, links: liensAnnee }).model.links
+    const liensAnnee = liensPourAnnee(etat.model.links, anneeRetenue());
+    const liens = etat.options.links.deduireInconnues !== false
+        ? resoudreEquilibrage({ nodes: etat.model.nodes, links: liensAnnee }).model.links
         : liensAnnee;
     cellules.forEach(liste => {
         liste.forEach(n => valeurs.set(n.id, valeurNoeud(n.id, liens)));
@@ -2565,7 +2475,7 @@ function trierColonneParValeur(column: number): void {
 }
 
 function toCanvas(e: MouseEvent): { x: number; y: number } {
-    const r = canvas.getBoundingClientRect();
+    const r = dom.canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 
@@ -2587,7 +2497,7 @@ function repereDuControle(el: Element): string | null {
         ? (carte.querySelector("summary, h3")?.textContent || "").trim()
         : "";
     const intitule = (champ.querySelector("span")?.textContent || "").trim();
-    const parents = carte ? carte.querySelectorAll(".field") : sidebar.querySelectorAll(".field");
+    const parents = carte ? carte.querySelectorAll(".field") : dom.sidebar.querySelectorAll(".field");
     const memes = Array.prototype.slice.call(parents).filter(
         (f: Element) => (f.querySelector("span")?.textContent || "").trim() === intitule
     );
@@ -2596,7 +2506,7 @@ function repereDuControle(el: Element): string | null {
 
 /** Le contrôle que désigne un repère, dans le panneau tel qu'il est maintenant. */
 function controleDuRepere(repere: string): HTMLElement | null {
-    const el = Array.prototype.slice.call(sidebar.querySelectorAll(".field"))
+    const el = Array.prototype.slice.call(dom.sidebar.querySelectorAll(".field"))
         .map((f: Element) => f.querySelector("input, select, textarea"))
         .find((c: Element | null) => c && repereDuControle(c) === repere);
     return (el as HTMLElement) || null;
@@ -2625,11 +2535,11 @@ function controleDuRepere(repere: string): HTMLElement | null {
  * emboîtés se décalent vers la droite.
  */
 function dessinerAccolades(): void {
-    const h = hierarchie(model.nodes);
+    const h = hierarchie(etat.model.nodes);
     if (!h.parents.size) return;
     const g = document.createElementNS(SVGNS, "g");
     g.setAttribute("class", "accolades-groupes");
-    canvas.appendChild(g);
+    dom.canvas.appendChild(g);
     viewNodes().forEach(p => {
         const enfants = (h.enfants.get(p.id) || []).map(id => nodeById(id))
             .filter(v => v && isVisibleNode(v)) as FlowNode[];
@@ -2657,10 +2567,10 @@ function dessinerAccolades(): void {
  */
 function panneauNiveaux(s: HTMLElement, n: FlowNode): void {
     s.appendChild(subhead("Niveaux d'agrégation"));
-    const h = hierarchie(model.nodes);
+    const h = hierarchie(etat.model.nodes);
     const desc = descendantsDe(n.id);
     // Un parent possible : même filière, même cellule (cas A), pas un descendant.
-    const candidats = model.nodes.filter(x => x !== n && !desc.has(x.id)
+    const candidats = etat.model.nodes.filter(x => x !== n && !desc.has(x.id)
         && (x.filiere || "") === (n.filiere || "")
         && x.column === n.column && laneOf(x) === laneOf(n));
     const retrait = (x: FlowNode) => "\u2003".repeat(h.profondeur(x.id));
@@ -2719,7 +2629,7 @@ function panneauNiveaux(s: HTMLElement, n: FlowNode): void {
     voir.className = "linklike";
     voir.textContent = "Voir le détail dans l'aperçu";
     voir.addEventListener("click", () => {
-        h.ascendants(n.id).forEach(id => deplies.add(id));
+        h.ascendants(n.id).forEach(id => etat.deplies.add(id));
         planifierEnregistrementApparence();
         setView("preview");
     });
@@ -2740,10 +2650,10 @@ function bilanDuGroupe(n: FlowNode): {
     entrees: number; sorties: number; entreesNonDetaillees: number;
     sortiesNonDetaillees: number; unite: string; incoherences: string[];
 } {
-    const h = hierarchie(model.nodes);
+    const h = hierarchie(etat.model.nodes);
     const ascendants = h.ascendants(n.id).slice(1);
-    const replie = projeter(model, new Set(ascendants));
-    const deplie = projeter(model, new Set([...ascendants, n.id]));
+    const replie = projeter(etat.model, new Set(ascendants));
+    const deplie = projeter(etat.model, new Set([...ascendants, n.id]));
     const reste = PREFIXE_RESTE + n.id;
     const somme = (liens: { source: string; target: string; value: number }[],
                    garder: (l: { source: string; target: string }) => boolean) =>
@@ -2778,16 +2688,16 @@ function creerGroupe(n: FlowNode): void {
         order: n.order - 0.5, lane: laneOf(n), kind: kindOf(n), filiere: n.filiere || "",
         color: n.color, parent: n.parent || null, x: 0, y: 0
     };
-    model.nodes.push(g);
+    etat.model.nodes.push(g);
     n.parent = g.id;
     renumeroterEnPlan();
-    selection = { type: "node", id: g.id };
+    etat.selection = { type: "node", id: g.id };
     render();
     buildSidebar();
     persist();
     setStatus(`Groupe créé autour de « ${n.name} ». Renomme-le, puis range d'autres nœuds `
         + `de la colonne dedans (« Regroupé dans »).`);
-    if (view === "edit") editNodeName(g);
+    if (etat.view === "edit") editNodeName(g);
 }
 
 /** Un enfant neuf, au bout du groupe. Toujours un produit, sans couleur propre. */
@@ -2798,22 +2708,22 @@ function ajouterSousNoeud(p: FlowNode): void {
         order: Number.MAX_SAFE_INTEGER, lane: laneOf(p), kind: "produit",
         filiere: p.filiere || "", color: null, parent: p.id, x: 0, y: 0
     };
-    model.nodes.push(c);
+    etat.model.nodes.push(c);
     renumeroterEnPlan();
-    selection = { type: "node", id: c.id };
+    etat.selection = { type: "node", id: c.id };
     render();
     buildSidebar();
     persist();
-    if (view === "edit") editNodeName(c);
+    if (etat.view === "edit") editNodeName(c);
 }
 
 /** Dégroupe : les enfants remontent d'un niveau, le parent reste avec ses flux. */
 function degrouper(p: FlowNode): void {
-    const enfants = model.nodes.filter(x => x.parent === p.id);
+    const enfants = etat.model.nodes.filter(x => x.parent === p.id);
     if (!enfants.length) return;
     snapshot();
     enfants.forEach(x => (x.parent = p.parent || null));
-    deplies.delete(p.id);
+    etat.deplies.delete(p.id);
     renumeroterEnPlan();
     render();
     buildSidebar();
@@ -2823,38 +2733,38 @@ function degrouper(p: FlowNode): void {
 }
 
 function buildSidebar(): void {
-    const defilement = sidebar.scrollTop;
+    const defilement = dom.sidebar.scrollTop;
     const actif = document.activeElement;
-    const repere = actif && sidebar.contains(actif) ? repereDuControle(actif) : null;
+    const repere = actif && dom.sidebar.contains(actif) ? repereDuControle(actif) : null;
     const curseur = saisieEnCours(actif)
         ? { debut: (actif as HTMLInputElement).selectionStart,
             fin: (actif as HTMLInputElement).selectionEnd }
         : null;
-    sidebar.innerHTML = "";
+    dom.sidebar.innerHTML = "";
 
     // L'équilibrage sert deux fois : le bilan des inconnues, et la valeur
     // déduite du lien sélectionné. On le calcule une fois pour ce panneau ; le
     // réglage « Déduire les valeurs inconnues » décide si l'on s'en sert.
     // Il porte sur la vue (filières affichées, année choisie) : un bilan qui
     // mélangerait les années ne voudrait rien dire.
-    const deduireInconnues = options.links.deduireInconnues !== false;
+    const deduireInconnues = etat.options.links.deduireInconnues !== false;
     const equilibrage = resoudreEquilibrage(viewModel());
 
     const ap = buildAlertePanel();
-    if (ap) sidebar.appendChild(ap);
+    if (ap) dom.sidebar.appendChild(ap);
 
     const eq = buildEquilibragePanel(equilibrage, deduireInconnues);
-    if (eq) sidebar.appendChild(eq);
+    if (eq) dom.sidebar.appendChild(eq);
 
     const ep = buildExcelPanel();
-    if (ep) sidebar.appendChild(ep);
+    if (ep) dom.sidebar.appendChild(ep);
 
     const fp = buildFilierePanel();
-    if (fp) sidebar.appendChild(fp);
+    if (fp) dom.sidebar.appendChild(fp);
 
     // Section élément sélectionné
-    if (selection.type === "node") {
-        const n = nodeById(selection.id);
+    if (etat.selection.type === "node") {
+        const n = nodeById(etat.selection.id);
         if (n) {
             const s = section("Nœud sélectionné");
             s.appendChild(textField("Nom", n.name, v => { n.name = v; render(); persist(); }));
@@ -2921,17 +2831,17 @@ function buildSidebar(): void {
             s.appendChild(divider());
             s.appendChild(dangerBtn("Supprimer le nœud", deleteSelected));
             attachSnapshotOnFocus(s);
-            sidebar.appendChild(s);
+            dom.sidebar.appendChild(s);
         }
-    } else if (selection.type === "link") {
-        const l = model.links.find(x => x.id === selection.id);
+    } else if (etat.selection.type === "link") {
+        const l = etat.model.links.find(x => x.id === etat.selection.id);
         if (l) {
             const s = section("Lien sélectionné");
             const src = nodeById(l.source)?.name ?? "?";
             const tgt = nodeById(l.target)?.name ?? "?";
             s.appendChild(readonly("Flux", `${src} → ${tgt}`));
             if (anneeDeLien(l)) s.appendChild(readonly("Année", anneeDeLien(l)));
-            if (excelPath) {
+            if (etat.excelPath) {
                 const resolu = equilibrage.model.links.find(x => x.id === l.id);
                 const unite = l.unit ? " " + l.unit : "";
                 if (l.inconnue && !deduireInconnues) {
@@ -2976,7 +2886,7 @@ function buildSidebar(): void {
                     v => { l.bio = Math.min(1, Math.max(0, v / 100)); render(); persist(); }));
             }
             s.appendChild(divider());
-            const srcColor = nodeById(l.source)?.color || options.nodes.nodeColor;
+            const srcColor = nodeById(l.source)?.color || etat.options.nodes.nodeColor;
             s.appendChild(colorField(
                 "Couleur du lien",
                 l.colorOverride || srcColor,
@@ -2997,7 +2907,7 @@ function buildSidebar(): void {
             s.appendChild(divider());
             s.appendChild(dangerBtn("Supprimer le lien", deleteSelected));
             attachSnapshotOnFocus(s);
-            sidebar.appendChild(s);
+            dom.sidebar.appendChild(s);
         }
     } else {
         const s = section("Sélection");
@@ -3005,11 +2915,11 @@ function buildSidebar(): void {
         p.className = "hint";
         p.textContent = "Sélectionne un nœud ou un lien pour éditer ses propriétés.";
         s.appendChild(p);
-        sidebar.appendChild(s);
+        dom.sidebar.appendChild(s);
     }
 
     // Section apparence globale
-    sidebar.appendChild(buildAppearance());
+    dom.sidebar.appendChild(buildAppearance());
 
     // Le focus d'abord, le défilement ensuite : `focus()` défile de lui-même
     // pour amener le champ en vue, et défairait la position qu'on vient de poser.
@@ -3026,7 +2936,7 @@ function buildSidebar(): void {
             }
         }
     }
-    sidebar.scrollTop = defilement;
+    dom.sidebar.scrollTop = defilement;
 }
 
 /** Un champ où un curseur de texte a un sens (et donc une position à garder). */
@@ -3042,9 +2952,9 @@ function buildFilierePanel(): HTMLElement | null {
     const s = section("Filières affichées");
     fils.forEach(f => {
         const label = f === "" ? "(sans filière)" : f;
-        s.appendChild(checkField(label, !hiddenFilieres.has(f), v => {
-            if (v) hiddenFilieres.delete(f);
-            else hiddenFilieres.add(f);
+        s.appendChild(checkField(label, !etat.hiddenFilieres.has(f), v => {
+            if (v) etat.hiddenFilieres.delete(f);
+            else etat.hiddenFilieres.add(f);
             render();
             // Le panneau se refait : « Cadre du graphique » porte les dimensions de
             // la combinaison de filières AFFICHÉES, qui vient de changer. Sans
@@ -3059,7 +2969,7 @@ function buildFilierePanel(): HTMLElement | null {
     all.className = "linklike";
     all.textContent = "Tout afficher";
     all.addEventListener("click", () => {
-        hiddenFilieres.clear();
+        etat.hiddenFilieres.clear();
         render();
         buildSidebar();
         persist();
@@ -3068,7 +2978,7 @@ function buildFilierePanel(): HTMLElement | null {
     none.className = "linklike";
     none.textContent = "Tout masquer";
     none.addEventListener("click", () => {
-        hiddenFilieres = new Set(fils);
+        etat.hiddenFilieres = new Set(fils);
         render();
         buildSidebar();
         persist();
@@ -3108,7 +3018,7 @@ function signalerRemplissage(r: Remplissage | undefined): void {
     buildSidebar();
     // La seule reconstruction qui doit défaire le défilement : l'alerte se pose
     // en haut du panneau, la garder hors champ reviendrait à ne pas l'afficher.
-    sidebar.scrollTop = 0;
+    dom.sidebar.scrollTop = 0;
 }
 
 function buildAlertePanel(): HTMLElement | null {
@@ -3218,7 +3128,7 @@ function buildEquilibragePanel(
         + "entrées = sorties et l'écrit en italique ; une valeur déduite peut "
         + "débloquer le nœud suivant, et ainsi de suite. Le classeur garde ses cases vides."
     ));
-    if (!options.linkValueLabels.show) {
+    if (!etat.options.linkValueLabels.show) {
         s.appendChild(hint(
             "Les valeurs des liens ne sont pas affichées : coche « Liens ▸ Valeurs "
             + "des liens ▸ Afficher » pour lire les valeurs déduites dans l'aperçu."
@@ -3318,7 +3228,7 @@ function buildExcelPanel(): HTMLElement | null {
         "Remplacer le diagramme par le contenu des tableaux du classeur",
         () => { pullExcel(true); }
     ));
-    if (dirtySinceSync) {
+    if (etat.dirtySinceSync) {
         const warn = document.createElement("p");
         warn.className = "hint warn";
         warn.textContent = "Modifications non encore écrites dans le classeur.";
@@ -3476,14 +3386,14 @@ function buildAppearance(): DocumentFragment {
    Une seule carte, dans l'ordre où on la lit : la boîte, puis le nom. */
 function carteNoeuds(rr: () => void): HTMLElement {
     const b = card("Nœuds", false);
-    b.appendChild(colorField("Couleur par défaut", options.nodes.nodeColor,
-        v => { options.nodes.nodeColor = v; rr(); }));
-    b.appendChild(numberField("Largeur des nœuds", options.nodes.nodeWidth,
-        v => { options.nodes.nodeWidth = v; rr(); }));
-    b.appendChild(rangeField("Espacement vertical", options.nodes.nodePadding, 0, 60,
-        v => { options.nodes.nodePadding = v; rr(); }));
+    b.appendChild(colorField("Couleur par défaut", etat.options.nodes.nodeColor,
+        v => { etat.options.nodes.nodeColor = v; rr(); }));
+    b.appendChild(numberField("Largeur des nœuds", etat.options.nodes.nodeWidth,
+        v => { etat.options.nodes.nodeWidth = v; rr(); }));
+    b.appendChild(rangeField("Espacement vertical", etat.options.nodes.nodePadding, 0, 60,
+        v => { etat.options.nodes.nodePadding = v; rr(); }));
 
-    const nl = options.nodeLabels;
+    const nl = etat.options.nodeLabels;
     b.appendChild(divider());
     b.appendChild(checkField("Afficher l'étiquette", nl.show, v => { nl.show = v; rr(); }));
     // La note et la case « couleur du nœud » dépendent de la position : le
@@ -3505,7 +3415,7 @@ function carteNoeuds(rr: () => void): HTMLElement {
     }
     /* La case ne vaut que pour les étiquettes posées dehors : elle n'apparaît
        que si l'un des types au moins les y met (réglage général ou propre). */
-    if (NODE_KINDS.some(([k]) => positionDuType(options, k) === "exterieur")) {
+    if (NODE_KINDS.some(([k]) => positionDuType(etat.options, k) === "exterieur")) {
         b.appendChild(checkField("Étiquettes extérieures de la couleur du nœud", nl.couleurDuNoeud,
             v => { nl.couleurDuNoeud = v; rr(); }));
     }
@@ -3540,7 +3450,7 @@ function carteNoeuds(rr: () => void): HTMLElement {
  * ne reste pas à l'écran — d'où les reconstructions du panneau.
  */
 function champsValeurNoeud(b: HTMLElement, rr: () => void): void {
-    const fv = options.nodeLabels.valeur;
+    const fv = etat.options.nodeLabels.valeur;
     b.appendChild(selectField("Valeur affichée", fv.contenu,
         CONTENUS_VALEUR_NOEUD as [string, string][],
         x => { fv.contenu = x as ContenuValeurNoeud; rr(); buildSidebar(); }));
@@ -3573,7 +3483,7 @@ function champsValeurNoeud(b: HTMLElement, rr: () => void): void {
    « Contour »…), impossibles à distinguer — pour l'utilisatrice comme pour
    les tests. Chaque type a donc sa carte, repliable indépendamment. */
 function carteTypeDeNoeud(kind: NodeKind, rr: () => void): HTMLElement {
-    const t = options.nodeTypes[kind];
+    const t = etat.options.nodeTypes[kind];
     const b = card(TITRES_TYPES[kind], false);
     b.appendChild(hint(
         kind === "produit"
@@ -3588,7 +3498,7 @@ function carteTypeDeNoeud(kind: NodeKind, rr: () => void): HTMLElement {
     ));
 
     b.appendChild(checkField("Largeur propre à ce type", t.width !== null, v => {
-        t.width = v ? options.nodes.nodeWidth : null;
+        t.width = v ? etat.options.nodes.nodeWidth : null;
         rr();
         buildSidebar();
     }));
@@ -3605,7 +3515,7 @@ function carteTypeDeNoeud(kind: NodeKind, rr: () => void): HTMLElement {
     b.appendChild(checkField("Police propre à ce type", t.font !== null, v => {
         // On part de la police EFFECTIVE du type : cocher la case ne change
         // rien à l'écran, elle ne fait qu'ouvrir les réglages.
-        t.font = v ? policeDuType(options, kind) : null;
+        t.font = v ? policeDuType(etat.options, kind) : null;
         rr();
         buildSidebar();
     }));
@@ -3616,7 +3526,7 @@ function carteTypeDeNoeud(kind: NodeKind, rr: () => void): HTMLElement {
     b.appendChild(divider());
     b.appendChild(checkField("Position d'étiquette propre à ce type", t.position !== null, v => {
         // On part de la position EFFECTIVE : cocher n'change rien à l'écran.
-        t.position = v ? positionDuType(options, kind) : null;
+        t.position = v ? positionDuType(etat.options, kind) : null;
         rr();
         buildSidebar();
     }));
@@ -3670,28 +3580,28 @@ function carteTypeDeNoeud(kind: NodeKind, rr: () => void): HTMLElement {
    nommé — c'est ainsi qu'on le cherchait quand il faisait carte à part. */
 function carteLiens(rr: () => void): HTMLElement {
     const b = card("Liens", false);
-    b.appendChild(colorField("Couleur par défaut", options.links.defaultColor,
-        v => { options.links.defaultColor = v; rr(); }));
-    b.appendChild(checkField("Dégradé départ → arrivée", options.links.useGradient,
-        v => { options.links.useGradient = v; rr(); }));
-    b.appendChild(rangeField("Opacité (%)", options.links.opacity, 0, 100,
-        v => { options.links.opacity = v; rr(); }));
-    b.appendChild(selectField("Type de courbe", options.links.curveType,
+    b.appendChild(colorField("Couleur par défaut", etat.options.links.defaultColor,
+        v => { etat.options.links.defaultColor = v; rr(); }));
+    b.appendChild(checkField("Dégradé départ → arrivée", etat.options.links.useGradient,
+        v => { etat.options.links.useGradient = v; rr(); }));
+    b.appendChild(rangeField("Opacité (%)", etat.options.links.opacity, 0, 100,
+        v => { etat.options.links.opacity = v; rr(); }));
+    b.appendChild(selectField("Type de courbe", etat.options.links.curveType,
         [["courbe", "Courbe"], ["droite", "Ligne droite"], ["marches", "Marches"]],
-        v => { options.links.curveType = v as any; rr(); }));
-    b.appendChild(rangeField("Courbure", options.links.curvature, 0, 100,
-        v => { options.links.curvature = v; rr(); }));
-    b.appendChild(selectField("Colonnes sautées", options.links.traversee,
+        v => { etat.options.links.curveType = v as any; rr(); }));
+    b.appendChild(rangeField("Courbure", etat.options.links.curvature, 0, 100,
+        v => { etat.options.links.curvature = v; rr(); }));
+    b.appendChild(selectField("Colonnes sautées", etat.options.links.traversee,
         [["passage", "Réserver un passage"], ["direct", "Tracer tout droit"]],
-        v => { options.links.traversee = v as any; rr(); }));
-    if (options.links.traversee !== "direct") {
+        v => { etat.options.links.traversee = v as any; rr(); }));
+    if (etat.options.links.traversee !== "direct") {
         b.appendChild(hint(
             "Un lien qui saute une colonne (de la 1 à la 3) s'y réserve une place : "
             + "il se faufile entre les nœuds traversés au lieu de passer dessus."
         ));
     }
     /* Flèches : le bout du ruban se referme en pointe vers le nœud d'arrivée. */
-    const fl = options.links.fleches;
+    const fl = etat.options.links.fleches;
     b.appendChild(checkField("Flèches au bout des liens", fl.show,
         v => { fl.show = v; rr(); buildSidebar(); }));
     if (fl.show) {
@@ -3706,16 +3616,16 @@ function carteLiens(rr: () => void): HTMLElement {
             + "donc davantage. L'écart est le trait blanc qui la sépare du nœud."
         ));
     }
-    b.appendChild(checkField("Bordure", options.links.showBorder,
-        v => { options.links.showBorder = v; rr(); }));
-    b.appendChild(colorField("Couleur de bordure", options.links.borderColor,
-        v => { options.links.borderColor = v; rr(); }));
-    b.appendChild(numberField("Épaisseur de bordure", options.links.borderWidth,
-        v => { options.links.borderWidth = v; rr(); }));
-    b.appendChild(checkField("Part bio / durable", options.links.bio.show,
-        v => { options.links.bio.show = v; rr(); }));
-    b.appendChild(colorField("Couleur du bio / durable", options.links.bio.color,
-        v => { options.links.bio.color = v; rr(); }));
+    b.appendChild(checkField("Bordure", etat.options.links.showBorder,
+        v => { etat.options.links.showBorder = v; rr(); }));
+    b.appendChild(colorField("Couleur de bordure", etat.options.links.borderColor,
+        v => { etat.options.links.borderColor = v; rr(); }));
+    b.appendChild(numberField("Épaisseur de bordure", etat.options.links.borderWidth,
+        v => { etat.options.links.borderWidth = v; rr(); }));
+    b.appendChild(checkField("Part bio / durable", etat.options.links.bio.show,
+        v => { etat.options.links.bio.show = v; rr(); }));
+    b.appendChild(colorField("Couleur du bio / durable", etat.options.links.bio.color,
+        v => { etat.options.links.bio.color = v; rr(); }));
     b.appendChild(hint(
         "Un bandeau recouvre la part bio de chaque ruban, depuis son bord "
         + "supérieur. Elle se saisit dans le classeur, colonne « Part bio / "
@@ -3724,14 +3634,14 @@ function carteLiens(rr: () => void): HTMLElement {
 
     b.appendChild(divider());
     b.appendChild(subhead("Valeurs des liens"));
-    const vl = options.linkValueLabels;
+    const vl = etat.options.linkValueLabels;
     /* Le réglage qui commande TOUT l'équilibrage. Il vit ici, avec les valeurs
        de liens, et pas dans une carte qui n'apparaît que lorsqu'il y a des
        inconnues : sans lui, la fonctionnalité n'avait aucun point d'entrée
        visible. */
-    b.appendChild(checkField("Déduire les valeurs inconnues", options.links.deduireInconnues,
+    b.appendChild(checkField("Déduire les valeurs inconnues", etat.options.links.deduireInconnues,
         x => {
-            options.links.deduireInconnues = x;
+            etat.options.links.deduireInconnues = x;
             rr();
             buildSidebar();
         }));
@@ -3775,7 +3685,7 @@ function carteLiens(rr: () => void): HTMLElement {
    son entête. La carte se lit juste avant « Couloirs », l'autre coordonnée. */
 function carteColonnes(rr: () => void): HTMLElement {
     const b = card("Colonnes", false);
-    const h = options.columnHeaders;
+    const h = etat.options.columnHeaders;
     b.appendChild(checkField("Afficher", h.show, v => { h.show = v; rr(); }));
     fontControls(b, h, rr);
     b.appendChild(colorField("Couleur de fond", h.backgroundColor, v => { h.backgroundColor = v; rr(); }));
@@ -3787,7 +3697,7 @@ function carteColonnes(rr: () => void): HTMLElement {
 /* ---- Couloirs ---- */
 function carteCouloirs(rr: () => void): HTMLElement {
     const b = card("Couloirs", false);
-    const C = options.lanes;
+    const C = etat.options.lanes;
     const lanes = couloirs();
     const intro = document.createElement("p");
     intro.className = "hint";
@@ -3829,7 +3739,7 @@ function carteCouloirs(rr: () => void): HTMLElement {
    font pas la même chose, dans la même colonne, se confondent. */
 function carteFilieres(rr: () => void): HTMLElement {
     const b = card("Empilement par filière", false);
-    const f = options.filieres;
+    const f = etat.options.filieres;
 
     b.appendChild(checkField("Un Sankey par filière", f.split, v => {
         f.split = v;
@@ -3894,7 +3804,7 @@ function carteFilieres(rr: () => void): HTMLElement {
 function carteCadre(): HTMLElement {
     const b = card("Cadre du graphique", false);
     const rr = () => { render(); persist(); };
-    const c = options.chart;
+    const c = etat.options.chart;
     b.appendChild(numberField("Marge en haut", c.marginTop, v => { c.marginTop = v; rr(); }));
     b.appendChild(numberField("Marge en bas", c.marginBottom, v => { c.marginBottom = v; rr(); }));
     b.appendChild(numberField("Marge à gauche", c.marginLeft, v => { c.marginLeft = v; rr(); }));
@@ -3955,7 +3865,7 @@ function carteCadre(): HTMLElement {
  */
 function carteFiligrane(): HTMLElement {
     const b = card("Filigrane", false);
-    const f = options.filigrane;
+    const f = etat.options.filigrane;
     b.appendChild(checkField("Afficher la marque BASIC en bas à gauche", f.show, v => {
         f.show = v;
         render();
@@ -3986,13 +3896,13 @@ function carteFiligrane(): HTMLElement {
  */
 function carteDevoilement(): HTMLElement {
     const b = card("Dévoilement", false);
-    b.appendChild(checkField("Dévoiler colonne par colonne", options.devoilement.show, v => {
-        options.devoilement.show = v;
-        colonnesRevelees = 2;
+    b.appendChild(checkField("Dévoiler colonne par colonne", etat.options.devoilement.show, v => {
+        etat.options.devoilement.show = v;
+        etat.colonnesRevelees = 2;
         render();
         persist();
-        if (v && view === "preview") {
-            setStatus(`Colonnes 2 sur ${Math.max(2, nombreDeColonnes(canvas))} — flèches ← →.`);
+        if (v && etat.view === "preview") {
+            setStatus(`Colonnes 2 sur ${Math.max(2, nombreDeColonnes(dom.canvas))} — flèches ← →.`);
         }
     }));
     b.appendChild(hint(
@@ -4191,18 +4101,18 @@ function couleursDuDocument(): string[] {
         const h = normalizeHex(c || "");
         if (h) compte.set(h, (compte.get(h) || 0) + 1);
     };
-    model.nodes.forEach(n => ajoute(n.color));
-    model.links.forEach(l => ajoute(l.colorOverride));
-    ajoute(options.nodes.nodeColor);
-    ajoute(options.links.defaultColor);
-    ajoute(options.links.borderColor);
-    ajoute(options.nodeLabels.fontColor);
-    ajoute(options.nodeLabels.backgroundColor);
-    ajoute(options.columnHeaders.fontColor);
-    ajoute(options.columnHeaders.backgroundColor);
-    ajoute(options.linkValueLabels.fontColor);
+    etat.model.nodes.forEach(n => ajoute(n.color));
+    etat.model.links.forEach(l => ajoute(l.colorOverride));
+    ajoute(etat.options.nodes.nodeColor);
+    ajoute(etat.options.links.defaultColor);
+    ajoute(etat.options.links.borderColor);
+    ajoute(etat.options.nodeLabels.fontColor);
+    ajoute(etat.options.nodeLabels.backgroundColor);
+    ajoute(etat.options.columnHeaders.fontColor);
+    ajoute(etat.options.columnHeaders.backgroundColor);
+    ajoute(etat.options.linkValueLabels.fontColor);
     NODE_KINDS.forEach(([kind]) => {
-        const f = options.nodeTypes[kind].font;
+        const f = etat.options.nodeTypes[kind].font;
         if (f) ajoute(f.fontColor);
     });
     return [...compte.entries()].sort((a, b) => b[1] - a[1]).map(([hex]) => hex);
@@ -4303,7 +4213,7 @@ function attachSnapshotOnFocus(container: HTMLElement): void {
 }
 
 function setStatus(msg: string): void {
-    if (statusEl) statusEl.textContent = msg;
+    if (dom.statusEl) dom.statusEl.textContent = msg;
 }
 function formatValue(v: number): string {
     return (v ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
@@ -4339,16 +4249,16 @@ interface ProjectFile {
 }
 
 function applyProject(p: ProjectFile): void {
-    model = p.model;
+    etat.model = p.model;
     // Compat : garantit le champ filiere sur les anciens projets
-    model.nodes.forEach(n => {
+    etat.model.nodes.forEach(n => {
         if (n.filiere === undefined) n.filiere = "";
         // Compat : les projets antérieurs aux couloirs n'en ont qu'un.
         if (!(typeof n.lane === "number" && n.lane >= 1)) n.lane = 1;
         // Compat : avant les types, tout nœud est un produit.
         n.kind = kindOf(n);
     });
-    options = Object.assign(defaultOptions(), p.options);
+    etat.options = Object.assign(defaultOptions(), p.options);
     normaliserTypesDeNoeuds();
     normaliserPolices();
     normaliserLiens();
@@ -4358,7 +4268,7 @@ function applyProject(p: ProjectFile): void {
     normaliserFiligrane();
     // Le compteur du fichier n'est jamais cru sur parole : on prend le plus grand
     // entre lui et le maximum réellement utilisé.
-    idCounter = Math.max(p.idCounter || 0, guessCounter());
+    etat.idCounter = Math.max(p.idCounter || 0, guessCounter());
     const repares = repairDuplicateIds();
     if (repares) {
         setStatus(
@@ -4366,13 +4276,13 @@ function applyProject(p: ProjectFile): void {
             "vérifie les liens des nœuds concernés."
         );
     }
-    hiddenFilieres = new Set(p.hiddenFilieres || []);
+    etat.hiddenFilieres = new Set(p.hiddenFilieres || []);
     // Un autre projet, une autre hiérarchie : on repart du niveau agrégé.
-    deplies = new Set();
-    colonnesRevelees = 2;
-    anneeChoisie = "";
-    filtreSousFlux = [];
-    selection = { type: null, id: "" };
+    etat.deplies = new Set();
+    etat.colonnesRevelees = 2;
+    etat.anneeChoisie = "";
+    etat.filtreSousFlux = [];
+    etat.selection = { type: null, id: "" };
 }
 /**
  * Complète les réglages des liens, pour la même raison : un projet écrit avant
@@ -4380,7 +4290,7 @@ function applyProject(p: ProjectFile): void {
  * place aux liens qui sautent une colonne.
  */
 function normaliserLiens(): void {
-    const L = options.links;
+    const L = etat.options.links;
     const d = defaultOptions().links;
     if (L.traversee !== "passage" && L.traversee !== "direct") {
         L.traversee = d.traversee;
@@ -4409,7 +4319,7 @@ function normaliserLiens(): void {
  * premier niveau) — sans `valeur` ni `couleurDuNoeud`.
  */
 function normaliserEtiquettesDeNoeuds(): void {
-    const NL = options.nodeLabels;
+    const NL = etat.options.nodeLabels;
     const d = defaultFormatValeurNoeud();
     const v = Object.assign(defaultFormatValeurNoeud(), NL.valeur || {});
     const n = Number(v.chiffresSignificatifs);
@@ -4433,7 +4343,7 @@ function normaliserEtiquettesDeNoeuds(): void {
  * plutôt que de ne rien diviser du tout en silence.
  */
 function normaliserValeursDeLiens(): void {
-    const V = options.linkValueLabels;
+    const V = etat.options.linkValueLabels;
     const d = defaultOptions().linkValueLabels;
     if (!MULTIPLICATEURS_VALEUR.some(([m]) => m === V.multiplicateur)) {
         V.multiplicateur = d.multiplicateur;
@@ -4452,12 +4362,12 @@ function normaliserValeursDeLiens(): void {
  */
 function normaliserCadre(): void {
     const d = defaultOptions().chart;
-    const relu = (options.chart || {}) as Record<string, unknown>;
+    const relu = (etat.options.chart || {}) as Record<string, unknown>;
     const nombre = (v: unknown, defaut: number) => {
         const n = Number(v);
         return isFinite(n) ? n : defaut;
     };
-    options.chart = {
+    etat.options.chart = {
         marginTop: nombre(relu.marginTop, d.marginTop),
         marginBottom: nombre(relu.marginBottom, d.marginBottom),
         marginLeft: nombre(relu.marginLeft, d.marginLeft),
@@ -4471,7 +4381,7 @@ function normaliserCadre(): void {
  * mettre n'importe quoi — `"false"` compris, qui serait vrai.
  */
 function normaliserDevoilement(): void {
-    options.devoilement = { show: options.devoilement?.show === true };
+    etat.options.devoilement = { show: etat.options.devoilement?.show === true };
 }
 
 /**
@@ -4482,9 +4392,9 @@ function normaliserDevoilement(): void {
  */
 function normaliserFiligrane(): void {
     const d = defaultOptions().filigrane;
-    const relu = (options.filigrane || {}) as Partial<SankeyOptions["filigrane"]>;
+    const relu = (etat.options.filigrane || {}) as Partial<SankeyOptions["filigrane"]>;
     const o = Number(relu.opacity);
-    options.filigrane = {
+    etat.options.filigrane = {
         show: typeof relu.show === "boolean" ? relu.show : d.show,
         opacity: isFinite(o) ? Math.min(100, Math.max(0, o)) : d.opacity
     };
@@ -4500,7 +4410,7 @@ function normaliserFiligrane(): void {
  * pourquoi ; on préfère l'ignorer et retomber sur la taille de la fenêtre.
  */
 function normaliserExport(): void {
-    const relu = (options.exportation || {}).tailles;
+    const relu = (etat.options.exportation || {}).tailles;
     const tailles: Record<string, TailleExport> = {};
     if (relu && typeof relu === "object") {
         Object.keys(relu).forEach(cle => {
@@ -4512,7 +4422,7 @@ function normaliserExport(): void {
             }
         });
     }
-    options.exportation = { tailles };
+    etat.options.exportation = { tailles };
 }
 
 /**
@@ -4543,14 +4453,14 @@ function normaliserPolices(): void {
     (["nodeLabels", "columnHeaders", "linkValueLabels", "lanes", "filieres"] as const)
         .forEach(cle => {
             normaliserPolice(
-                options[cle] as unknown as Record<string, unknown>,
+                etat.options[cle] as unknown as Record<string, unknown>,
                 d[cle] as unknown as TextStyle
             );
         });
     NODE_KINDS.forEach(([kind]) => {
         normaliserPolice(
-            options.nodeTypes[kind].font as unknown as Record<string, unknown>,
-            options.nodeLabels as unknown as TextStyle
+            etat.options.nodeTypes[kind].font as unknown as Record<string, unknown>,
+            etat.options.nodeLabels as unknown as TextStyle
         );
     });
 }
@@ -4561,7 +4471,7 @@ function normaliserPolices(): void {
  * donc arriver avec un `nodeTypes` absent ou partiel.
  */
 function normaliserTypesDeNoeuds(): void {
-    const t = (options.nodeTypes || {}) as Partial<SankeyOptions["nodeTypes"]>;
+    const t = (etat.options.nodeTypes || {}) as Partial<SankeyOptions["nodeTypes"]>;
     const complet = (s?: NodeTypeStyle): NodeTypeStyle => {
         const d = defaultTypeStyle();
         if (!s) return d;
@@ -4573,7 +4483,7 @@ function normaliserTypesDeNoeuds(): void {
             mosaique: Object.assign(d.mosaique, s.mosaique || {})
         };
     };
-    options.nodeTypes = { produit: complet(t.produit), industrie: complet(t.industrie) };
+    etat.options.nodeTypes = { produit: complet(t.produit), industrie: complet(t.industrie) };
 }
 
 /**
@@ -4584,7 +4494,7 @@ function normaliserTypesDeNoeuds(): void {
 function repairDuplicateIds(): number {
     let corriges = 0;
     const vus = new Set<string>();
-    model.nodes.forEach(n => {
+    etat.model.nodes.forEach(n => {
         if (vus.has(n.id)) {
             n.id = newId("n");
             corriges++;
@@ -4592,7 +4502,7 @@ function repairDuplicateIds(): number {
         vus.add(n.id);
     });
     const vusL = new Set<string>();
-    model.links.forEach(l => {
+    etat.model.links.forEach(l => {
         if (vusL.has(l.id)) {
             l.id = newId("l");
             corriges++;
@@ -4603,7 +4513,7 @@ function repairDuplicateIds(): number {
 }
 
 function guessCounter(): number {
-    const ids = [...model.nodes.map(n => n.id), ...model.links.map(l => l.id)];
+    const ids = [...etat.model.nodes.map(n => n.id), ...etat.model.links.map(l => l.id)];
     let max = 0;
     ids.forEach(id => { const m = id.match(/\d+/); if (m) max = Math.max(max, +m[0]); });
     return max + 1;
@@ -4614,7 +4524,7 @@ function guessCounter(): number {
  * ressusciterait des nœuds que l'utilisatrice a supprimés dans Excel.
  */
 function persist(): void {
-    dirtySinceSync = true; // toute modification rend le diagramme « en avance »
+    etat.dirtySinceSync = true; // toute modification rend le diagramme « en avance »
     planifierEnregistrementApparence();
     planifierEnvoiExcel();
 }
@@ -4643,20 +4553,20 @@ let couleursLiensEnAttente: Record<string, string> = {};
 
 function serialiserApparence(): string {
     const colorOverrides: Record<string, string> = {};
-    model.links.forEach(l => {
+    etat.model.links.forEach(l => {
         if (l.colorOverride) colorOverrides[l.source + " " + l.target] = l.colorOverride;
     });
     const a: ProjectAppearance = {
-        version: 1, options, idCounter,
-        hiddenFilieres: Array.from(hiddenFilieres), colorOverrides,
-        deplies: Array.from(deplies)
+        version: 1, options: etat.options, idCounter: etat.idCounter,
+        hiddenFilieres: Array.from(etat.hiddenFilieres), colorOverrides,
+        deplies: Array.from(etat.deplies)
     };
     return JSON.stringify(a);
 }
 
 function appliquerApparence(json: string): void {
     const a = JSON.parse(json) as ProjectAppearance;
-    options = Object.assign(defaultOptions(), a.options);
+    etat.options = Object.assign(defaultOptions(), a.options);
     normaliserTypesDeNoeuds();
     normaliserPolices();
     normaliserLiens();
@@ -4664,10 +4574,10 @@ function appliquerApparence(json: string): void {
     normaliserCadre();
     normaliserDevoilement();
     normaliserFiligrane();
-    idCounter = Math.max(a.idCounter || 0, idCounter);
-    hiddenFilieres = new Set(a.hiddenFilieres || []);
-    deplies = new Set(Array.isArray(a.deplies) ? a.deplies : []);
-    colonnesRevelees = 2;
+    etat.idCounter = Math.max(a.idCounter || 0, etat.idCounter);
+    etat.hiddenFilieres = new Set(a.hiddenFilieres || []);
+    etat.deplies = new Set(Array.isArray(a.deplies) ? a.deplies : []);
+    etat.colonnesRevelees = 2;
     // Les liens n'existent pas encore : ils viendront du classeur.
     couleursLiensEnAttente = a.colorOverrides || {};
 }
@@ -4676,7 +4586,7 @@ function appliquerApparence(json: string): void {
 function appliquerCouleursDeLiens(): void {
     const table = couleursLiensEnAttente;
     if (!Object.keys(table).length) return;
-    model.links.forEach(l => {
+    etat.model.links.forEach(l => {
         const c = table[l.source + " " + l.target];
         if (c) l.colorOverride = c;
     });
@@ -4698,7 +4608,6 @@ let derniereApparence = "";
 const DELAI_ENVOI_EXCEL = 300;
 /** Pendant une saisie : l'envoi part en quittant le champ, ou après ce silence. */
 const DELAI_ENVOI_SAISIE = 2000;
-
 
 /** Range l'apparence dans le classeur (`document.settings`, docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.2). */
 function planifierEnregistrementApparence(): void {
@@ -4723,7 +4632,7 @@ function planifierEnregistrementApparence(): void {
  * boutons du panneau qui font le travail.
  */
 function planifierEnvoiExcel(finDeSaisie = false): void {
-    if (!caps().envoiAutomatique || !amorceFaite) return;
+    if (!caps().envoiAutomatique || !etat.amorceFaite) return;
     clearTimeout(minuteurExcel);
     // Une saisie en cours attend qu'on quitte le champ (cf. `focusout` dans
     // l'initialisation) : une frappe humaine marque des pauses, et chacune
@@ -4734,7 +4643,7 @@ function planifierEnvoiExcel(finDeSaisie = false): void {
     minuteurExcel = setTimeout(() => {
         // `persist()` est aussi appelée APRÈS une écriture réussie : sans ce
         // garde-fou, chaque écriture en programmerait une autre, sans fin.
-        if (!dirtySinceSync) return;
+        if (!etat.dirtySinceSync) return;
         pushToExcel({ silencieux: true });
     }, delai) as unknown as number;
 }
@@ -4775,11 +4684,11 @@ function libelleTaille(t: TailleExport): string {
  * image plus grande que la fenêtre, « Dimensions personnalisées » est là.
  */
 function tailleFenetre(): TailleExport {
-    const wrap = canvas.parentElement as HTMLElement;
-    const apercu = view === "preview";
+    const wrap = dom.canvas.parentElement as HTMLElement;
+    const apercu = etat.view === "preview";
     return {
-        width: borneExport(apercu ? Number(canvas.getAttribute("width")) : wrap.clientWidth),
-        height: borneExport(apercu ? Number(canvas.getAttribute("height")) : wrap.clientHeight)
+        width: borneExport(apercu ? Number(dom.canvas.getAttribute("width")) : wrap.clientWidth),
+        height: borneExport(apercu ? Number(dom.canvas.getAttribute("height")) : wrap.clientHeight)
     };
 }
 
@@ -4796,7 +4705,7 @@ function tailleFenetre(): TailleExport {
  * la clé se construit de ce qui est visible, pas de ce qui est caché.
  */
 function cleFilieresAffichees(): string {
-    const visibles = distinctFilieres().filter(f => !hiddenFilieres.has(f));
+    const visibles = distinctFilieres().filter(f => !etat.hiddenFilieres.has(f));
     return JSON.stringify(visibles.slice().sort());
 }
 
@@ -4820,7 +4729,7 @@ function cleFilieresAffichees(): string {
  * chemin par défaut toujours bon. Les « : » sont exclus : macOS les refuse.
  */
 function nomFichierExport(format: "png" | "svg" | "html" | "pptx", quand: Date = new Date()): string {
-    const visibles = distinctFilieres().filter(f => !hiddenFilieres.has(f));
+    const visibles = distinctFilieres().filter(f => !etat.hiddenFilieres.has(f));
     const base = visibles.map(assainirNomFichier).filter(n => n !== "").join(" - ");
     return (base ? tronquer(base, 80) : "sankey") + " " + horodatage(quand) + "." + format;
 }
@@ -4850,7 +4759,7 @@ function tronquer(texte: string, max: number): string {
 
 /** Ce que la carte « Cadre du graphique » annonce comme portée du réglage. */
 function libelleFilieresAffichees(): string {
-    const visibles = distinctFilieres().filter(f => !hiddenFilieres.has(f));
+    const visibles = distinctFilieres().filter(f => !etat.hiddenFilieres.has(f));
     if (!visibles.length) return "aucune filière affichée";
     return visibles.map(f => f === "" ? "(sans filière)" : f).join(", ");
 }
@@ -4862,23 +4771,23 @@ function libelleFilieresAffichees(): string {
  * départ du réglage est ce qu'on voit, pas un chiffre arbitraire.
  */
 function taillePersonnalisee(): TailleExport {
-    const t = options.exportation.tailles[cleFilieresAffichees()];
+    const t = etat.options.exportation.tailles[cleFilieresAffichees()];
     return t ? { width: t.width, height: t.height } : tailleFenetre();
 }
 
 /** Une taille personnalisée est-elle réglée pour la combinaison en cours ? */
 function aUneTaillePersonnalisee(): boolean {
-    return !!options.exportation.tailles[cleFilieresAffichees()];
+    return !!etat.options.exportation.tailles[cleFilieresAffichees()];
 }
 
 function reglerTaillePersonnalisee(champ: "width" | "height", v: number): void {
     const t = taillePersonnalisee();
     t[champ] = borneExport(v);
-    options.exportation.tailles[cleFilieresAffichees()] = t;
+    etat.options.exportation.tailles[cleFilieresAffichees()] = t;
 }
 
 function oublierTaillePersonnalisee(): void {
-    delete options.exportation.tailles[cleFilieresAffichees()];
+    delete etat.options.exportation.tailles[cleFilieresAffichees()];
 }
 
 /**
@@ -5009,7 +4918,7 @@ async function exportPptx(taille: TailleExport): Promise<void> {
     tmp.setAttribute("xmlns", SVGNS);
     dessinerApercu(tmp, w, h, "none");
     const { calques } = calquesDevoilement(tmp, w, h);
-    const visibles = distinctFilieres().filter(f => !hiddenFilieres.has(f) && f);
+    const visibles = distinctFilieres().filter(f => !etat.hiddenFilieres.has(f) && f);
     const pptx = construirePptx({
         titre: visibles.join(" · ") || "Diagramme de Sankey",
         largeur: w, hauteur: h, calques
@@ -5036,7 +4945,7 @@ async function exportHtml(): Promise<void> {
         setStatus("Rien à exporter : aucune filière affichée.");
         return;
     }
-    const visibles = distinctFilieres().filter(f => !hiddenFilieres.has(f) && f);
+    const visibles = distinctFilieres().filter(f => !etat.hiddenFilieres.has(f) && f);
     const titre = visibles.join(" · ") || "Diagramme de Sankey";
     // Toutes les années voyagent dans la page : c'est le sélecteur de la
     // visionneuse qui choisit celle qu'on dessine. Les nœuds, eux, ne dépendent
@@ -5049,8 +4958,8 @@ async function exportHtml(): Promise<void> {
             nodes: m.nodes.map(n => { const c: Partial<FlowNode> = { ...n }; delete c.x; delete c.y; return c; }),
             links: liens
         },
-        options,
-        deplies: Array.from(deplies),
+        options: etat.options,
+        deplies: Array.from(etat.deplies),
         annee: anneeRetenue(),
         annees: anneesDistinctes(liens)
     };
@@ -5066,7 +4975,7 @@ async function exportHtml(): Promise<void> {
  * police déborderaient. Une police introuvable n'empêche pas l'export.
  */
 async function policesEmbarquees(): Promise<PoliceEmbarquee[]> {
-    const json = JSON.stringify(options);
+    const json = JSON.stringify(etat.options);
     if (!/Source Sans Pro/.test(json)) return [];
     const out: PoliceEmbarquee[] = [];
     for (const weight of graissesEmployees(json)) {
@@ -5135,9 +5044,6 @@ function pont(): any {
    témoin l'annonce AVANT de la lancer — et laisse le navigateur peindre
    l'annonce, sans quoi le gel la cacherait — puis affiche sa durée. */
 
-let excelOpEl: HTMLElement | null = null;
-let voileEl: HTMLElement | null = null;
-let voileTexteEl: HTMLElement | null = null;
 
 /**
  * Les opérations qui ÉCRIVENT dans le classeur : pendant qu'elles tournent,
@@ -5211,24 +5117,24 @@ function heureCourte(): string {
 }
 
 function afficherTemoinExcel(fin?: string): void {
-    if (!excelOpEl) return;
+    if (!dom.excelOpEl) return;
     const enCours = operationsEnCours.length;
-    excelOpEl.classList.toggle("en-cours", enCours > 0);
+    dom.excelOpEl.classList.toggle("en-cours", enCours > 0);
     const bloquante = operationsEnCours.find(o => o.bloquante);
-    if (voileEl) {
-        voileEl.classList.toggle("visible", !!bloquante);
-        if (bloquante && voileTexteEl) {
-            voileTexteEl.textContent = "Excel : " + bloquante.libelle + "…"
+    if (dom.voileEl) {
+        dom.voileEl.classList.toggle("visible", !!bloquante);
+        if (bloquante && dom.voileTexteEl) {
+            dom.voileTexteEl.textContent = "Excel : " + bloquante.libelle + "…"
                 + (progressionEcriture ? " " + progressionEcriture : "");
         }
     }
     if (enCours) {
         const premiere = operationsEnCours[0].libelle;
-        excelOpEl.textContent = "Excel ⟳ " + premiere + "…"
+        dom.excelOpEl.textContent = "Excel ⟳ " + premiere + "…"
             + (progressionEcriture ? " " + progressionEcriture : "")
             + (enCours > 1 ? ` (+${enCours - 1})` : "");
     } else if (fin) {
-        excelOpEl.textContent = fin;
+        dom.excelOpEl.textContent = fin;
     }
 }
 
@@ -5369,12 +5275,12 @@ async function pushToExcel(opts?: { silencieux?: boolean; valeursDejaLues?: bool
         // Sauf quand l'appelant vient de lire le classeur (la resynchro) : le
         // modèle porte déjà ces valeurs, et un aller-retour vers Excel se compte.
         if (!(opts && opts.valeursDejaLues)) {
-            const rd = await d.readExcel(excelPath);
+            const rd = await d.readExcel(etat.excelPath);
             if (rd.ok && rd.data) mergeValuesFromExcel(rd.data);
         }
 
         const res = await d.writeExcel(
-            { nodes: model.nodes, links: model.links }, excelPath, undefined,
+            { nodes: etat.model.nodes, links: etat.model.links }, etat.excelPath, undefined,
             { save: !silencieux }
         );
         if (!res.ok) {
@@ -5382,16 +5288,16 @@ async function pushToExcel(opts?: { silencieux?: boolean; valeursDejaLues?: bool
             return;
         }
         markAllSynced();
-        dirtySinceSync = false;
+        etat.dirtySinceSync = false;
         // Avant le render : l'alerte est une carte du panneau, et elle doit
         // apparaître dans la reconstruction qui suit, pas à la suivante.
         signalerRemplissage(res.remplissage);
-        if (!linkDrag && !dragState) {
+        if (!etat.linkDrag && !etat.dragState) {
             render();
             buildSidebar();
         }
         persist();
-        dirtySinceSync = false;
+        etat.dirtySinceSync = false;
         if (!silencieux) {
             setStatus("Écrit dans le classeur — enregistre-le dans Excel quand tu veux.");
         }
@@ -5418,7 +5324,7 @@ async function amorcerDepuisClasseur(): Promise<void> {
     setStatus("Lecture du classeur…");
     let res: { ok?: boolean; data?: ExcelData; error?: string } | null = null;
     try {
-        res = await d.readExcel(excelPath);
+        res = await d.readExcel(etat.excelPath);
     } catch (e) {
         res = { ok: false, error: (e as Error).message };
     }
@@ -5439,11 +5345,11 @@ async function amorcerDepuisClasseur(): Promise<void> {
       // Ajouter automatiquement les colonnes manquantes sans demander confirmation
       if (typeof d.ajouterColonnesManquantes === "function") {
         setStatus("Ajout des colonnes manquantes…");
-        const result = await d.ajouterColonnesManquantes(excelPath);
+        const result = await d.ajouterColonnesManquantes(etat.excelPath);
         if (result && result.ok) {
           setStatus(`Colonnes ajoutées : ${result.message || "succès"}. Relire le classeur…`);
           // Relire après l'ajout des colonnes
-          const res2 = await d.readExcel(excelPath);
+          const res2 = await d.readExcel(etat.excelPath);
           if (res2 && res2.ok && res2.data) {
             dataToUse = res2.data;
           }
@@ -5457,18 +5363,18 @@ async function amorcerDepuisClasseur(): Promise<void> {
       }
     }
     
-    model = { nodes: [], links: [] };
+    etat.model = { nodes: [], links: [] };
     syncedNodeIds = new Set();
     syncedLinkIds = new Set();
     const assigned = reconcileFromExcel(dataToUse);
     appliquerCouleursDeLiens();
     markAllSynced();
-    dirtySinceSync = false;
-    amorceFaite = true;
+    etat.dirtySinceSync = false;
+    etat.amorceFaite = true;
     render();
     buildSidebar();
     setStatus(avecAvisHierarchie(
-        `Classeur lu : ${model.nodes.length} nœud(s), ${model.links.length} lien(s).`));
+        `Classeur lu : ${etat.model.nodes.length} nœud(s), ${etat.model.links.length} lien(s).`));
     // Des lignes saisies dans Excel sans identifiant viennent d'en recevoir un :
     // il faut le leur rendre, sinon elles seront recréées à la prochaine lecture.
     // On ATTEND cette écriture : à l'ouverture, la synchro doit être finie
@@ -5480,9 +5386,9 @@ async function amorcerDepuisClasseur(): Promise<void> {
 /** Sens Excel → App : remplace le diagramme par le contenu du classeur. */
 async function pullExcel(manual: boolean): Promise<void> {
     const d = pont();
-    if (!d || !excelPath) return;
+    if (!d || !etat.excelPath) return;
 
-    if (manual && dirtySinceSync) {
+    if (manual && etat.dirtySinceSync) {
         const ok = confirm(
             "⚠️ Des modifications de l'application n'ont pas encore été écrites vers Excel.\n\n" +
             "Importer depuis Excel va les écraser. Continuer ?"
@@ -5490,7 +5396,7 @@ async function pullExcel(manual: boolean): Promise<void> {
         if (!ok) return;
     }
 
-    const res = await d.readExcel(excelPath);
+    const res = await d.readExcel(etat.excelPath);
     if (!res.ok || !res.data) {
         setStatus("Lecture du classeur impossible" + (res.error ? " : " + res.error : "."));
         return;
@@ -5499,12 +5405,12 @@ async function pullExcel(manual: boolean): Promise<void> {
     render();
     buildSidebar();
     persist();
-    dirtySinceSync = false;
-    setStatus(avecAvisHierarchie("Importé depuis Excel : " + basename(excelPath)));
+    etat.dirtySinceSync = false;
+    setStatus(avecAvisHierarchie("Importé depuis Excel : " + basename(etat.excelPath)));
 
     // Réécrit si des IDs ont été attribués à des lignes saisies dans Excel
     if (assigned) {
-        const w = await d.writeExcel({ nodes: model.nodes, links: model.links }, excelPath);
+        const w = await d.writeExcel({ nodes: etat.model.nodes, links: etat.model.links }, etat.excelPath);
         if (w.ok) markAllSynced();
         signalerRemplissage(w.remplissage);
     }
@@ -5516,9 +5422,9 @@ let resyncEnCours = false;
 
 /** Grise le bouton pendant l'aller-retour : deux resynchros à la fois n'ont aucun sens. */
 function majBoutonResync(): void {
-    if (!resyncEl) return;
-    resyncEl.disabled = resyncEnCours;
-    resyncEl.title = resyncEnCours ? "Resynchronisation en cours…" : TITRE_RESYNC;
+    if (!dom.resyncEl) return;
+    dom.resyncEl.disabled = resyncEnCours;
+    dom.resyncEl.title = resyncEnCours ? "Resynchronisation en cours…" : TITRE_RESYNC;
 }
 
 /**
@@ -5545,7 +5451,7 @@ async function resynchroniser(): Promise<void> {
     }
     if (resyncEnCours) return;
     // Relire d'abord, c'est laisser le classeur gagner. On le dit avant.
-    if (dirtySinceSync && !confirm(
+    if (etat.dirtySinceSync && !confirm(
         "⚠️ Des modifications de l'application n'ont pas encore été écrites vers Excel.\n\n" +
         "Resynchroniser relit le classeur d'abord : elles seront écrasées. Continuer ?"
     )) return;
@@ -5556,7 +5462,7 @@ async function resynchroniser(): Promise<void> {
         setStatus("Relecture du classeur…");
         let res: { ok?: boolean; data?: ExcelData; error?: string } | null = null;
         try {
-            res = await d.readExcel(excelPath);
+            res = await d.readExcel(etat.excelPath);
         } catch (e) {
             res = { ok: false, error: (e as Error).message };
         }
@@ -5568,12 +5474,12 @@ async function resynchroniser(): Promise<void> {
         reconcileFromExcel(res.data);
         // Une lecture réussie vaut amorce : si celle du démarrage avait échoué,
         // ce bouton est ce qui débloque la synchro automatique.
-        amorceFaite = true;
+        etat.amorceFaite = true;
         render();
         buildSidebar();
         await pushToExcel({ valeursDejaLues: true });
-        setStatus(avecAvisHierarchie(`Resynchronisé avec le classeur : ${model.nodes.length} nœud(s), `
-            + `${model.links.length} lien(s).`));
+        setStatus(avecAvisHierarchie(`Resynchronisé avec le classeur : ${etat.model.nodes.length} nœud(s), `
+            + `${etat.model.links.length} lien(s).`));
     } finally {
         resyncEnCours = false;
         majBoutonResync();
@@ -5582,7 +5488,7 @@ async function resynchroniser(): Promise<void> {
 
 /** Import automatique quand Excel est sauvegardé (respecte les modifs locales). */
 function onExcelFileChanged(): void {
-    if (dirtySinceSync) {
+    if (etat.dirtySinceSync) {
         setStatus(
             "Excel a changé, mais des modifications locales sont en attente. " +
             "Utilise « Excel → App » pour importer (elles seront écrasées)."
@@ -5594,7 +5500,7 @@ function onExcelFileChanged(): void {
 
 /** Après un import, des identifiants du classeur peuvent dépasser le compteur. */
 function syncCounterWithModel(): void {
-    idCounter = Math.max(idCounter, guessCounter());
+    etat.idCounter = Math.max(etat.idCounter, guessCounter());
 }
 
 /**
@@ -5612,11 +5518,11 @@ function appliquerValeurExcel(l: FlowLink, E: ExcelLink): void {
 }
 
 function mergeValuesFromExcel(data: ExcelData): void {
-    const idSet = new Set(model.nodes.map(n => n.id));
+    const idSet = new Set(etat.model.nodes.map(n => n.id));
     const nameToId = new Map<string, string>();
-    model.nodes.forEach(n => nameToId.set(n.name, n.id));
+    etat.model.nodes.forEach(n => nameToId.set(n.name, n.id));
     // La clé porte l'ANNÉE : deux valeurs du même couple ne se confondent pas.
-    const byKey = new Map(model.links.map(l =>
+    const byKey = new Map(etat.model.links.map(l =>
         [cleLienAnnee(l.source, l.target, anneeDeLien(l)), l]));
     data.links.forEach(E => {
         const s = E.sourceId && idSet.has(E.sourceId) ? E.sourceId : nameToId.get(E.sourceName);
@@ -5632,8 +5538,8 @@ function mergeValuesFromExcel(data: ExcelData): void {
 }
 
 function markAllSynced(): void {
-    syncedNodeIds = new Set(model.nodes.map(n => n.id));
-    syncedLinkIds = new Set(model.links.map(l =>
+    syncedNodeIds = new Set(etat.model.nodes.map(n => n.id));
+    syncedLinkIds = new Set(etat.model.links.map(l =>
         cleLienAnnee(l.source, l.target, anneeDeLien(l))));
 }
 
@@ -5670,13 +5576,13 @@ function resoudreParents(data: ExcelData, lus: [ExcelNode, FlowNode][]): boolean
     // Sans les colonnes, le classeur ne dit rien de la hiérarchie : on garde la
     // nôtre (cf. hasLane), et seul le réalignement peut avoir à se faire.
     if (data.hasParent) {
-        const vivants = new Set(model.nodes.map(n => n.id));
+        const vivants = new Set(etat.model.nodes.map(n => n.id));
         const parNom = new Map<string, string>();
-        model.nodes.forEach(n => {
+        etat.model.nodes.forEach(n => {
             const cle = (n.filiere || "") + "\u0000" + n.name;
             if (!parNom.has(cle)) parNom.set(cle, n.id);
         });
-        const nomDe = new Map(model.nodes.map(n => [n.id, n.name]));
+        const nomDe = new Map(etat.model.nodes.map(n => [n.id, n.name]));
         const introuvables: string[] = [];
         lus.forEach(([E, n]) => {
             /* « Parent » est ce que l'utilisatrice saisit ; « ID parent » sert à
@@ -5714,7 +5620,7 @@ function resoudreParents(data: ExcelData, lus: [ExcelNode, FlowNode][]): boolean
             avisHierarchie = "Parent introuvable dans sa filière : " + introuvables.join(", ") + ".";
         }
     }
-    const bouges = alignerSurParents(model.nodes);
+    const bouges = alignerSurParents(etat.model.nodes);
     // Les ordres se renumérotent en plan : l'ordre d'un enfant ne vaut qu'entre
     // frères et sœurs, l'empilement de la vue d'édition lit un ordre continu.
     if (renumeroterEnPlan()) aReecrire = true;
@@ -5755,7 +5661,7 @@ function resoudreOrdresExcel(
     const noter = (k: string, o: number) => {
         max.set(k, Math.max(max.has(k) ? max.get(k)! : -1, o));
     };
-    model.nodes.forEach(n => noter(cle(n.column, laneOf(n)), n.order));
+    etat.model.nodes.forEach(n => noter(cle(n.column, laneOf(n)), n.order));
 
     const ordres = new Map<ExcelNode, number>();
     // 1. Les ordres explicites, et ceux qu'un nœud déjà en place garde.
@@ -5785,7 +5691,7 @@ function resoudreOrdresExcel(
 }
 
 function reconcileFromExcel(data: ExcelData): boolean {
-    const nodesById = new Map(model.nodes.map(n => [n.id, n]));
+    const nodesById = new Map(etat.model.nodes.map(n => [n.id, n]));
     const { ordres, assigned: ordresAssignes } = resoudreOrdresExcel(data, nodesById);
     let assigned = ordresAssignes;
 
@@ -5813,27 +5719,27 @@ function reconcileFromExcel(data: ExcelData): boolean {
                 order: ordres.get(E)!, filiere: E.filiere, color: E.color, x: 0, y: 0
             };
             layoutNew(n);
-            model.nodes.push(n);
+            etat.model.nodes.push(n);
             nodesById.set(id, n);
             lus.push([E, n]);
             newSyncedNodes.add(id);
         }
     });
 
-    model.nodes = model.nodes.filter(n => {
+    etat.model.nodes = etat.model.nodes.filter(n => {
         if (excelNodeIds.has(n.id) || newSyncedNodes.has(n.id)) return true;
         return !syncedNodeIds.has(n.id); // supprimé dans Excel si déjà synchronisé
     });
     if (resoudreParents(data, lus)) assigned = true;
 
-    const idSet = new Set(model.nodes.map(n => n.id));
+    const idSet = new Set(etat.model.nodes.map(n => n.id));
     const nameToId = new Map<string, string>();
-    model.nodes.forEach(n => nameToId.set(n.name, n.id));
+    etat.model.nodes.forEach(n => nameToId.set(n.name, n.id));
 
     // Un lien est identifié par le couple (idOrigine, idDestination) ET son
     // année : deux valeurs du même couple pour deux années sont deux lignes.
     const cle = (s: string, t: string, a?: string | null) => cleLienAnnee(s, t, a || "");
-    const linksByKey = new Map(model.links.map(l =>
+    const linksByKey = new Map(etat.model.links.map(l =>
         [cle(l.source, l.target, anneeDeLien(l)), l]));
     const excelKeys = new Set<string>();
     const newSyncedLinks = new Set<string>();
@@ -5868,20 +5774,20 @@ function reconcileFromExcel(data: ExcelData): boolean {
             };
             if (annee) l.annee = annee;
             if (E.inconnue) l.inconnue = true;
-            model.links.push(l);
+            etat.model.links.push(l);
             linksByKey.set(key, l);
             newSyncedLinks.add(key);
         }
     });
 
-    model.links = model.links.filter(l => {
+    etat.model.links = etat.model.links.filter(l => {
         const key = cle(l.source, l.target, anneeDeLien(l));
         if (excelKeys.has(key)) return true;
         return !syncedLinkIds.has(key); // supprimé dans Excel si déjà synchronisé
     });
     // Nettoyage des liens dont un nœud a disparu + déduplication finale.
     const seen = new Set<string>();
-    model.links = model.links.filter(l => {
+    etat.model.links = etat.model.links.filter(l => {
         if (!idSet.has(l.source) || !idSet.has(l.target)) return false;
         const key = cle(l.source, l.target, anneeDeLien(l));
         if (seen.has(key)) return false;
