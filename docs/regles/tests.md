@@ -13,6 +13,17 @@ commandes : il découvre les `tests/*.test.js`, lance Electron comme il faut par
 1. **`npm test`** — build, suites Node, puis la suite d'édition (`tests/run.js`) sur un diagramme
    complexe : deux filières dont une masquée, ordres qui se télescopent entre filières, noms en
    double, canevas qui déborde. `npm test -- liaison` lance le banc d'édition **seul**, filtré.
+   - **Où ajouter un scénario** : dans `tests/banc/<domaine>.js`, à l'intérieur de sa fonction
+     `enregistrer()`, par `test(nom, "complexe", async p => { … })` (`attendu` / `egal` viennent
+     de `tests/banc/cadre.js`). Domaines : `creation`, `interactions` (gestes du canevas),
+     `synchro-classeur`, `placement`, `noeuds-types`, `agregation`, `etiquettes`, `panneau`,
+     `filieres-empilees`, `colonnes`, `liens`, `apercu` (sous-flux compris), `devoilement-annee`,
+     `exports`, `valeurs-fleches`. Un nouveau domaine = un fichier + un `require` **en toutes
+     lettres** dans la liste de `tests/run.js` (knip ne suit pas un chemin calculé).
+   - **L'ordre de cette liste est l'ordre d'exécution**, et il compte : un scénario hérite de
+     l'état de séance du précédent (cartes du panneau ouvertes, réglages). Les domaines y sont
+     entrelacés là où l'histoire les a mis (chaque fichier dit en tête ce qu'il porte d'étranger) ;
+     ne pas réordonner sans relancer le banc entier plusieurs fois.
    - Electron n'est qu'un navigateur pilotable (le seul qui accepte de vraies frappes et de vrais
      glissers) ; s'il diverge de `src/addin/pont.ts`, `tests/pont-essai.js` éprouve un contrat
      qui n'existe pas.

@@ -82,8 +82,9 @@ des bancs, des outils de mesure et des pièges : [docs/regles/tests.md](docs/reg
 - **Un seul lanceur**, `tests/lancer.mjs`, derrière `npm test`, `npm run test:addin` et
   `npm run smoke` : il découvre seul les `tests/*.test.js`, lance Electron correctement partout,
   échoue sur `0/0`. Ne pas appeler `electron` à la main.
-- **Toute fonctionnalité d'édition a son test** dans `tests/run.js` (banc Electron, diagramme
-  complexe : filière masquée, ordres qui se télescopent, homonymes, canevas qui déborde).
+- **Toute fonctionnalité d'édition a son test** dans `tests/banc/<domaine>.js` (banc Electron
+  `tests/run.js`, diagramme complexe : filière masquée, ordres qui se télescopent, homonymes,
+  canevas qui déborde).
 - **Mesurer la géométrie réellement peinte** (`el.querySelector('.node-box').getBoundingClientRect()`,
   `isPointInFill`, `getPointAtLength`, PNG rastérisé), **jamais recalculer depuis le modèle** : on
   reproduirait la formule de l'app et un décalage dessin / test passerait inaperçu.
@@ -112,7 +113,7 @@ des bancs, des outils de mesure et des pièges : [docs/regles/tests.md](docs/reg
 | Panneau (`src/renderer/editeur/panneau/` : `buildSidebar`, `buildAppearance`, `card`, `textField`, ordre des cartes), barre d'outils (`barre-outils.ts`), surcouches `ui.ts`, gestes du canevas (`canevas.ts`, `interactions.ts` : sélection au `mousedown`, points de liaison, pastille couleur) | [docs/regles/panneau-canevas.md](docs/regles/panneau-canevas.md) |
 | Coquille du complément (`src/addin/` : `pont.ts`, `pont-fenetre.ts`, `protocole.ts`, `courtier-volet.ts`, `fenetre.ts`, `index.ts`, `date-build.ts`), capacités (`caps()`), apparence dans `document.settings`, manifeste, sonde, icône | [docs/regles/coquille.md](docs/regles/coquille.md) |
 | Publication (workflow `complement.yml`, CI, `gh`), cache d'Excel (`scripts/vider-cache-excel.mjs`) | [docs/regles/publication.md](docs/regles/publication.md) |
-| Tests et bancs (`tests/lancer.mjs`, `run.js`, `helpers.js`, `faux-office.js`, pages `*-essai.html`, smoke), knip | [docs/regles/tests.md](docs/regles/tests.md) |
+| Tests et bancs (`tests/lancer.mjs`, `run.js`, `banc/`, `helpers.js`, `faux-office.js`, pages `*-essai.html`, smoke), knip | [docs/regles/tests.md](docs/regles/tests.md) |
 | MCP navigateur (Vibe, Playwright), skills de `.claude/skills/` | [docs/regles/outils-agent.md](docs/regles/outils-agent.md) |
 
 ## Stack et carte du code
@@ -143,6 +144,7 @@ produit `dist/addin` (le produit) et `dist/renderer` (l'éditeur nu, banc d'essa
 | `src/addin/index.ts` · `fenetre.ts` · `date-build.ts` · `manifest*.xml` · `sonde.*` | Volet ; fenêtre ; date de construction ; manifestes ; sonde de mesure. |
 | `src/onlyoffice/` | Plugin ONLYOFFICE, même schéma (`modele-excel.ts`). |
 | `scripts/` · `tests/` | Installation, service, manifeste de production, cache, icône, smoke ; lanceur, bancs, suites. |
+| `tests/run.js` · `tests/banc/` | Banc d'édition Electron : exécution et ordre des fichiers ; `cadre.js` (`test`, `attendu`, `egal`) et un fichier de scénarios par domaine. |
 
 ## Pièges transverses
 

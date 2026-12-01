@@ -13,8 +13,8 @@
 - **ID ET nom sont comparés au classeur** : l'un ou l'autre décalé → réécriture.
 - **À chaque ouverture** (`createApp` → `amorcerDepuisClasseur`), cette réécriture est
   **attendue** avant que l'amorçage rende la main, sans relecture de courtoisie
-  (`valeursDejaLues`). Tests « ouverture : … » de `tests/run.js` (un classeur à remettre d'accord
-  est écrit une fois, un classeur d'accord ne l'est pas).
+  (`valeursDejaLues`). Tests « ouverture : … » de `tests/banc/synchro-classeur.js` (un classeur à
+  remettre d'accord est écrit une fois, un classeur d'accord ne l'est pas).
 - Sans les colonnes (`hasParent` faux), l'app **garde** sa hiérarchie.
 - **Cas A seulement** : un enfant suit la colonne et le couloir de sa racine
   (`alignerSurParents`, réécriture si un enfant a bougé) ; son ordre se lit entre frères.
@@ -91,4 +91,4 @@
   `projeter`.
 - Panneau « Équilibrage des flux » : inconnues par nœud et leur sort ; le lien sélectionné dit
   « déduite » ou « non déductible ». Tests : `equilibrage.test.js`, `addin-office.test.js` (case
-  vide lue et laissée vide), `run.js` (italique peint).
+  vide lue et laissée vide), `banc/liens.js` (italique peint).

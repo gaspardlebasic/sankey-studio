@@ -98,6 +98,6 @@ modèle dessiné. Nœuds et étiquettes portent `cursor: pointer`.
   opacité non numérique.
 - PowerPoint : dans le calque **« Fond »** (visible d'emblée). Le fantôme du filtre de sous-flux
   l'**écarte** (`[data-filigrane]`), sinon elle s'effacerait puis reviendrait.
-- Tests « filigrane : … » de `tests/run.js` : position, 7 tracés, sous le dessin, réglage et
+- Tests « filigrane : … » de `tests/banc/exports.js` : position, 7 tracés, sous le dessin, réglage et
   opacité, une marque par filière ; PNG comparés au réglage près (leur **différence** est la
   marque, comptée dans son coin) ; PowerPoint et page HTML.
