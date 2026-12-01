@@ -14,7 +14,7 @@ import { buildToolbar } from "./editeur/barre-outils";
 import { dom, etat } from "./editeur/etat";
 import { onCanvasDblClick, onGlobalKey } from "./editeur/interactions";
 import { viewLinks } from "./editeur/modele";
-import { buildSidebar } from "./editeur/panneau/panneau";
+import { buildSidebar, saisieEnCours } from "./editeur/panneau/panneau";
 import { applyProject, type ProjectFile } from "./editeur/projet";
 import { render } from "./editeur/rendu";
 import {
@@ -87,7 +87,12 @@ export function createApp(root: HTMLElement): void {
         setTimeout(() => { if (etat.dirtySinceSync) planifierEnvoiExcel(true); }, 0);
     };
     document.addEventListener("change", saisieFinie, true);
-    document.addEventListener("focusout", saisieFinie);
+    // Seul un champ de SAISIE qu'on quitte finit une saisie : le canevas qui
+    // perd le focus au profit du champ « Nom » n'en finit aucune, et envoyer
+    // alors ferait partir une écriture en pleine frappe.
+    document.addEventListener("focusout", e => {
+        if (e.target instanceof Element && saisieEnCours(e.target)) saisieFinie();
+    });
 
     // Crochet de test (bancs de tests/, hors Excel)
     (window as any).__sankeyTest = {

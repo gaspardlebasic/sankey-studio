@@ -18,6 +18,10 @@ import { layoutGrid, NODE_W, nodeH, PASSAGE_H } from "./placement";
 
 export function render(): void {
     const wrap = dom.canvas.parentElement as HTMLElement;
+    // Les barres de défilement se règlent AVANT de mesurer : l'aperçu n'en a pas,
+    // mais la grille d'édition qui déborde y laisse encore les siennes, et sous
+    // Windows elles prennent de la place — l'aperçu serait ajusté 15 px trop court.
+    wrap.style.overflow = etat.view === "preview" ? "hidden" : "auto";
     const visW = Math.max(1, wrap.clientWidth);
     const visH = Math.max(1, wrap.clientHeight);
     // Un ⊕ / ⊖ vient d'être cliqué : on relève l'ancien dessin pour l'animer.
@@ -41,7 +45,6 @@ export function render(): void {
     majAnnee();
 
     if (etat.view === "preview") {
-        wrap.style.overflow = "hidden";
         sizeCanvas(visW, visH);
         dessinerApercu(dom.canvas, visW, visH);
         retirerTitresDesLiens();
@@ -60,7 +63,6 @@ export function render(): void {
     }
 
     // Mode édition : positions aimantées sur la grille (colonnes × ordre).
-    wrap.style.overflow = "auto";
     majDevoilement();
     layoutGrid();
     let maxX = visW, maxY = visH;

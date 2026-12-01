@@ -255,6 +255,33 @@ module.exports = function enregistrer() {
     egal(r.apresAnnulation, r.avant, "l'annulation doit retirer le lien");
   });
 
+  /* Dans une fenêtre qui a le focus (Excel), buildSidebar() rend le focus au
+     champ qu'il refait, et ce focus prend un instantané de l'état D'APRÈS la
+     modification. Une fenêtre cachée (le banc sous macOS) n'émet pas ce focus :
+     on le rejoue. */
+  test("annulation : un seul Cmd+Z défait un choix du panneau, même s'il a rendu le focus au champ", "complexe", async p => {
+    const r = await p(`
+      const n = one('Féverolle');
+      await selectNode(n.id);
+      const avant = byId(n.id).name;
+      const i = field('Nom');
+      i.focus();
+      i.dispatchEvent(new FocusEvent('focus'));
+      i.value = 'Pois chiche';
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+      i.dispatchEvent(new Event('change', { bubbles: true }));
+      await sleep(80);
+      field('Nom').dispatchEvent(new FocusEvent('focus'));
+      const modifie = byId(n.id).name;
+      if (document.activeElement) document.activeElement.blur();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }));
+      await sleep(140);
+      return { avant, modifie, apres: byId(n.id).name };
+    `);
+    egal(r.modifie, "Pois chiche", "le nom doit d'abord changer");
+    egal(r.apres, r.avant, "un seul Cmd+Z rend le nom d'avant");
+  });
+
   test("identifiants : restent uniques même avec un compteur périmé", "compteurPerime", async p => {
     const r = await p(`
       const src = one('Féverolle');

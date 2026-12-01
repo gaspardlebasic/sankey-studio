@@ -2,6 +2,14 @@
 
 > **Quand la lire** : avant de toucher au mode Aperçu — sélection, dévoilement, sous-flux.
 
+## Le dessin remplit la zone, sans barres de défilement
+
+`render()` règle `overflow` de la zone (cachée en aperçu, `auto` en édition) **avant** de la
+mesurer. Mesurée après, la grille d'édition qui déborde y laisse encore ses barres : sous Windows
+(donc dans Excel) et Linux elles prennent 15 px, et le premier aperçu sortait trop court, à une
+autre échelle que les suivants. macOS les superpose, ce qui le cache : le test leur donne une
+épaisseur (`::-webkit-scrollbar`).
+
 ## Sélectionner dans l'aperçu, c'est cliquer le LIBELLÉ
 
 - La boîte y a la largeur de son type, souvent 0 px : le nom est la seule prise sûre. Le rectangle

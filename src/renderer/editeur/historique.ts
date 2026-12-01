@@ -28,8 +28,14 @@ function restore(json: string): void {
 }
 
 export function undo(): void {
+    const present = JSON.stringify(etat.model);
+    // Un instantané égal à l'état présent ne se défait pas : il ferait un Cmd+Z
+    // sans effet. Il en naît un quand buildSidebar() rend le focus au champ
+    // qu'il vient de refaire — dans une fenêtre qui a le focus (Excel), ce focus
+    // déclenche le snapshot d'attachSnapshotOnFocus APRÈS la modification.
+    while (undoStack.length && undoStack[undoStack.length - 1] === present) undoStack.pop();
     if (!undoStack.length) return;
-    redoStack.push(JSON.stringify(etat.model));
+    redoStack.push(present);
     restore(undoStack.pop() as string);
 }
 

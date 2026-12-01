@@ -106,6 +106,17 @@ Les sélecteurs `data-source` / `data-target` attrapent aussi bandeaux bio (`.li
   alors sur le ruban voisin, et un nœud qui glisse peut passer sur le coin visé — un test
   intermittent, une fois sur dix. Dans le volet du navigateur intégré **masqué**, les animations
   tournent au ralenti : ne pas y juger des durées.
+- **La fenêtre du banc est cachée sous macOS, montrée sous Linux** (`tests/run.js`). Sous Linux
+  (la CI, `xvfb-run`), une fenêtre cachée ne produit aucune image : la ligne de temps des
+  animations reste figée, et une transition mesurée en cours de route n'a jamais avancé. Montrée,
+  elle a le **focus**, comme dans Excel : `focus`, `blur`, `focusout` partent alors (macOS ne les
+  émet pas dans la fenêtre cachée). Un bug de focus vu en CI seulement est donc un bug d'Excel ;
+  pour l'éprouver sous macOS, rejouer l'évènement (`dispatchEvent(new FocusEvent('focus'))`).
+- **Barres de défilement** : macOS les superpose, Windows et Linux leur donnent 15 px. Une
+  mesure qui en dépend se teste en leur donnant une épaisseur (`::-webkit-scrollbar`).
+- **Reproduire la CI sur un Mac** : un conteneur Linux (`node:22-bookworm` + `xvfb` et les
+  bibliothèques d'Electron, `npm ci` dedans), le dépôt copié hors `node_modules`, puis
+  `xvfb-run -a node tests/lancer.mjs`.
 - Les cartes du panneau gardent leur état d'ouverture d'un test à l'autre ; `deplies` est remis à
   zéro par `applyProject`.
 - Fixtures qui écrivent des lignes **par position** : prévoir la case « Année ».

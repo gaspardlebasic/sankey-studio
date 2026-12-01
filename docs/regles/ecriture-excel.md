@@ -14,6 +14,10 @@
   écrit. Automatique (`persist()` → `planifierEnvoiExcel`, 300 ms) si `envoiAutomatique`
   (`ExcelApi 1.7` ; écrire coûte ~12 ms sans enregistrer), sinon par les boutons de
   « Synchronisation manuelle ». `persist()` range aussi l'apparence (800 ms).
+- **Une saisie en cours n'envoie rien** : champ texte ou nombre focalisé, l'envoi attend 2 s
+  (filet) ; `change` ou le `focusout` **d'un champ de saisie** l'envoie (300 ms). Un `focusout`
+  d'autre chose — le canevas qui cède le focus au champ « Nom » — ne finit aucune saisie :
+  l'écouter partout faisait partir une écriture en pleine frappe, dès que la fenêtre a le focus.
 - **Piège de la boucle montante** : une écriture réussie appelle `persist()`, qui reprogramme
   l'envoi. `planifierEnvoiExcel()` ne part donc que si `dirtySinceSync` — ne pas retirer ce test.
 - `pushEnCours` est le garde-fou de **réentrance** (deux écritures d'une même salve se

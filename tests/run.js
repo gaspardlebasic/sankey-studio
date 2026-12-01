@@ -73,9 +73,16 @@ const filter = process.argv.slice(2).find(a => !a.startsWith("-"));
 
 async function charger(win, fixture) {
   // Un test peut laisser un éditeur en ligne ou une surcouche ouverts : on
-  // repart d'une page propre, sinon le test suivant tombe dessus.
+  // repart d'une page propre, sinon le test suivant tombe dessus. L'éditeur en
+  // ligne est ABANDONNÉ par Échap, pas arraché : dans une fenêtre qui a le focus
+  // (Linux, cf. plus bas), retirer le champ focalisé déclenche son blur, qui le
+  // valide sur un nœud périmé et le retire lui-même — le second retrait lève.
   await win.webContents.executeJavaScript(
-    `document.querySelectorAll('.inline-edit, .ov-backdrop, .cp-backdrop, .cp-cale').forEach(e => e.remove()); true`
+    `document.querySelectorAll('.inline-edit').forEach(e =>
+       e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+     document.querySelectorAll('.inline-edit, .ov-backdrop, .cp-backdrop, .cp-cale')
+       .forEach(e => { if (e.isConnected) e.remove(); });
+     true`
   );
   await win.webContents.executeJavaScript(
     `window.__sankeyTest.loadProject(${JSON.stringify(FIXTURES[fixture])}); true`
@@ -147,7 +154,11 @@ function stubExcelIpc() {
 app.whenReady().then(async () => {
   stubExcelIpc();
   const win = new BrowserWindow({
-    width: 1000, height: 620, show: false,
+    // Montrée sous Linux (la CI, sous écran virtuel) : là, une fenêtre cachée ne
+    // produit aucune image, la ligne de temps des animations reste figée et
+    // toute transition mesurée en cours de route n'a jamais avancé. macOS anime
+    // une fenêtre cachée : on ne l'ouvre pas sous les yeux de qui lance les tests.
+    width: 1000, height: 620, show: process.platform === "linux",
     webPreferences: {
       preload: path.join(__dirname, "pont-essai.js"),
       contextIsolation: true,

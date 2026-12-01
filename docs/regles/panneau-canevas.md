@@ -27,6 +27,9 @@ exports PNG / SVG / PPT / HTML. En aperçu seulement, et s'il y a lieu : « Nive
   et la position du curseur**. Un champ en profite seul s'il passe par `field()` / `card()` : le
   repère se lit sur `.field > span` et sur le titre de la carte (qui départage les intitulés
   identiques « Largeur », « Contour », « Police » des deux cartes de type).
+- **Ce focus rendu prend un instantané** (`attachSnapshotOnFocus`) — celui de l'état D'APRÈS la
+  modification, dans une fenêtre qui a le focus (Excel). `undo()` saute donc les instantanés égaux
+  à l'état présent : sans ça, le premier Cmd+Z après un choix du panneau ne faisait rien.
 - `.card-body` est une grille à 2 colonnes ; `numberField` et `colorField` posent la classe
   `half`. **Ne pas mettre la grille sur un `<details>`** : le contenu après `<summary>` est
   enveloppé dans une boîte anonyme qui ignore le placement en grille.

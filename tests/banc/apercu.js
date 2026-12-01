@@ -72,6 +72,35 @@ module.exports = function enregistrer() {
     egal(r.restant, 0, "et retire le repère");
   });
 
+  /* Sous Windows (Excel) et Linux, les barres de défilement prennent de la
+     place ; macOS les superpose, ce qui cachait l'écart ici. On leur donne une
+     épaisseur, comme là-bas, sur la zone du canevas. */
+  test("aperçu : il occupe toute la zone, même ouvert depuis une grille d'édition qui déborde", "complexe", async p => {
+    const r = await p(`
+      const style = document.createElement('style');
+      style.textContent = '#canvas-wrap::-webkit-scrollbar { width: 15px; height: 15px; }'
+        + ' #canvas-wrap::-webkit-scrollbar-thumb { background: #999; }';
+      document.head.appendChild(style);
+      try {
+        await versEdition();
+        T.refresh();
+        const wrap = document.querySelector('#canvas-wrap');
+        const barres = { h: wrap.offsetHeight - wrap.clientHeight, l: wrap.offsetWidth - wrap.clientWidth };
+        await versApercu();
+        const svg = document.querySelector('#canvas');
+        const premier = { l: +svg.getAttribute('width'), h: +svg.getAttribute('height') };
+        const zone = { l: wrap.clientWidth, h: wrap.clientHeight };
+        await versEdition();
+        return { barres, premier, zone };
+      } finally {
+        style.remove();
+      }
+    `);
+    attendu(r.barres.h > 0 || r.barres.l > 0,
+      "la grille d'édition déborde et montre ses barres, sans quoi le test ne prouve rien : " + JSON.stringify(r.barres));
+    egal(r.premier, r.zone, "le premier dessin de l'aperçu remplit la zone, sans la place des barres de la grille");
+  });
+
   /* Sous-flux (src/shared/sous-flux.ts) sur le diagramme d'essai, filière
      Lentilles. Lentilles sèches reçoit tout ce que Tri envoie vers elle (260),
      et Tri sort 320 (260 + 60 vers Exportation) : en amont, chaque arrivée à Tri
