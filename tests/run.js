@@ -3157,13 +3157,20 @@ test("aperçu : le repère de sélection suit le libellé et disparaît avec lui
     const surA = document.querySelector('#canvas .apercu-selection')
       .parentNode.getAttribute('data-label-for');
 
+    // Le clic a posé un filtre de sous-flux : libellés et nœuds glissent vers
+    // leur nouvelle place (~520 ms). Mesurer B pendant ce glissement, c'est
+    // viser un point qui aura bougé au moment du clic : il tombe alors sur un
+    // ruban, pris pour le vide.
+    await finDesAnimations();
     await clicReel(et(b.id).gauche - 2, et(b.id).milieuY);
     const surB = document.querySelector('#canvas .apercu-selection')
       .parentNode.getAttribute('data-label-for');
     const combien = document.querySelectorAll('#canvas .apercu-selection').length;
 
     // Clic dans le vide : la sélection se referme, faute de quoi l'aperçu
-    // n'offre aucun moyen de la défaire.
+    // n'offre aucun moyen de la défaire. Le vide aussi s'attend : pendant le
+    // passage au nouveau filtre, le nœud Féverolle glisse sur ce coin.
+    await finDesAnimations();
     const c = canvasRect();
     await clicReel(c.left + 3, c.bottom - 3);
     const apres = T.selection();
@@ -3355,6 +3362,8 @@ test("sous-flux : recliquer le nœud, cliquer le vide ou quitter l'aperçu défa
     await versApercu();
     const tout = rubansPeints().length;
     const clicCible = async () => {
+      // Le clic précédent a pu lancer le glissement des libellés : on vise la cible arrêtée.
+      await finDesAnimations();
       const et = etiquettesApercu().find(e => e.id === cible.id);
       await clicReel(et.gauche - 2, et.milieuY);
     };
@@ -3363,6 +3372,7 @@ test("sous-flux : recliquer le nœud, cliquer le vide ou quitter l'aperçu défa
     await clicCible();
     const recliquer = rubansPeints().length;
     await clicCible();
+    await finDesAnimations();
     const c = canvasRect();
     await clicReel(c.left + 3, c.bottom - 3);
     const vide = rubansPeints().length;

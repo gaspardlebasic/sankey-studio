@@ -87,8 +87,12 @@ Les sélecteurs `data-source` / `data-target` attrapent aussi bandeaux bio (`.li
 ## Pièges des tests
 
 - **Attendre la fin des animations** avant de mesurer : ~600 ms après ⊕ / ⊖, ~650 ms après un clic
-  de filtre de sous-flux. Dans le volet du navigateur intégré **masqué**, les animations tournent
-  au ralenti : ne pas y juger des durées.
+  de filtre de sous-flux. Avant de **viser une cible pour la cliquer**, `await finDesAnimations()`
+  (attend la fin des animations du canevas, pas une durée), y compris avant un clic « dans le
+  vide » : un libellé qui glisse bouge de plusieurs pixels entre la mesure et le clic, qui tombe
+  alors sur le ruban voisin, et un nœud qui glisse peut passer sur le coin visé — un test
+  intermittent, une fois sur dix. Dans le volet du navigateur intégré **masqué**, les animations
+  tournent au ralenti : ne pas y juger des durées.
 - Les cartes du panneau gardent leur état d'ouverture d'un test à l'autre ; `deplies` est remis à
   zéro par `applyProject`.
 - Fixtures qui écrivent des lignes **par position** : prévoir la case « Année ».

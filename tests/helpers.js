@@ -138,6 +138,19 @@ const clicReel = async (x, y) => {
     await sleep(80);
 };
 /**
+ * Attend que les animations du canevas (Web Animations : étiquettes et nœuds qui
+ * glissent après un filtre de sous-flux ou un ⊕ / ⊖, fantôme qui s'efface) soient
+ * finies. À appeler avant de MESURER une cible pour la cliquer : un libellé qui
+ * glisse bouge de plusieurs pixels entre la mesure et le clic, qui tombe alors
+ * sur le ruban d'à côté. Filet de 3 s : une page cachée peut ne plus faire
+ * d'images, et l'animation ne finirait jamais.
+ */
+const finDesAnimations = async () => {
+    const canevas = document.querySelector('#canvas');
+    const encours = canevas.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}));
+    await Promise.race([Promise.all(encours), sleep(3000)]);
+};
+/**
  * Amène un nœud dans la fenêtre : elementFromPoint ne voit que ce qui est
  * réellement affiché, un nœud hors champ renverrait le panneau latéral.
  */
