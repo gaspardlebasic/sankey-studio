@@ -108,12 +108,14 @@
       });
     },
     /** Le calcul d'une valeur, tel que le volet le remonterait (src/addin/formules-office.ts). */
-    tracerValeur: function (cle) {
-      journal.push({ quoi: "tracer", lien: cle.sourceId + ">" + cle.targetId, t: Date.now() });
-      var etape = TRACES[cle.sourceId + ">" + cle.targetId];
+    tracerValeurs: function (cles) {
+      journal.push({ quoi: "tracer", liens: cles.map(function (c) { return c.sourceId + ">" + c.targetId; }), t: Date.now() });
       return new Promise(function (r) {
         setTimeout(function () {
-          r(etape ? { ok: true, etape: copie(etape) } : { ok: false, error: "Ligne du lien introuvable dans le tableau des liens" });
+          r(cles.map(function (cle) {
+            var etape = TRACES[cle.sourceId + ">" + cle.targetId];
+            return etape ? { ok: true, etape: copie(etape) } : { ok: false, error: "Ligne du lien introuvable dans le tableau des liens" };
+          }));
         }, 120);
       });
     },

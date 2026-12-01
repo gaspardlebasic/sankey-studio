@@ -20,7 +20,12 @@ import {
     peindreSousFlux, effacerSousFlux, partsPeintes, fantomeDuDessin, poserFantome
 } from "../renderer/sous-flux";
 import { sousFlux } from "../shared/sous-flux";
-import { anneesDistinctes, anneeParDefaut, liensPourAnnee } from "../shared/annees";
+import { anneeDeLien, anneesDistinctes, anneeParDefaut, liensPourAnnee } from "../shared/annees";
+import type { Etape, EtapeSimple } from "../shared/formules";
+import {
+    cadreBulle, cleCalcul, corpsDetaille, corpsSimple, lignesDuFlux, note, placerBulle, rubanSous,
+    type CalculsExportes
+} from "../renderer/infobulle-calcul";
 import { depliesAuNiveau, nombreDeNiveaux, PREFIXE_RESTE } from "../shared/agregation";
 import type { Cadre } from "../shared/agregation";
 
@@ -36,6 +41,12 @@ export interface DonneesVisionneuse {
     annee?: string;
     /** Toutes les années portées par les liens (facultatif : recalculé). */
     annees?: string[];
+    /**
+     * Le calcul de chaque ligne du tableau des liens, lu dans le classeur à
+     * l'export et réglé comme l'infobulle de l'éditeur (détaillé ou simplifié).
+     * Absent : réglage « Aucune », ou export sans classeur.
+     */
+    calculs?: CalculsExportes;
 }
 
 function demarrer(): void {
@@ -207,6 +218,68 @@ function demarrer(): void {
         peindreSousFlux(svg!, visible, sousFlux(dessine, visible));
     }
 
+    /* ---- Infobulles de calcul : survol d'un ruban ; un clic l'épingle, en entier ---- */
+    const calculs = d.calculs && d.calculs.parLien ? d.calculs : null;
+    const nomDuNoeud = new Map(model.nodes.map(n => [n.id, n.name]));
+    let bulle: HTMLElement | null = null;
+    let epinglee = false;
+    let rubanSurvole = "";
+    let minuteurBulle = 0;
+    let pointeur = { x: 0, y: 0 };
+
+    function cacherBulle(): void {
+        clearTimeout(minuteurBulle);
+        rubanSurvole = "";
+        epinglee = false;
+        if (bulle) { bulle.remove(); bulle = null; }
+    }
+
+    /** L'infobulle d'un ruban : trois niveaux au survol, tout le calcul épinglée. */
+    function montrerBulle(ruban: { source: string; target: string }, epingler: boolean): void {
+        if (!calculs) return;
+        const lignes = lignesDuFlux(modeleAnnee(), deplies, ruban.source, ruban.target);
+        if (!lignes.length) return;
+        if (bulle) bulle.remove();
+        const nom = (id: string) => nomDuNoeud.get(id) || id;
+        const cadre = cadreBulle(lignes.map(l => ({
+            titre: nom(l.source) + " → " + nom(l.target),
+            valeur: l.inconnue ? "valeur inconnue" : fmt(l.value) + (l.unit ? " " + l.unit : "")
+        })), epingler ? "" : "Cliquer le lien pour voir tout le calcul");
+        const profondeur = epingler ? Infinity : 3;
+        lignes.forEach((l, i) => {
+            const c = calculs.parLien[cleCalcul({ source: l.source, target: l.target, annee: anneeDeLien(l) })];
+            cadre.corps[i].appendChild(!c
+                ? note(l.inconnue ? "Valeur absente des données, déduite de l'équilibre du nœud" : "Calcul non disponible")
+                : calculs.mode === "simplifiee" ? corpsSimple(c as EtapeSimple, profondeur)
+                    : corpsDetaille(c as Etape, profondeur, epingler));
+        });
+        bulle = cadre.bulle;
+        epinglee = epingler;
+        if (epingler) {
+            bulle.classList.add("epinglee");
+            const fermer = document.createElement("button");
+            fermer.type = "button";
+            fermer.className = "calcul-fermer";
+            fermer.textContent = "✕";
+            fermer.title = "Fermer (Échap)";
+            fermer.addEventListener("click", cacherBulle);
+            bulle.appendChild(fermer);
+        }
+        placerBulle(bulle, pointeur.x, pointeur.y);
+    }
+
+    function survolerRuban(e: MouseEvent): void {
+        pointeur = { x: e.clientX, y: e.clientY };
+        if (!calculs || epinglee) return;
+        const r = rubanSous(e.target, svg!);
+        const cle = r ? r.source + ">" + r.target : "";
+        if (cle === rubanSurvole) return;
+        cacherBulle();
+        if (!r) return;
+        rubanSurvole = cle;
+        minuteurBulle = window.setTimeout(() => { if (rubanSurvole === cle) montrerBulle(r, false); }, 300);
+    }
+
     /** Relevé fait AVANT de poser ou défaire un filtre : d'où part l'animation. */
     type Transition = { avant: Instantane; fantome: SVGGElement | null };
 
@@ -214,6 +287,7 @@ function demarrer(): void {
         const avant = transition ? transition.avant : animer ? instantane(svg!, cadres) : null;
         // Le survol portait sur l'ancien dessin : il part avec lui.
         if (survol !== null) { effacerSousFlux(svg!); survol = null; }
+        cacherBulle();
         const w = Math.max(200, zone!.clientWidth);
         const h = Math.max(200, zone!.clientHeight);
         const base = modeleAnnee();
@@ -226,6 +300,8 @@ function demarrer(): void {
         }
         cadres = poserCommandesAgregees(svg!, base, deplies);
         infobulles(base);
+        // L'infobulle de calcul remplace le titre natif des rubans, qui la doublerait.
+        if (calculs) svg!.querySelectorAll("[data-source][data-target] > title").forEach(t => t.remove());
         if (avant) animerTransition(svg!, avant, cadres);
         if (transition && transition.fantome) poserFantome(svg!, transition.fantome);
         majNiveaux();
@@ -311,7 +387,15 @@ function demarrer(): void {
         return true;
     };
     svg.addEventListener("click", e => {
+        if (epinglee) cacherBulle();
         if (basculer(e.target)) return;
+        // Un ruban épingle son calcul, en entier ; le filtre n'y est pour rien.
+        const ruban = calculs && !noeudCible(e.target) ? rubanSous(e.target, svg) : null;
+        if (ruban) {
+            pointeur = { x: e.clientX, y: e.clientY };
+            montrerBulle(ruban, true);
+            return;
+        }
         // Un nœud filtre sur son sous-flux ; le vide défait tout.
         filtrer(noeudCible(e.target));
     });
@@ -319,12 +403,15 @@ function demarrer(): void {
         if ((e.key === "Enter" || e.key === " ") && basculer(e.target)) e.preventDefault();
     });
     svg.addEventListener("mouseover", survoler);
+    svg.addEventListener("mousemove", survolerRuban);
     svg.addEventListener("mouseleave", () => {
+        if (!epinglee) cacherBulle();
         if (survol === null) return;
         survol = null;
         effacerSousFlux(svg);
     });
     window.addEventListener("keydown", e => {
+        if (e.key === "Escape" && bulle) { cacherBulle(); return; }
         if (e.key === "Escape" && filtre.length) { filtrer(null); return; }
         if (!devoilement) return;
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
@@ -345,6 +432,7 @@ function demarrer(): void {
         if (annees.length > 1) parties.push("année : choisir");
         if (aDesNiveaux(model)) parties.push("⊕ déplier · ⊖ replier");
         parties.push("survol : valeurs · clic : filtrer");
+        if (calculs) parties.push("lien : son calcul");
         aide.textContent = parties.join(" · ");
     }
     dessiner(false);

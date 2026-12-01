@@ -28,5 +28,5 @@ contextBridge.exposeInMainWorld("pont", {
   onExcelChanged: cb => ipcRenderer.on("excel:changed", () => cb()),
   lireApparence: () => ipcRenderer.invoke("apparence:lire"),
   ecrireApparence: json => ipcRenderer.invoke("apparence:ecrire", json),
-  tracerValeur: (cle, feuille) => ipcRenderer.invoke("excel:tracer", cle, feuille)
+  tracerValeurs: (cles, feuille) => ipcRenderer.invoke("excel:tracer", cles, feuille)
 });

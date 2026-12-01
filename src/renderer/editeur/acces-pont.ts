@@ -89,7 +89,12 @@ const LIBELLES_EXCEL: Record<string, (args: any[]) => string> = {
     lireApparence: () => "lecture de l'apparence",
     ecrireApparence: () => "enregistrement de l'apparence",
     ajouterColonnesManquantes: () => "ajout des colonnes manquantes",
-    tracerValeur: a => `lecture des formules de « ${(a[0] && a[0].source) || "?"} → ${(a[0] && a[0].target) || "?"} »`
+    tracerValeurs: a => {
+        const cles = a[0] || [];
+        return cles.length === 1
+            ? `lecture des formules de « ${cles[0].source || "?"} → ${cles[0].target || "?"} »`
+            : `lecture des formules de ${cles.length} liens`;
+    }
 };
 
 function heureCourte(): string {
@@ -209,7 +214,7 @@ interface Capacites {
     excel: boolean;
     /** Écrire vers Excel à chaque modification (mesuré à 12 ms, phase 0). */
     envoiAutomatique: boolean;
-    /** Remonter le calcul d'une valeur de flux dans les onglets du classeur (`tracerValeur`). */
+    /** Remonter le calcul d'une valeur de flux dans les onglets du classeur (`tracerValeurs`). */
     formules: boolean;
 }
 

@@ -155,36 +155,48 @@ function lecteurOffice(context: Excel.RequestContext): Lecteur {
   };
 }
 
-/** Le calcul de la valeur d'un lien, des formules jusqu'aux données saisies. */
-export async function tracerValeurLien(cle: LienCherche, nomFeuille?: string): Promise<ResultatTrace> {
+/**
+ * Le calcul de la valeur de chaque lien demandé, des formules jusqu'aux données
+ * saisies — un résultat par lien, dans l'ordre. UN SEUL `Excel.run` et un seul
+ * lecteur pour tout le lot : une case citée par plusieurs liens (une population,
+ * un rendement) n'est lue qu'une fois. L'export HTML trace ainsi tous ses liens.
+ */
+export async function tracerValeursLiens(cles: LienCherche[], nomFeuille?: string): Promise<ResultatTrace[]> {
+  const echec = (error: string): ResultatTrace[] => cles.map(() => ({ ok: false as const, error }));
   try {
-    return await Excel.run(async (context): Promise<ResultatTrace> => {
+    return await Excel.run(async (context): Promise<ResultatTrace[]> => {
       const t = await trouverTableaux(context, nomFeuille);
-      if (!t.liens) return { ok: false, error: "Tableau des liens introuvable" };
+      if (!t.liens) return echec("Tableau des liens introuvable");
       const iValeur = t.liens.index.get("Valeur du flux");
-      if (iValeur === undefined) return { ok: false, error: "Colonne « Valeur du flux » introuvable" };
+      if (iValeur === undefined) return echec("Colonne « Valeur du flux » introuvable");
       const corps = t.liens.table.getRange();
       corps.load("values, rowIndex, columnIndex");
       await context.sync();
-      const ligne = ligneDuLien(corps.values, t.liens, cle);
-      if (ligne < 0) return { ok: false, error: "Ligne du lien introuvable dans le tableau des liens" };
-
-      const etape = await tracer(
-        { feuille: t.feuille, l: corps.rowIndex + 1 + ligne, c: corps.columnIndex + iValeur },
-        lecteurOffice(context));
-      // La racine se décrit par le tableau des liens, pas par ses voisines
-      // (à sa gauche, la destination ; à sa droite, l'unité puis un ID).
-      const valeurs = corps.values[1 + ligne];
+      const lecteur = lecteurOffice(context);
       const iUnite = t.liens.index.get("Unité");
-      delete etape.entete;
-      delete etape.source;
-      delete etape.unite;
-      etape.indicateur = `${texte(cle.source)} → ${texte(cle.target)}`;
-      const unite = iUnite === undefined ? "" : texte(valeurs[iUnite]);
-      if (unite) etape.unite = unite;
-      return { ok: true, etape };
+      const out: ResultatTrace[] = [];
+      for (const cle of cles) {
+        const ligne = ligneDuLien(corps.values, t.liens, cle);
+        if (ligne < 0) { out.push({ ok: false, error: "Ligne du lien introuvable dans le tableau des liens" }); continue; }
+        try {
+          const etape = await tracer(
+            { feuille: t.feuille, l: corps.rowIndex + 1 + ligne, c: corps.columnIndex + iValeur }, lecteur);
+          // La racine se décrit par le tableau des liens, pas par ses voisines
+          // (à sa gauche, la destination ; à sa droite, l'unité puis un ID).
+          delete etape.entete;
+          delete etape.source;
+          delete etape.unite;
+          etape.indicateur = `${texte(cle.source)} → ${texte(cle.target)}`;
+          const unite = iUnite === undefined ? "" : texte(corps.values[1 + ligne][iUnite]);
+          if (unite) etape.unite = unite;
+          out.push({ ok: true, etape });
+        } catch (e) {
+          out.push({ ok: false, error: (e as Error).message || String(e) });
+        }
+      }
+      return out;
     });
   } catch (e) {
-    return { ok: false, error: (e as Error).message || String(e) };
+    return echec((e as Error).message || String(e));
   }
 }

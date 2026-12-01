@@ -24,7 +24,8 @@ esbuild.buildSync({
   entryPoints: ["src/addin/formules-office.ts"],
   bundle: true, format: "cjs", platform: "node", target: "es2019", outfile: sortie
 });
-const { tracerValeurLien } = require(sortie);
+const { tracerValeursLiens } = require(sortie);
+const tracerValeurLien = async cle => (await tracerValeursLiens([cle]))[0];
 process.on("exit", () => { try { fs.unlinkSync(sortie); } catch (e) { /* déjà parti */ } });
 
 let ok = 0;
@@ -104,6 +105,18 @@ function classeur(liens) {
     attendu(r.ok && r.etape.enfants[0].adresse === "Féverole!B11", "retrouvée par les noms : " + JSON.stringify(r));
     const absent = await tracerValeurLien({ sourceId: "n7", targetId: "n8", source: "X", target: "Y" });
     egal(absent, { ok: false, error: "Ligne du lien introuvable dans le tableau des liens" }, "lien absent");
+  });
+
+  await test("un lot partage ses lectures : une case citée par deux liens n'est lue qu'une fois", async () => {
+    classeur();
+    const r = await tracerValeursLiens([
+      { sourceId: "n2", targetId: "n3", source: "Féverole", target: "Alimentation animale", annee: "2024" },
+      { sourceId: "n1", targetId: "n2", source: "Culture", target: "Féverole" },
+      { sourceId: "n9", targetId: "n9", source: "?", target: "?" }
+    ]);
+    egal(r.map(x => x.ok), [true, true, false], "un résultat par lien, dans l'ordre ; l'absent est dit");
+    egal(r[1].etape.enfants[0].adresse, "Féverole!B11", "le second lien remonte aussi");
+    egal(r[1].etape.enfants[0].source, "SAA 2025", "décrit depuis les lectures du premier");
   });
 
   console.log(`\n${ok}/${ok + echecs.length} tests passés`);

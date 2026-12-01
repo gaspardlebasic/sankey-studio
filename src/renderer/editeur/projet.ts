@@ -7,6 +7,7 @@ import {
     defaultTypeStyle, FlowModel, kindOf, MULTIPLICATEURS_VALEUR, NODE_KINDS,
     NODE_LABEL_POSITIONS, NodeTypeStyle, SankeyOptions, TailleExport, TextStyle
 } from "../types";
+import { modeInfobulle } from "../infobulle-calcul";
 import { oublierCalculs } from "./calcul-lien";
 import { etat } from "./etat";
 import { borneExport } from "./exports";
@@ -83,6 +84,8 @@ function normaliserLiens(): void {
     // Réglage venu après les premiers projets : sans lui, l'équilibrage était
     // automatique — on garde ce comportement, mais il devient contrôlable.
     if (typeof L.deduireInconnues !== "boolean") L.deduireInconnues = true;
+    // Venu après : une apparence d'avant garde l'infobulle détaillée de l'éditeur.
+    L.infobulles = modeInfobulle(L.infobulles);
     // `Object.assign` ne fusionne que le premier niveau : un projet écrit avant
     // le bandeau bio arrive sans `links.bio` du tout.
     L.bio = Object.assign({}, d.bio, L.bio || {});

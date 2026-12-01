@@ -303,6 +303,13 @@ export interface SankeyOptions {
         deduireInconnues: boolean;
         /** Pointe au bout des rubans, du côté du nœud d'arrivée. */
         fleches: FlecheLiens;
+        /**
+         * Infobulle au survol d'un lien (éditeur ET page HTML exportée) : le
+         * calcul de sa valeur remonté dans les onglets du classeur, détaillé
+         * (onglets, cases, formules) ou simplifié (indicateurs, valeurs,
+         * unités, sources), ou aucune. Cf. docs/regles/calcul-liens.md.
+         */
+        infobulles: "detaillee" | "simplifiee" | "aucune";
         showBorder: boolean;
         borderColor: string;
         borderWidth: number;
@@ -481,6 +488,7 @@ export function defaultOptions(): SankeyOptions {
             bio: { show: true, color: "#adcb47" },
             deduireInconnues: true,
             fleches: defaultFleches(),
+            infobulles: "detaillee",
             showBorder: false,
             borderColor: "#000000",
             borderWidth: 1

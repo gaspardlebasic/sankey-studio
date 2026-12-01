@@ -66,8 +66,11 @@ function construirePontFenetre(mandataire: Mandataire, accueil: Accueil) {
       catch { return null; }                    // pas d'apparence ≠ échec fatal
     },
 
-    tracerValeur: (cle: unknown, feuille?: string) => tunnel(mandataire, "tracerValeur", [cle, feuille],
-      { ok: false } as { ok: boolean; etape?: unknown; error?: string }),
+    /** Pas de forme d'échec unique ici : un tableau vide dit « rien de lu ». */
+    async tracerValeurs(cles: unknown[], feuille?: string): Promise<unknown[]> {
+      try { return await mandataire.appeler("tracerValeurs", cles, feuille) as unknown[]; }
+      catch (e) { return cles.map(() => ({ ok: false, error: (e as Error).message })); }
+    },
 
     ecrireApparence: (json: string) => tunnel(mandataire, "ecrireApparence", [json],
       { ok: false } as { ok: boolean; error?: string }),

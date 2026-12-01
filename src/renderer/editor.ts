@@ -4,7 +4,7 @@
 // classeur. Le reste vit dans src/renderer/editeur/ (carte dans AGENTS.md).
 
 import { commandeCliquee } from "./depliage";
-import { cacherBulle, survolerLien } from "./editeur/calcul-lien";
+import { cacherBulle, poserStyleCalcul, survolerLien } from "./editeur/calcul-lien";
 import { effacerSousFlux } from "./sous-flux";
 import { caps, pont } from "./editeur/acces-pont";
 import {
@@ -46,6 +46,7 @@ export function createApp(root: HTMLElement): void {
     dom.voileEl.append(roue, dom.voileTexteEl);
     root.appendChild(dom.voileEl);
 
+    poserStyleCalcul();
     buildToolbar();
     // Le modèle vient du classeur (amorcerDepuisClasseur), et de lui seul. Ni
     // cache local ni exemple — les envoyer dans le classeur de l'utilisatrice

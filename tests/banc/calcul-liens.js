@@ -173,4 +173,110 @@ module.exports = function enregistrer() {
     attendu(r.texte.includes("Calcul illisible : bouchon"), "un échec du classeur est dit, pas tu : " + r.texte);
     egal(excel.tracesDemandees.length, 1, "une seule lecture du classeur pour un survol");
   });
+
+  test("calcul : le mode simplifié ne montre rien du classeur, « Aucune » ne montre rien", "complexe", async (p, excel) => {
+    excel.trace = TRACE;
+    const r = await p(`${POINT_SUR_RUBAN}
+      await versApercu();
+      await reglerCarte('Liens', "Au survol d'un lien", 'simplifiee');
+      await finDesAnimations();
+      let pt = pointSurRuban();
+      if (!pt) return {};
+      bouger(pt.x, pt.y);
+      await sleep(900);
+      const simple = bulle() ? bulle().textContent : null;
+      bouger(pointVide().x, pointVide().y);
+      await reglerCarte('Liens', "Au survol d'un lien", 'aucune');
+      await finDesAnimations();
+      const titres = document.querySelectorAll('#canvas path[data-ruban] > title').length;
+      pt = pointSurRuban();
+      bouger(pt.x, pt.y);
+      await sleep(900);
+      const aucune = !!bulle();
+      await reglerCarte('Liens', "Au survol d'un lien", 'detaillee');
+      return { simple, titres, aucune };
+    `);
+    attendu(r.simple !== null && r.simple !== undefined, "une infobulle en mode simplifié");
+    attendu(r.simple.includes("Haricots en conserve en sortie d'usine") && r.simple.includes("1 266 tonnes")
+      && r.simple.includes("Hypothèse : le mix de production"), "indicateurs, valeurs, unités, sources : " + r.simple);
+    ["Lentilles haricots'!", "=B25/B52", "Diagramme!P3", "Donnée saisie, sans source"].forEach(x =>
+      attendu(!r.simple.includes(x), `rien du classeur dans le mode simplifié (« ${x} »)`));
+    egal(r.aucune, false, "« Aucune » : pas d'infobulle de calcul");
+    attendu(r.titres > 0, "« Aucune » : les rubans gardent leur titre natif (leur valeur)");
+  });
+
+  test("calcul : la page HTML exportée embarque les infobulles telles que réglées", "complexe", async (p, excel) => {
+    excel.trace = TRACE;
+    const r = await p(`${POINT_SUR_RUBAN}
+      const exporter = async mode => {
+        await reglerCarte('Liens', "Au survol d'un lien", mode);
+        const c = capterExport();
+        try {
+          [...document.querySelectorAll('#toolbar button')].find(b => b.textContent.includes('HTML')).click();
+          for (let i = 0; i < 60 && !c.fichiers.length; i++) await sleep(100);
+        } finally { c.rendre(); }
+        return c.fichiers.length ? await c.fichiers[0].blob.text() : '';
+      };
+      await versApercu();
+      const detaillee = await exporter('detaillee');
+      const aucune = await exporter('aucune');
+      const simple = await exporter('simplifiee');
+      await reglerCarte('Liens', "Au survol d'un lien", 'detaillee');
+
+      // La page simplifiée, ouverte pour de vrai : survol, puis clic qui épingle.
+      const cadre = document.createElement('iframe');
+      cadre.style.cssText = 'position:fixed;left:0;top:0;width:900px;height:600px;z-index:99;background:#fff';
+      document.body.appendChild(cadre);
+      cadre.srcdoc = simple;
+      await new Promise(res => cadre.onload = res);
+      await sleep(400);
+      const d = cadre.contentDocument;
+      const svg = d.getElementById('diagramme');
+      let pt = null;
+      for (const el of svg.querySelectorAll('path[data-ruban]:not(.lien-bio)')) {
+        const b = el.getBoundingClientRect();
+        if (b.width < 30 || b.height < 6) continue;
+        for (let y = b.top + 1; y < b.bottom - 1 && !pt; y++) {
+          const x = b.left + b.width / 2;
+          if (d.elementFromPoint(x, y) === el) pt = { x, y };
+        }
+        if (pt) break;
+      }
+      const titres = svg.querySelectorAll('path[data-ruban] > title').length;
+      const sous = d.elementFromPoint(pt.x, pt.y);
+      sous.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: pt.x, clientY: pt.y, view: cadre.contentWindow }));
+      await sleep(600);
+      const b1 = d.querySelector('.calcul-bulle');
+      const survol = b1 ? b1.textContent : null;
+      sous.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: pt.x, clientY: pt.y, view: cadre.contentWindow }));
+      await sleep(100);
+      const b2 = d.querySelector('.calcul-bulle.epinglee');
+      const epinglee = b2 ? b2.textContent : null;
+      const filtre = !d.getElementById('sous-flux').hidden;
+      d.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      cadre.contentWindow.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await sleep(50);
+      const apresEchap = !!d.querySelector('.calcul-bulle');
+      cadre.remove();
+      return { detaillee: detaillee.length, aucuneCalculs: aucune.includes('"calculs"'),
+               detailleeFormule: detaillee.includes('=B25/B52'),
+               simpleFuite: ["Lentilles haricots'!", '=B25/B52', 'Diagramme!P3', '"adresse"', '"formule"']
+                 .filter(x => simple.includes(x)),
+               simpleSource: simple.includes('SAA 2021-2024'),
+               titres, survol, epinglee, filtre, apresEchap };
+    `);
+    attendu(r.detaillee > 0, "la page détaillée est produite");
+    attendu(r.detailleeFormule, "le mode détaillé embarque les formules");
+    egal(r.aucuneCalculs, false, "« Aucune » : la page n'embarque aucun calcul");
+    egal(r.simpleFuite, [], "le mode simplifié n'embarque rien du classeur");
+    attendu(r.simpleSource, "le mode simplifié embarque les sources");
+    egal(r.titres, 0, "dans la page, l'infobulle remplace le titre natif des rubans");
+    attendu(r.survol && r.survol.includes("Haricots en conserve en sortie d'usine") && !r.survol.includes("SAA 2021-2024"),
+      "survol : trois niveaux, sans le quatrième — " + r.survol);
+    attendu(r.epinglee && r.epinglee.includes("SAA 2021-2024"), "clic : l'infobulle épinglée montre tout le calcul — " + r.epinglee);
+    egal(r.filtre, false, "cliquer un ruban ne filtre pas le diagramme");
+    egal(r.apresEchap, false, "Échap ferme l'infobulle épinglée");
+    attendu(excel.lotsDeTraces.every(n => n <= 20), "les liens sont lus par lots de 20 au plus : " + excel.lotsDeTraces);
+  });
 };
+

@@ -72,6 +72,12 @@ et même animation que l'aperçu, cf. [apercu.md](apercu.md) ; la page part non 
 **sélecteur d'année** (toutes les années voyagent). Survol et infobulles se calculent sur le
 modèle dessiné. Nœuds et étiquettes portent `cursor: pointer`.
 
+- **Infobulles de calcul** (réglage `links.infobulles`, cf. [calcul-liens.md](calcul-liens.md)) :
+  la page n'a pas le classeur, l'export **lit donc le calcul de chaque lien** et l'embarque
+  (`calculs`), détaillé ou simplifié ; « Aucune », ou rien de lisible : rien d'embarqué, les
+  rubans gardent leur titre natif. Le **simplifié n'emporte rien du classeur** (ni onglet, ni case,
+  ni formule — le test cherche ces chaînes dans le fichier). Survol : trois niveaux ; **clic sur un
+  ruban : l'infobulle s'épingle**, entière et défilable (✕, Échap, clic ailleurs) — sans filtrer.
 - La visionneuse est un bundle **construit en premier** par `build.mjs`, en mémoire, minifié, puis
   **gravé comme texte** dans les autres (`__VISIONNEUSE__`, lu par `export-html.ts`). En
   `--watch`, elle n'est pas reconstruite.

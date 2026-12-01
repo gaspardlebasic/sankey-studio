@@ -109,7 +109,9 @@ const excelSimule = {
   /** L'arbre du calcul que rend `tracerValeur` ; null : le bouchon échoue. */
   trace: null,
   /** Les liens dont le calcul a été demandé, dans l'ordre. */
-  tracesDemandees: []
+  tracesDemandees: [],
+  /** La taille de chaque lot demandé (un appel du pont, un aller-retour du tunnel). */
+  lotsDeTraces: []
 };
 
 /**
@@ -140,9 +142,12 @@ function stubExcelIpc() {
     if (excelSimule.remplissage) r.remplissage = excelSimule.remplissage;
     return r;
   });
-  ipcMain.handle("excel:tracer", (_e, cle) => {
-    excelSimule.tracesDemandees.push(cle);
-    return excelSimule.trace ? { ok: true, etape: excelSimule.trace } : { ok: false, error: "bouchon" };
+  ipcMain.handle("excel:tracer", (_e, cles) => {
+    excelSimule.lotsDeTraces.push(cles.length);
+    return cles.map(cle => {
+      excelSimule.tracesDemandees.push(cle);
+      return excelSimule.trace ? { ok: true, etape: excelSimule.trace } : { ok: false, error: "bouchon" };
+    });
   });
   ipcMain.handle("apparence:lire", () => null);
   ipcMain.handle("apparence:ecrire", (_e, json) => {
@@ -185,6 +190,7 @@ app.whenReady().then(async () => {
       excelSimule.lectures = 0;
       excelSimule.trace = null;
       excelSimule.tracesDemandees = [];
+      excelSimule.lotsDeTraces = [];
       await charger(win, t.fixture);
       await t.fn(page, excelSimule);
       console.log("  ok    " + t.name);

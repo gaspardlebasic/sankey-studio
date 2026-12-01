@@ -3,10 +3,31 @@
 > **Quand la lire** : avant de toucher à l'infobulle d'un lien, à la carte « Calcul de la
 > valeur » du panneau (`src/renderer/editeur/calcul-lien.ts`), au traçage des formules
 > (`src/shared/formules.ts`) ou à sa lecture dans Excel (`src/addin/formules-office.ts`,
-> `tracerValeur` du pont).
+> `tracerValeurs` du pont), au réglage des infobulles (`links.infobulles`) ou à leur dessin
+> (`src/renderer/infobulle-calcul.ts`), y compris dans la page HTML exportée.
 
 Survoler un lien (aperçu **et** édition) montre comment sa valeur est calculée ; le cliquer
-le sélectionne et le panneau détaille tout le calcul, jusqu'aux cases saisies à la main.
+le sélectionne et le panneau détaille tout le calcul, jusqu'aux cases saisies à la main. La
+page HTML exportée emporte les mêmes infobulles, telles que réglées.
+
+## Le réglage : détaillée, simplifiée, aucune
+
+`options.links.infobulles` (carte « Liens », « Infobulles des liens »), rangé dans l'apparence,
+**détaillée** par défaut (`normaliserLiens` → `modeInfobulle`). Il règle l'infobulle de
+l'éditeur **et** celle de la page exportée (ce qu'on voit au survol est ce qu'on exporte) :
+
+- **Détaillée** : onglets, cases, formules, nombres écrits en dur, données sans source — pour
+  qui connaît le classeur.
+- **Simplifiée** (`simplifier`, pur) : l'indicateur, sa valeur, son unité, sa source, rien
+  d'autre. Une étape **sans nom** (plage, autre classeur, nom introuvable) **disparaît**, ses
+  enfants remontent à sa place ; notes et alertes partent (affaires de classeur). C'est l'arbre
+  simplifié, pas le détaillé, que l'export embarque : **la structure du classeur ne sort pas**.
+- **Aucune** : pas d'infobulle de calcul ; les rubans gardent leur `<title>` natif (leur valeur).
+- La **carte « Calcul de la valeur » du panneau reste détaillée** quel que soit le réglage :
+  c'est l'outil de qui modélise.
+- Une seule feuille de style, `CSS_CALCUL` (`infobulle-calcul.ts`) : posée dans l'éditeur par
+  `poserStyleCalcul`, recopiée dans le gabarit de l'export. Un seul code de dessin aussi
+  (`cadreBulle`, `corpsDetaille`, `corpsSimple`, `lignesDuFlux`, `rubanSous`).
 
 ## L'hypothèse de mise en page
 
@@ -57,7 +78,10 @@ voisines (`decrire`) :
   l'année près** (`anneeDepuisCellule`, cf. [liens.md](liens.md)).
 - Feuilles comparées **sans la casse** (comme Excel). Noms définis : `NamedItem` (`type`,
   `value`), indisponible sous ExcelApi 1.4 → nom introuvable, sans lever.
-- Le pont l'expose comme `tracerValeur(cle)` sous la capacité **`formules`** ; il traverse le
+- **Par lot** : `tracerValeursLiens(cles)` trace plusieurs liens dans **un seul `Excel.run`**,
+  avec **un seul lecteur** — une case citée par plusieurs liens (population, rendement) n'est lue
+  qu'une fois. Un résultat par lien, dans l'ordre ; un lien introuvable n'empêche pas les autres.
+- Le pont l'expose comme `tracerValeurs(cles)` sous la capacité **`formules`** ; il traverse le
   tunnel comme toute méthode (le courtier relaie par nom).
 
 ## Dans l'éditeur (`calcul-lien.ts`)
@@ -81,6 +105,18 @@ voisines (`decrire`) :
 - Infobulle et carte sont en `lang="fr"` avec `hyphens: auto` : un mot trop long se coupe avec un
   tiret. Les formules, elles, ne se coupent pas en tiret (`hyphens: none`).
 
+## Dans la page HTML exportée (`exportHtml`, visionneuse)
+
+- L'export **lit tous les liens affichés** (toutes années) par lots de **20** (`LOT_EXPORT` :
+  une trace pèse 1 à 30 Ko, le message du tunnel reste sous ~600 Ko), en disant où il en est
+  dans la barre d'état, puis embarque `calculs = { mode, parLien }` indexé par `cleCalcul`
+  (couple + année). Rien de lisible : `calculs` absent.
+- La visionneuse retrouve les lignes d'un ruban comme l'éditeur (`lignesDuFlux`, flux sommés
+  compris). Survol : trois niveaux après 300 ms. **Clic sur un ruban : l'infobulle s'épingle**,
+  entière, défilable, avec un ✕ ; Échap, un autre clic ou un nouveau dessin la ferment. Le clic
+  sur un ruban **ne filtre pas** (le filtre reste l'affaire des nœuds). Titres natifs retirés.
+- Une ligne sans calcul embarqué (illisible, ou case vide) le dit dans l'infobulle.
+
 ## Tests
 
 - `tests/formules.test.js` : références, description, traçage, bornes, sur un classeur en mémoire
@@ -88,6 +124,9 @@ voisines (`decrire`) :
 - `tests/addin-formules.test.js` : l'adaptateur sur le faux Office (`formulasLocal` = `formulas`,
   `numberFormat` = « General ») — ligne du lien par IDs, année, noms ; rien n'est écrit.
 - `tests/banc/calcul-liens.js` : survol réel d'un ruban (pas d'infobulle avant le délai, plus de
-  `<title>`, trois niveaux), clic → panneau, survol en édition et échec affiché. Le bouchon
-  `excel:tracer` rend `excelSimule.trace` et note les demandes (`tracesDemandees`).
+  `<title>`, trois niveaux), clic → panneau, survol en édition et échec affiché, mode simplifié
+  (rien du classeur) et « Aucune » (titre natif gardé), export HTML dans les trois modes ouvert
+  dans une iframe (survol, épinglage, Échap, aucune fuite du classeur dans le fichier). Le
+  bouchon `excel:tracer` rend `excelSimule.trace` pour chaque lien du lot et note les demandes
+  (`tracesDemandees`) et la taille des lots (`lotsDeTraces`).
 - `tests/volet-essai.html` porte deux traces d'exemple pour regarder le rendu dans un navigateur.

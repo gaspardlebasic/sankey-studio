@@ -11,7 +11,7 @@
 "use strict";
 const {
   referencesDeFormule, lireStructuree, zoneStructuree, tracer, decrire, adresseDe,
-  zoneDepuisAdresse, formaterNombre
+  zoneDepuisAdresse, formaterNombre, simplifier
 } = require("../src/shared/formules.ts");
 
 let ok = 0;
@@ -254,6 +254,27 @@ test("traçage : référence structurée et nom défini", async () => {
     [["P!B2", "5"], ["Rendement", "2"], ["Inconnu", "Nom introuvable"]],
     "ligne de la formule dans Tableau3 ; nom défini à valeur ; nom inconnu");
   egal([r.enfants[0].indicateur, r.enfants[0].unite], ["Haricots", "t"], "la case du tableau est décrite");
+});
+
+test("simplification : ni onglet, ni case, ni formule ; une plage laisse place à ses cases", () => {
+  const arbre = {
+    adresse: "Diagramme!P2", indicateur: "A → B", valeur: "10", unite: "t", formule: "=S!B1", enfants: [{
+      adresse: "S!B1", indicateur: "Importations", valeur: "10", unite: "t", formule: "=SUM(D!D8:D9)+[1]X!A1",
+      constantes: ["5"], enfants: [
+        { adresse: "D!D8:D9", cases: 2, enfants: [
+          { adresse: "D!D8", indicateur: "haricot sec", entete: "Volume (t)", valeur: "4", saisie: true, enfants: [] },
+          { adresse: "D!D9", indicateur: "haricot sec", entete: "Volume (t)", valeur: "6", source: "Douanes 2024", saisie: true, enfants: [] }
+        ] },
+        { adresse: "[1]X!A1", note: "Autre classeur : non suivi", enfants: [] }
+      ]
+    }]
+  };
+  const s = simplifier(arbre);
+  egal(s, [{ indicateur: "A → B", enfants: [{ indicateur: "Importations", enfants: [
+    { indicateur: "haricot sec · Volume (t)", enfants: [], valeur: "4" },
+    { indicateur: "haricot sec · Volume (t)", enfants: [], valeur: "6", source: "Douanes 2024" }
+  ], valeur: "10", unite: "t" }], valeur: "10", unite: "t" }], "arbre simplifié");
+  attendu(!/!|=|D8|formule|adresse/.test(JSON.stringify(s)), "aucune trace du classeur : " + JSON.stringify(s));
 });
 
 Promise.all(enAttente).then(() => {

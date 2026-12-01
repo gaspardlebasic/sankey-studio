@@ -30,7 +30,7 @@ Le **volet** tient Office.js et le classeur ; une **fenêtre d'édition** sépar
   |---|---|
   | `excel` | un classeur est joignable en lecture / écriture |
   | `envoiAutomatique` | écrire à chaque modification, au lieu des deux boutons du panneau |
-  | `formules` | remonter le calcul d'une valeur de flux (`tracerValeur`, cf. [calcul-liens.md](calcul-liens.md)) |
+  | `formules` | remonter le calcul d'une valeur de flux (`tracerValeurs`, cf. [calcul-liens.md](calcul-liens.md)) |
 
   La deuxième se **sonde** (`ExcelApi 1.7`, `isSetSupported`). Ajouter une capacité **seulement**
   quand un point d'appel en a besoin.
@@ -45,7 +45,7 @@ Le **volet** tient Office.js et le classeur ; une **fenêtre d'édition** sépar
 Une fenêtre de dialogue Office est **aveugle** : `messageParent` et `isSetSupported`, ni
 `Excel.run`, ni `document.settings`.
 
-- **Cinq méthodes traversent** (`readExcel`, `writeExcel`, `tracerValeur`, `lireApparence`,
+- **Cinq méthodes traversent** (`readExcel`, `writeExcel`, `tracerValeurs`, `lireApparence`,
   `ecrireApparence`) et **un évènement** (plus la progression d'écriture, `pousse`). Presse-papier,
   export d'image et constantes de verrou restent locaux.
 - **Tout transite en chaînes, sans limite documentée** (~6 Ko par modification sur le classeur

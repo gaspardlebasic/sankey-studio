@@ -5,6 +5,7 @@ import {
     CONTENUS_VALEUR_NOEUD, ContenuValeurNoeud, MULTIPLICATEURS_VALEUR, MultiplicateurValeur,
     NODE_KINDS, NODE_LABEL_POSITIONS, NodeKind, NodeLabelPosition
 } from "../../types";
+import { MODES_INFOBULLE, modeInfobulle } from "../../infobulle-calcul";
 import { policeDuType, positionDuType } from "../../engine";
 import { etat } from "../etat";
 import {
@@ -319,5 +320,26 @@ export function carteLiens(rr: () => void): HTMLElement {
         ));
     }
     fontControls(b, vl, rr);
+
+    /* Infobulles : le calcul de la valeur, au survol, dans l'éditeur comme dans
+       la page HTML exportée (docs/regles/calcul-liens.md). */
+    b.appendChild(divider());
+    b.appendChild(subhead("Infobulles des liens"));
+    b.appendChild(selectField("Au survol d'un lien", modeInfobulle(etat.options.links.infobulles),
+        MODES_INFOBULLE.map(([v, t]) => [v, t] as [string, string]),
+        x => {
+            etat.options.links.infobulles = modeInfobulle(x);
+            rr();
+            buildSidebar();
+        }));
+    const mi = modeInfobulle(etat.options.links.infobulles);
+    b.appendChild(hint(mi === "detaillee"
+        ? "Le calcul de la valeur, de formule en formule : onglets, cases et formules du classeur. "
+          + "La page HTML exportée l'embarque tel quel — pour qui connaît le classeur."
+        : mi === "simplifiee"
+            ? "Le calcul sans rien du classeur : indicateurs, valeurs, unités et sources. "
+              + "C'est ce que la page HTML exportée embarque — pour un public extérieur."
+            : "Ni dans l'éditeur ni dans la page exportée : le survol d'un lien ne montre que sa valeur. "
+              + "Le panneau garde le calcul du lien sélectionné."));
     return b.parentElement as HTMLElement;
 }

@@ -639,3 +639,38 @@ export function zoneDepuisAdresse(adresse: string): Zone | null {
     const r = referencesDeFormule("=" + adresse, "").refs[0];
     return r && r.type === "zone" && r.zone.feuille ? r.zone : null;
 }
+
+/* ------------------------------------------------------------------------ */
+/*                       version simplifiée (export)                         */
+/* ------------------------------------------------------------------------ */
+
+/**
+ * Une étape réduite à ce qu'un lecteur du diagramme comprend sans le
+ * classeur : ni onglet, ni case, ni formule — l'indicateur, sa valeur, son
+ * unité, sa source. C'est ce que porte une page HTML exportée en mode simplifié :
+ * la structure du classeur n'en sort pas.
+ */
+export interface EtapeSimple {
+    indicateur: string;
+    valeur?: string;
+    unite?: string;
+    source?: string;
+    enfants: EtapeSimple[];
+}
+
+/**
+ * Simplifie un arbre de calcul. Une étape sans nom (plage, référence à un autre
+ * classeur, nom introuvable…) disparaît : ses enfants remontent à sa place, et
+ * ce qu'elle n'a pas pu suivre n'est plus mentionné (c'était une affaire de
+ * classeur). Une case citée deux fois garde son nom et sa valeur.
+ */
+export function simplifier(e: Etape): EtapeSimple[] {
+    const enfants = e.enfants.flatMap(simplifier);
+    const nom = [e.indicateur, e.entete].filter(Boolean).join(" · ");
+    if (!nom) return enfants;
+    const s: EtapeSimple = { indicateur: nom, enfants };
+    if (e.valeur !== undefined) s.valeur = e.valeur;
+    if (e.unite) s.unite = e.unite;
+    if (e.source) s.source = e.source;
+    return [s];
+}

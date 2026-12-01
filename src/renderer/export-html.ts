@@ -4,6 +4,8 @@
 // La visionneuse (src/visionneuse) est construite à part par build.mjs et
 // gravée ici comme texte (__VISIONNEUSE__) : l'éditeur n'a qu'à la recopier.
 
+import { CSS_CALCUL } from "./infobulle-calcul";
+
 declare const __VISIONNEUSE__: string;
 
 /** Le code de la visionneuse, ou "" si le build ne l'a pas gravé. */
@@ -122,6 +124,8 @@ h1 { font-size: 17px; font-weight: 600; margin: 0; flex: 1 1 auto; }
 #diagramme .sous-flux-calque { transition: opacity .3s cubic-bezier(0, .5, .5, 1); }
 #diagramme .sous-flux-calque.sous-flux-partant { opacity: 0; }
 @keyframes sous-flux-apparition { from { opacity: 0; } to { opacity: 1; } }
+/* Infobulles de calcul : la feuille de l'éditeur, recopiée (CSS_CALCUL). */
+${CSS_CALCUL}
 @media (prefers-reduced-motion: reduce) {
   #diagramme path[data-ruban], #diagramme rect[data-id],
   #diagramme rect[data-outline-for], #diagramme g[data-label-for],

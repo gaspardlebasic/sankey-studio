@@ -15,7 +15,7 @@ import {
   lireDiagramme, ecrireDiagramme, ecouterTableaux, ajouterColonnesManquantes,
   type DonneesExcel, type EvenementTableau, type ResultatAjoutColonnes, type Progression
 } from "./excel-office.js";
-import { tracerValeurLien, type LienCherche } from "./formules-office.js";
+import { tracerValeursLiens, type LienCherche } from "./formules-office.js";
 import type { Modele } from "../shared/modele-excel";
 import { FiltreEcho, AntiRebond } from "./synchro.js";
 
@@ -116,7 +116,7 @@ function construirePont(nomClasseur: string, evenements: boolean) {
     capacites: {
       excel: true,
       envoiAutomatique: evenements,  // 12 ms l'écriture : à chaque modification
-      formules: true                 // remonter le calcul d'une valeur (tracerValeur)
+      formules: true                 // remonter le calcul d'une valeur (tracerValeurs)
     },
     nomClasseur,
 
@@ -157,10 +157,10 @@ function construirePont(nomClasseur: string, evenements: boolean) {
     ecrireApparence,
 
     /**
-     * Le calcul de la valeur d'un lien, de formule en formule jusqu'aux
-     * données saisies (src/addin/formules-office.ts). Lecture seule.
+     * Le calcul de la valeur de chaque lien demandé, de formule en formule
+     * jusqu'aux données saisies (src/addin/formules-office.ts). Lecture seule.
      */
-    tracerValeur: (cle: LienCherche, feuille?: string) => tracerValeurLien(cle, feuille),
+    tracerValeurs: (cles: LienCherche[], feuille?: string) => tracerValeursLiens(cles, feuille),
     
     /**
      * Ajoute les colonnes manquantes aux tableaux du diagramme.

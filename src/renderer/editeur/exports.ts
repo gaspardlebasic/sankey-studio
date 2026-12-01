@@ -1,6 +1,7 @@
 // Exports PNG, SVG, PowerPoint et page HTML : taille, nom de fichier daté,
 // enregistrement par le pont. Règles : docs/regles/exports.md.
 
+import { calculsPourExport } from "./calcul-lien";
 import { FlowNode, TailleExport } from "../types";
 import { anneesDistinctes } from "../../shared/annees";
 import { openMenuPopover } from "../ui";
@@ -318,6 +319,12 @@ export async function exportHtml(): Promise<void> {
     // visionneuse qui choisit celle qu'on dessine. Les nœuds, eux, ne dépendent
     // pas de l'année.
     const liens = liensAffichesToutesAnnees();
+    // Les infobulles de calcul, telles que réglées : la page n'a pas le
+    // classeur, elle emporte donc les calculs (simplifiés, s'il le faut : rien
+    // du classeur n'en sort alors).
+    const calculs = await calculsPourExport(liens, (faits, total) => {
+        if (total) setStatus(`Export HTML : lecture des formules (${faits} / ${total} liens)…`);
+    });
     const donnees = {
         version: 2, titre,
         // Les positions de la grille d'édition n'ont rien à faire dans la page.
@@ -328,7 +335,8 @@ export async function exportHtml(): Promise<void> {
         options: etat.options,
         deplies: Array.from(etat.deplies),
         annee: anneeRetenue(),
-        annees: anneesDistinctes(liens)
+        annees: anneesDistinctes(liens),
+        ...(calculs ? { calculs } : {})
     };
     const polices = await policesEmbarquees();
     const html = pageInteractive({ titre, donnees, code: CODE_VISIONNEUSE, polices });
