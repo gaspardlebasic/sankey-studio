@@ -2027,8 +2027,14 @@ export function wrapText(text: string, maxChars: number): string[] {
                 lines.push(current);
                 current = "";
             }
-            lines.push(w.slice(0, maxChars));
-            w = w.slice(maxChars);
+            // Un mot trop long se coupe AVEC UN TIRET, qui tient dans la largeur
+            // de la ligne : « Approvisio- / nnement », jamais « Approvision /
+            // nement ». Un mot composé se coupe d'abord à son propre trait
+            // d'union (« agro- / alimentaire »), sans en ajouter un second.
+            const trait = w.lastIndexOf("-", maxChars - 1);
+            const n = trait >= 1 ? trait + 1 : maxChars > 2 ? maxChars - 1 : maxChars;
+            lines.push(w.slice(0, n) + (trait < 1 && n < maxChars ? "-" : ""));
+            w = w.slice(n);
         }
         push(w);
     });

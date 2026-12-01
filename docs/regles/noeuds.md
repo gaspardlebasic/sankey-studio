@@ -52,6 +52,11 @@ contour, mosaïque.
 
 ## Étiquettes
 
+- **Un mot plus long que la ligne se coupe avec un tiret** (`wrapText`, aperçu, exports et boîtes
+  d'édition) : le tiret tient dans la largeur — « Approvisio- / nnement », jamais « Approvision /
+  nement », illisible. Un mot composé se coupe d'abord à son propre trait d'union (« agro- /
+  alimentaire »), sans en ajouter un second.
+
 - **Position** (`nodeLabels.position`, reprise par type via `nodeTypes.<type>.position`, `null` =
   global) : « À côté », « En dessous », « Centré sur le nœud » (sur la boîte), « À l'extérieur du
   graphique ».
