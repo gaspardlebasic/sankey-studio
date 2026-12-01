@@ -13,7 +13,8 @@
  *    qui empêche le tableau des liens de glisser quand celui des nœuds grandit.
  *
  * Ce qu'il ne reproduit pas : le recalcul des formules (une formule reste une
- * chaîne), la mise en forme, les évènements.
+ * chaîne), la mise en forme (`numberFormat` vaut toujours « General »), les
+ * évènements, les noms définis.
  */
 
 /* ------------------------------ grille ------------------------------ */
@@ -88,6 +89,15 @@ class FausseP1age {
     if (this._formulas === undefined) throw new Error("formulas lu avant sync()");
     return this._formulas;
   }
+  /** Ce faux classeur parle anglais : la formule locale est la formule. */
+  get formulasLocal() {
+    if (this._formulasLocal === undefined) throw new Error("formulasLocal lu avant sync()");
+    return this._formulasLocal;
+  }
+  get numberFormat() {
+    if (this._numberFormat === undefined) throw new Error("numberFormat lu avant sync()");
+    return this._numberFormat;
+  }
   set values(v) { this.ctx._file.push({ type: "values", plage: this, data: v }); }
   set formulas(v) { this.ctx._file.push({ type: "formulas", plage: this, data: v }); }
 
@@ -150,6 +160,8 @@ class FausseP1age {
     };
     if (this._charge.has("values")) this._values = grille("values");
     if (this._charge.has("formulas")) this._formulas = grille("formulas");
+    if (this._charge.has("formulasLocal")) this._formulasLocal = grille("formulas");
+    if (this._charge.has("numberFormat")) this._numberFormat = grille("values").map(l => l.map(() => "General"));
   }
 }
 

@@ -18,7 +18,8 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("pont", {
   capacites: {
     excel: true,
-    envoiAutomatique: true
+    envoiAutomatique: true,
+    formules: true
   },
   nomClasseur: "Classeur d'essai.xlsx",
   readExcel: () => ipcRenderer.invoke("excel:read"),
@@ -26,5 +27,6 @@ contextBridge.exposeInMainWorld("pont", {
     ipcRenderer.invoke("excel:write", model, chemin, feuille, options),
   onExcelChanged: cb => ipcRenderer.on("excel:changed", () => cb()),
   lireApparence: () => ipcRenderer.invoke("apparence:lire"),
-  ecrireApparence: json => ipcRenderer.invoke("apparence:ecrire", json)
+  ecrireApparence: json => ipcRenderer.invoke("apparence:ecrire", json),
+  tracerValeur: (cle, feuille) => ipcRenderer.invoke("excel:tracer", cle, feuille)
 });

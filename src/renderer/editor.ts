@@ -4,6 +4,7 @@
 // classeur. Le reste vit dans src/renderer/editeur/ (carte dans AGENTS.md).
 
 import { commandeCliquee } from "./depliage";
+import { cacherBulle, survolerLien } from "./editeur/calcul-lien";
 import { effacerSousFlux } from "./sous-flux";
 import { caps, pont } from "./editeur/acces-pont";
 import {
@@ -54,7 +55,13 @@ export function createApp(root: HTMLElement): void {
     dom.canvas.addEventListener("click", onApercuClick);
     // Survoler un nœud de l'aperçu peint son sous-flux sur le diagramme entier.
     dom.canvas.addEventListener("mouseover", survolerApercu);
+    // Survoler un lien montre le calcul de sa valeur, lu dans les onglets du classeur.
+    dom.canvas.addEventListener("mousemove", survolerLien);
+    dom.canvas.addEventListener("mousedown", cacherBulle);
+    dom.canvas.parentElement?.addEventListener("scroll", cacherBulle);
+    window.addEventListener("blur", cacherBulle);
     dom.canvas.addEventListener("mouseleave", () => {
+        cacherBulle();
         if (etat.survolSousFlux === null) return;
         etat.survolSousFlux = null;
         effacerSousFlux(dom.canvas);

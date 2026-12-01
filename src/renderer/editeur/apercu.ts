@@ -11,8 +11,9 @@ import {
     aDesNiveaux as aDesNiveauxModele, dessinerAgrege, modeleDessine, poserCommandesAgregees
 } from "../apercu-agrege";
 import { sousFlux } from "../../shared/sous-flux";
+import { liensDuTrace, lienSous, montrerCalcul } from "./calcul-lien";
 import { dom, etat } from "./etat";
-import { nodeById, viewModel, viewNodes } from "./modele";
+import { nodeById, select, viewModel, viewNodes } from "./modele";
 import { buildSidebar } from "./panneau/panneau";
 import { SVGNS } from "./placement";
 import { render } from "./rendu";
@@ -359,9 +360,26 @@ export function onApercuClick(e: MouseEvent): void {
     if (commande) { basculerDepliage(commande.id, commande.deplier); return; }
     const cible = (e.target as Element).closest("g[data-label-for], rect[data-id]");
     const id = cible && (cible.getAttribute("data-label-for") || cible.getAttribute("data-id"));
+    // Un ruban se sélectionne : le panneau montre sa carte et le calcul de sa
+    // valeur. Le filtre de sous-flux n'y est pour rien et reste en place.
+    const ruban = id ? null : lienSous(e.target);
+    const liens = ruban ? liensDuTrace(ruban.source, ruban.target) : [];
+    if (ruban && liens.length === 1) { select("link", liens[0].id); montrerCalcul(); return; }
+    if (ruban && liens.length > 1) {
+        etat.selection = { type: null, id: "" };
+        etat.fluxSelectionne = ruban;
+        buildSidebar();
+        marquerSelectionApercu();
+        montrerCalcul();
+        return;
+    }
     if (!id) {
         // Le vide défait tout : la sélection ET le filtre de sous-flux.
-        if (etat.selection.type) { etat.selection = { type: null, id: "" }; buildSidebar(); }
+        if (etat.selection.type || etat.fluxSelectionne) {
+            etat.selection = { type: null, id: "" };
+            etat.fluxSelectionne = null;
+            buildSidebar();
+        }
         if (etat.filtreSousFlux.length) filtrerSousFlux(null);
         else marquerSelectionApercu();
         return;

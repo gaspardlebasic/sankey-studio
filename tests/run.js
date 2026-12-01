@@ -64,7 +64,8 @@ const { tests, Echec } = require("./banc/cadre");
   require("./banc/apercu"),
   require("./banc/devoilement-annee"),
   require("./banc/exports"),
-  require("./banc/valeurs-fleches")
+  require("./banc/valeurs-fleches"),
+  require("./banc/calcul-liens")
 ].forEach(enregistrer => enregistrer());
 const filter = process.argv.slice(2).find(a => !a.startsWith("-"));
 
@@ -97,7 +98,11 @@ const excelSimule = {
   /** Le témoin de la barre d'état, lu par le bouchon AU MOMENT de l'écriture. */
   temoinAuLancement: null,
   /** Le voile « écriture en cours », vu par le bouchon au moment de l'écriture. */
-  voileAuLancement: null
+  voileAuLancement: null,
+  /** L'arbre du calcul que rend `tracerValeur` ; null : le bouchon échoue. */
+  trace: null,
+  /** Les liens dont le calcul a été demandé, dans l'ordre. */
+  tracesDemandees: []
 };
 
 /**
@@ -127,6 +132,10 @@ function stubExcelIpc() {
     const r = { ok: true, live: true, path: "Classeur d'essai.xlsx", sheetName: "Diagramme", cellules: 3 };
     if (excelSimule.remplissage) r.remplissage = excelSimule.remplissage;
     return r;
+  });
+  ipcMain.handle("excel:tracer", (_e, cle) => {
+    excelSimule.tracesDemandees.push(cle);
+    return excelSimule.trace ? { ok: true, etape: excelSimule.trace } : { ok: false, error: "bouchon" };
   });
   ipcMain.handle("apparence:lire", () => null);
   ipcMain.handle("apparence:ecrire", (_e, json) => {
@@ -163,6 +172,8 @@ app.whenReady().then(async () => {
       excelSimule.apparence = null;
       excelSimule.lecture = null;
       excelSimule.lectures = 0;
+      excelSimule.trace = null;
+      excelSimule.tracesDemandees = [];
       await charger(win, t.fixture);
       await t.fn(page, excelSimule);
       console.log("  ok    " + t.name);

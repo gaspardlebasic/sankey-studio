@@ -49,6 +49,30 @@
     hasLane: true, hasKind: true, hasBio: true
   };
 
+  // Ce que rendrait le traçage des formules, pour chaque lien.
+  var TRACES = {
+    "n1>n2": {
+      adresse: "Diagramme!P2", indicateur: "Production → Lait cru", valeur: "5 500", unite: "t",
+      formule: "=Collecte!$B$9", enfants: [{
+        adresse: "Collecte!B9", indicateur: "Lait collecté auprès des exploitations bretonnes en 2024",
+        valeur: "5 500", unite: "tonnes", formule: "=B6*B7*(1-B8)", constantes: [], enfants: [
+          { adresse: "Collecte!B6", indicateur: "Nombre de vaches laitières", valeur: "742", unite: "têtes",
+            source: "Agreste, recensement agricole 2020", saisie: true, enfants: [] },
+          { adresse: "Collecte!B7", indicateur: "Rendement laitier annuel par vache", valeur: "7,9", unite: "t/vache",
+            formule: "=SOMME(Rendements!C4:C6)/3", constantes: [], enfants: [
+              { adresse: "Rendements!C4:C6", cases: 3, enfants: [
+                { adresse: "Rendements!C4", indicateur: "Prim'Holstein", entete: "Rendement (t/vache)", valeur: "9,1", saisie: true, enfants: [] },
+                { adresse: "Rendements!C5", indicateur: "Normande", entete: "Rendement (t/vache)", valeur: "6,9", saisie: true, enfants: [] },
+                { adresse: "Rendements!C6", indicateur: "Montbéliarde", entete: "Rendement (t/vache)", valeur: "7,7", saisie: true, enfants: [] }
+              ] }
+            ] },
+          { adresse: "Collecte!B8", indicateur: "Part autoconsommée à la ferme", valeur: "6 %",
+            source: "hypothèse : comme la moyenne nationale (Idele 2022)", saisie: true, enfants: [] }
+        ] }]
+    },
+    "n2>n3": { adresse: "Diagramme!P3", indicateur: "Lait cru → Beurre", valeur: "92", unite: "t", saisie: true, enfants: [] }
+  };
+
   var journal = [];
   var apparence = null;
   var rappel = null;
@@ -70,7 +94,7 @@
 
   window.pont = {
     // Les mêmes capacités que src/addin/pont.ts.
-    capacites: { excel: true, envoiAutomatique: true },
+    capacites: { excel: true, envoiAutomatique: true, formules: true },
     nomClasseur: "flux lait essai.xlsx",
     readExcel: function () {
       journal.push({ quoi: "read", t: Date.now() });
@@ -81,6 +105,16 @@
       return Promise.resolve({
         ok: true, live: true, path: "flux lait essai.xlsx",
         sheetName: "Diagramme", enregistre: false, formules: 0, ms: 12
+      });
+    },
+    /** Le calcul d'une valeur, tel que le volet le remonterait (src/addin/formules-office.ts). */
+    tracerValeur: function (cle) {
+      journal.push({ quoi: "tracer", lien: cle.sourceId + ">" + cle.targetId, t: Date.now() });
+      var etape = TRACES[cle.sourceId + ">" + cle.targetId];
+      return new Promise(function (r) {
+        setTimeout(function () {
+          r(etape ? { ok: true, etape: copie(etape) } : { ok: false, error: "Ligne du lien introuvable dans le tableau des liens" });
+        }, 120);
       });
     },
     onExcelChanged: function (cb) { rappel = cb; },

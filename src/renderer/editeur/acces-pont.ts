@@ -88,7 +88,8 @@ const LIBELLES_EXCEL: Record<string, (args: any[]) => string> = {
     },
     lireApparence: () => "lecture de l'apparence",
     ecrireApparence: () => "enregistrement de l'apparence",
-    ajouterColonnesManquantes: () => "ajout des colonnes manquantes"
+    ajouterColonnesManquantes: () => "ajout des colonnes manquantes",
+    tracerValeur: a => `lecture des formules de « ${(a[0] && a[0].source) || "?"} → ${(a[0] && a[0].target) || "?"} »`
 };
 
 function heureCourte(): string {
@@ -208,9 +209,11 @@ interface Capacites {
     excel: boolean;
     /** Écrire vers Excel à chaque modification (mesuré à 12 ms, phase 0). */
     envoiAutomatique: boolean;
+    /** Remonter le calcul d'une valeur de flux dans les onglets du classeur (`tracerValeur`). */
+    formules: boolean;
 }
 
-const SANS_CAPACITE: Capacites = { excel: false, envoiAutomatique: false };
+const SANS_CAPACITE: Capacites = { excel: false, envoiAutomatique: false, formules: false };
 
 export function caps(): Capacites {
     const d = pont();

@@ -462,3 +462,44 @@ button.linklike:hover { color: var(--dark); }
     padding: 9px 10px; }
 #toolbar button[disabled] { opacity: .45; cursor: default; }
 #toolbar button[disabled]:hover { background: none; color: var(--dark); }
+
+/* ----------------- Calcul d'une valeur de flux (calcul-lien.ts) -----------------
+   Infobulle au survol d'un lien, carte « Calcul de la valeur » du panneau. Les
+   mots trop longs se coupent avec un tiret (`hyphens`, page en `lang="fr"`). */
+.calcul-bulle, .calcul-panneau { hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+.calcul-bulle {
+    position: fixed; z-index: 60; pointer-events: none;
+    width: max-content; max-width: min(440px, calc(100vw - 24px)); max-height: 70vh; overflow: hidden;
+    background: var(--bright); border: var(--hairline) solid var(--dark); border-radius: var(--radius);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .16); padding: 10px 12px; font-size: 12px; line-height: 1.4;
+}
+.calcul-tete { display: flex; justify-content: space-between; gap: 12px; align-items: baseline;
+    padding-bottom: 6px; margin-bottom: 6px; border-bottom: var(--hairline) solid var(--grey); }
+.calcul-titre { font-weight: 700; }
+.calcul-tete strong { white-space: nowrap; }
+.calcul-pied { margin-top: 8px; padding-top: 6px; border-top: var(--hairline) solid var(--grey);
+    color: var(--muted); font-size: 11px; }
+.calcul-racine { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; margin-bottom: 4px; }
+.calcul-arbre { list-style: none; margin: 4px 0 0; padding: 0 0 0 10px;
+    border-left: var(--hairline) solid var(--grey); }
+.calcul-arbre > li { margin: 0 0 6px; }
+.calcul-arbre > li:last-child { margin-bottom: 0; }
+.calcul-arbre details > summary { list-style: none; cursor: pointer; }
+.calcul-arbre details > summary::-webkit-details-marker { display: none; }
+.calcul-arbre details > summary .calcul-nom::before { content: "▾ "; color: var(--muted); }
+.calcul-arbre details:not([open]) > summary .calcul-nom::before { content: "▸ "; }
+.calcul-etape { padding: 2px 0; }
+.calcul-nom { font-weight: 600; color: var(--dark); }
+.calcul-chiffre { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.calcul-adresse { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.calcul-formule { display: inline-block; max-width: 100%; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 11px; background: var(--light); padding: 1px 4px; overflow-wrap: anywhere; hyphens: none; }
+.calcul-source { color: var(--dark); }
+.calcul-etiquette { font-weight: 600; }
+.calcul-alerte { color: var(--dark); background: var(--light); border-left: 2px solid var(--dark);
+    padding: 1px 6px; margin-top: 2px; }
+.calcul-note, .calcul-suite { color: var(--muted); font-style: italic; }
+.calcul-bloc + .calcul-bloc { margin-top: 10px; padding-top: 8px; border-top: var(--hairline) solid var(--grey); }
+.calcul-sous-titre { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; margin-bottom: 4px; }
+.calcul-panneau { font-size: 12px; line-height: 1.4; }
+.calcul-panneau .calcul-contenu { margin-bottom: 6px; }

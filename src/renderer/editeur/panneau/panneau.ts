@@ -8,6 +8,7 @@ import { anneeDeLien } from "../../../shared/annees";
 import { couleurDuNoeud } from "../canevas";
 import { dom, etat } from "../etat";
 import { deleteSelected, distinctFilieres, nodeById, viewModel } from "../modele";
+import { carteCalcul, liensDuTrace } from "../calcul-lien";
 import { buildAlertePanel, buildExcelPanel } from "./alertes";
 import { buildAppearance } from "./apparence";
 import {
@@ -230,7 +231,23 @@ export function buildSidebar(): void {
             s.appendChild(dangerBtn("Supprimer le lien", deleteSelected));
             attachSnapshotOnFocus(s);
             dom.sidebar.appendChild(s);
+            // Le calcul de la valeur, remonté dans les onglets du classeur.
+            const calcul = etat.excelPath ? carteCalcul([l]) : null;
+            if (calcul) dom.sidebar.appendChild(calcul);
         }
+    } else if (etat.fluxSelectionne && etat.view === "preview") {
+        // Un flux sommé de l'aperçu : pas de carte d'édition (il n'est pas UNE
+        // ligne du tableau), mais le calcul de chacune des lignes qu'il additionne.
+        const f = etat.fluxSelectionne;
+        const s = section("Flux sélectionné");
+        const nom = (id: string) => nodeById(id)?.name
+            ?? (dom.canvas.querySelector(`[data-label-for="${CSS.escape(id)}"]`)?.textContent || id);
+        s.appendChild(readonly("Flux", `${nom(f.source)} → ${nom(f.target)}`));
+        s.appendChild(hint("Ce flux additionne plusieurs lignes du tableau des liens : "
+            + "déplier ses nœuds (⊕) pour les voir une à une."));
+        dom.sidebar.appendChild(s);
+        const calcul = carteCalcul(liensDuTrace(f.source, f.target), "Calcul du flux");
+        if (calcul) dom.sidebar.appendChild(calcul);
     } else {
         const s = section("Sélection");
         const p = document.createElement("p");

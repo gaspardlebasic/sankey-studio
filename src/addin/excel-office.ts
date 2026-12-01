@@ -105,7 +105,7 @@ const MIN_LIGNES = 1;
 
 /* --------------------------- repérage --------------------------- */
 
-interface TableauTrouve {
+export interface TableauTrouve {
   table: Excel.Table;
   entetes: string[];
   /** Position de chaque en-tête, par nom. Un classeur peut les avoir dans un autre ordre. */
@@ -139,7 +139,7 @@ function indexer(entetes: string[]): Map<string, number> {
  * La feuille demandée est donc prioritaire ; à défaut, on prend une feuille qui
  * porte LES DEUX tableaux, jamais deux moitiés cueillies sur deux feuilles.
  */
-async function trouverTableaux(
+export async function trouverTableaux(
   context: Excel.RequestContext, nomFeuille?: string
 ): Promise<Tableaux> {
   const tables = context.workbook.tables;

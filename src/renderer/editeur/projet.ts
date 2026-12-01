@@ -7,6 +7,7 @@ import {
     defaultTypeStyle, FlowModel, kindOf, MULTIPLICATEURS_VALEUR, NODE_KINDS,
     NODE_LABEL_POSITIONS, NodeTypeStyle, SankeyOptions, TailleExport, TextStyle
 } from "../types";
+import { oublierCalculs } from "./calcul-lien";
 import { etat } from "./etat";
 import { borneExport } from "./exports";
 import { newId } from "./modele";
@@ -32,6 +33,8 @@ export interface ProjectFile {
 
 export function applyProject(p: ProjectFile): void {
     etat.model = p.model;
+    oublierCalculs();                   // les traces décrivaient l'ancien modèle
+    etat.fluxSelectionne = null;
     // Compat : garantit le champ filiere sur les anciens projets
     etat.model.nodes.forEach(n => {
         if (n.filiere === undefined) n.filiere = "";

@@ -136,6 +136,7 @@ export function deleteSelected(): void {
 
 export function select(type: "node" | "link" | null, id: string): void {
     etat.selection = { type, id };
+    etat.fluxSelectionne = null;
     buildSidebar();
     // En édition, la sélection change le dessin (halo, points de liaison, « + »).
     // Dans l'aperçu, refaire le Sankey pour un simple clic serait cher pour

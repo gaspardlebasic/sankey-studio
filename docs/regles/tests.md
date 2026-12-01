@@ -18,7 +18,7 @@ commandes : il découvre les `tests/*.test.js`, lance Electron comme il faut par
      de `tests/banc/cadre.js`). Domaines : `creation`, `interactions` (gestes du canevas),
      `synchro-classeur`, `placement`, `noeuds-types`, `agregation`, `etiquettes`, `panneau`,
      `filieres-empilees`, `colonnes`, `liens`, `apercu` (sous-flux compris), `devoilement-annee`,
-     `exports`, `valeurs-fleches`. Un nouveau domaine = un fichier + un `require` **en toutes
+     `exports`, `valeurs-fleches`, `calcul-liens`. Un nouveau domaine = un fichier + un `require` **en toutes
      lettres** dans la liste de `tests/run.js` (knip ne suit pas un chemin calculé).
    - **L'ordre de cette liste est l'ordre d'exécution**, et il compte : un scénario hérite de
      l'état de séance du précédent (cartes du panneau ouvertes, réglages). Les domaines y sont
@@ -54,7 +54,9 @@ commandes : il découvre les `tests/*.test.js`, lance Electron comme il faut par
      bundle construit) et la **mise en forme**, dans un fuseau imposé (`process.env.TZ`) contre une
      chaîne écrite à la main. Construit `dist/addin` s'il manque (sauter en silence ne dirait
      rien).
-   - Suites pures : `agregation`, `equilibrage`, `sous-flux`, `cache-excel`, `addin-onlyoffice`.
+   - `tests/addin-formules.test.js` : la lecture des formules d'un lien (`formules-office.ts`) sur
+     le même faux classeur (cf. [calcul-liens.md](calcul-liens.md)).
+   - Suites pures : `agregation`, `equilibrage`, `sous-flux`, `formules`, `cache-excel`, `addin-onlyoffice`.
 5. **`tests/volet-essai.html`** (`npm run serve` puis `/volet-essai.html`) — le renderer **sous les
    capacités du complément**, sans Excel : faux `window.pont` au-dessus d'un classeur en
    mémoire ; `window.__volet` donne le journal, l'apparence rangée et `modifierDansExcel()`. Pour

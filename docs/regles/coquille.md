@@ -23,15 +23,16 @@ Le **volet** tient Office.js et le classeur ; une **fenêtre d'édition** sépar
 - Toute la surface Excel passe par **un seul accesseur**, `window.pont` : `pont.ts` (volet,
   sur Office.js) et `pont-fenetre.ts` (fenêtre, par le tunnel). Les bancs en posent de faux
   (`tests/pont-essai.js`, pages de `tests/`). **Aucun appel à Office.js dans `src/renderer/`.**
-- **Le renderer ne teste jamais la plateforme : il demande une CAPACITÉ** (`caps()`). Deux, et
+- **Le renderer ne teste jamais la plateforme : il demande une CAPACITÉ** (`caps()`). Trois, et
   c'est voulu :
 
   | Capacité | Ce qu'elle commande |
   |---|---|
   | `excel` | un classeur est joignable en lecture / écriture |
   | `envoiAutomatique` | écrire à chaque modification, au lieu des deux boutons du panneau |
+  | `formules` | remonter le calcul d'une valeur de flux (`tracerValeur`, cf. [calcul-liens.md](calcul-liens.md)) |
 
-  La seconde se **sonde** (`ExcelApi 1.7`, `isSetSupported`). Ajouter une capacité **seulement**
+  La deuxième se **sonde** (`ExcelApi 1.7`, `isSetSupported`). Ajouter une capacité **seulement**
   quand un point d'appel en a besoin.
 - **L'apparence voyage dans le classeur** (`document.settings`, ~1,9 Ko) : `ProjectAppearance` =
   tout sauf le modèle, plus les `colorOverride` des liens indexés par le couple d'IDs. Elles sont
@@ -44,7 +45,7 @@ Le **volet** tient Office.js et le classeur ; une **fenêtre d'édition** sépar
 Une fenêtre de dialogue Office est **aveugle** : `messageParent` et `isSetSupported`, ni
 `Excel.run`, ni `document.settings`.
 
-- **Cinq méthodes traversent** (`readExcel`, `writeExcel`, `excelFormulas`, `lireApparence`,
+- **Cinq méthodes traversent** (`readExcel`, `writeExcel`, `tracerValeur`, `lireApparence`,
   `ecrireApparence`) et **un évènement** (plus la progression d'écriture, `pousse`). Presse-papier,
   export d'image et constantes de verrou restent locaux.
 - **Tout transite en chaînes, sans limite documentée** (~6 Ko par modification sur le classeur

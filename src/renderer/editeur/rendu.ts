@@ -8,6 +8,7 @@ import {
     bornerColonnes, dessinerApercu, majAnnee, majDevoilement, majNiveaux, majSousFlux,
     marquerSelectionApercu, poserCommandesApercu
 } from "./apercu";
+import { cacherBulle, retirerTitresDesLiens } from "./calcul-lien";
 import { renderEditor } from "./canevas";
 import { dom, etat } from "./etat";
 import { viewNodes } from "./modele";
@@ -28,6 +29,8 @@ export function render(): void {
         && dom.canvas.classList.contains("apercu") ? instantane(dom.canvas, etat.derniersCadres) : null;
     etat.animerProchainRendu = false;
     while (dom.canvas.firstChild) dom.canvas.removeChild(dom.canvas.firstChild);
+    // L'infobulle d'un calcul désignait un lien de l'ancien dessin.
+    cacherBulle();
     // Le survol était peint sur l'ancien dessin : il part avec lui.
     dom.canvas.classList.remove("survol-sous-flux");
     etat.survolSousFlux = null;
@@ -41,6 +44,7 @@ export function render(): void {
         wrap.style.overflow = "hidden";
         sizeCanvas(visW, visH);
         dessinerApercu(dom.canvas, visW, visH);
+        retirerTitresDesLiens();
         // Le dessin est celui du diagramme ENTIER : on ne masque qu'après coup,
         // si bien qu'une colonne qui arrive ne déplace rien.
         if (etat.options.devoilement.show) {

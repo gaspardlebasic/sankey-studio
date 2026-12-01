@@ -66,6 +66,9 @@ function construirePontFenetre(mandataire: Mandataire, accueil: Accueil) {
       catch { return null; }                    // pas d'apparence ≠ échec fatal
     },
 
+    tracerValeur: (cle: unknown, feuille?: string) => tunnel(mandataire, "tracerValeur", [cle, feuille],
+      { ok: false } as { ok: boolean; etape?: unknown; error?: string }),
+
     ecrireApparence: (json: string) => tunnel(mandataire, "ecrireApparence", [json],
       { ok: false } as { ok: boolean; error?: string }),
     

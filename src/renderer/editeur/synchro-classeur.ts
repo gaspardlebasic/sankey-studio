@@ -9,6 +9,7 @@ import { FlowLink, FlowNode, NodeKind, partBio } from "../types";
 import { anneeDeLien, cleLienAnnee } from "../../shared/annees";
 import { alignerSurParents } from "../../shared/agregation";
 import { caps, majProgressionEcriture, pont } from "./acces-pont";
+import { oublierCalculs } from "./calcul-lien";
 import { anneeRetenue } from "./apercu";
 import { dom, etat } from "./etat";
 import { newId } from "./modele";
@@ -580,6 +581,7 @@ function resoudreOrdresExcel(
 }
 
 export function reconcileFromExcel(data: ExcelData): boolean {
+    oublierCalculs();
     const nodesById = new Map(etat.model.nodes.map(n => [n.id, n]));
     const { ordres, assigned: ordresAssignes } = resoudreOrdresExcel(data, nodesById);
     let assigned = ordresAssignes;

@@ -9,6 +9,9 @@
 - Le moteur pose une **zone de prise invisible** (`.node-label-hit`, `fill: none` +
   `pointer-events: all`) sur le bloc d'étiquette : un `<text>` nu ne s'attrape que sur ses
   glyphes. Elle existe aussi, invisible, dans un SVG exporté.
+- **Cliquer un ruban sélectionne son lien** (et montre le calcul de sa valeur, cf.
+  [calcul-liens.md](calcul-liens.md)) ; un flux sommé par un parent replié ne se sélectionne pas,
+  le panneau le montre comme « Flux sélectionné ». Le filtre de sous-flux n'est pas touché.
 - Le repère (`.apercu-selection`) est posé **après coup par l'éditeur** : le moteur, qui fait aussi
   les exports, n'apprend pas la sélection. `select()` ne refait pas le Sankey, seul le repère bouge.
 

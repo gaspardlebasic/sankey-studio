@@ -70,6 +70,12 @@ export const etat = {
     /** Nœud dont le sous-flux est peint au survol, s'il y en a un. */
     survolSousFlux: null as string | null,
     /**
+     * Flux SOMMÉ cliqué dans l'aperçu (un parent replié additionne plusieurs
+     * lignes du tableau des liens) : le panneau en montre le calcul. Un flux
+     * d'une seule ligne se sélectionne, lui, comme un lien. État de séance.
+     */
+    fluxSelectionne: null as { source: string; target: string } | null,
+    /**
      * Transition d'un clic de filtre, relevée sur l'ancien dessin juste avant de le
      * remplacer : l'instantané (rubans partant de leur bande) et le fantôme du
      * diagramme global qui s'efface dessous. Consommée par le rendu suivant.

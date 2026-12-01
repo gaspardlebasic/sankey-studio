@@ -108,6 +108,7 @@ des bancs, des outils de mesure et des pièges : [docs/regles/tests.md](docs/reg
 | Nœuds : création (`addNode`, `addLinkedNode`, `dupliquerNoeud`), types (`kind`, `nodeTypes`, largeur, contour, mosaïque), étiquettes (`nodeLabels`, position, `reserveExterieure`, valeur et part), polices (`TextStyle`, `fontControls`, `normaliserPolice`, `texteAffiche`) | [docs/regles/noeuds.md](docs/regles/noeuds.md) |
 | Liens : tracé (`ribbonPath`, `bandePath`, `pointeRuban`), part bio (`gBio`), flèches (`links.fleches`), dimension année (`src/shared/annees.ts`, `liensPourAnnee`, `anneeChoisie`), format des valeurs (`formatValeurLien`) | [docs/regles/liens.md](docs/regles/liens.md) |
 | Niveaux d'agrégation (`parent`, `resoudreParents`, `parentsValides`, `renumeroterEnPlan`, Ctrl+G), `src/shared/agregation.ts` (`projeter`), `depliage.ts` (⊕ / ⊖, `animerTransition`), `apercu-agrege.ts` (`modeleAffiche`), équilibrage des inconnues (`src/shared/equilibrage.ts`) | [docs/regles/agregation.md](docs/regles/agregation.md) |
+| Calcul d'une valeur de flux : infobulle au survol d'un lien, carte « Calcul de la valeur » (`editeur/calcul-lien.ts`), traçage des formules (`src/shared/formules.ts`), lecture dans Excel (`src/addin/formules-office.ts`, `tracerValeur`) | [docs/regles/calcul-liens.md](docs/regles/calcul-liens.md) |
 | Mode Aperçu : sélection par le libellé, dévoilement (`devoilement.ts`, `data-layer`), sous-flux (`src/shared/sous-flux.ts`, `src/renderer/sous-flux.ts`, `filtreSousFlux`, fantôme) | [docs/regles/apercu.md](docs/regles/apercu.md) |
 | Exports PNG / SVG (taille, nom daté, écrasement), PowerPoint (`export-pptx.ts`), page HTML (`exportHtml`, `export-html.ts`, `src/visionneuse/`), filigrane (`filigrane.ts`) | [docs/regles/exports.md](docs/regles/exports.md) |
 | Panneau (`src/renderer/editeur/panneau/` : `buildSidebar`, `buildAppearance`, `card`, `textField`, ordre des cartes), barre d'outils (`barre-outils.ts`), surcouches `ui.ts`, gestes du canevas (`canevas.ts`, `interactions.ts` : sélection au `mousedown`, points de liaison, pastille couleur) | [docs/regles/panneau-canevas.md](docs/regles/panneau-canevas.md) |
@@ -131,6 +132,7 @@ produit `dist/addin` (le produit) et `dist/renderer` (l'éditeur nu, banc d'essa
 | `editeur/rendu.ts` · `canevas.ts` · `placement.ts` | `render()` (aperçu ou édition) ; dessin de la grille d'édition ; géométrie, couloirs, ordre, escales, `moveNodeToCell`. |
 | `editeur/interactions.ts` · `edition-en-place.ts` | Glisser un nœud, tirer un lien, clavier ; renommer nœud, couloir, colonne sur le canevas. |
 | `editeur/apercu.ts` | Mode Aperçu : niveaux ⊕ / ⊖, dévoilement, année, sous-flux, repère de sélection. |
+| `editeur/calcul-lien.ts` | Calcul d'une valeur de flux : infobulle au survol d'un lien, carte du panneau. |
 | `editeur/panneau/` | `panneau.ts` (`buildSidebar`), `apparence.ts` (ordre des cartes, cartes du diagramme), `cartes-objets.ts` (nœuds, types, liens), `champs.ts` (`card`, `field`…), `niveaux.ts`, `alertes.ts`, `equilibrage.ts`. |
 | `editeur/barre-outils.ts` · `exports.ts` | Barre d'outils, bascule de vue ; exports PNG / SVG / PPT / HTML. |
 | `editeur/synchro-classeur.ts` · `acces-pont.ts` · `projet.ts` | Amorçage, réconciliation, écriture vers Excel ; `pont()` instrumenté et `caps()` — seul accès à `window.pont` ; apparence (dé)sérialisée, `applyProject`, `normaliser…`. |
@@ -138,8 +140,9 @@ produit `dist/addin` (le produit) et `dist/renderer` (l'éditeur nu, banc d'essa
 | `src/renderer/types.ts` · `ui.ts` | Types du modèle et `SankeyOptions` ; surcouches (couleurs, menus). |
 | `src/renderer/depliage.ts` · `apercu-agrege.ts` · `devoilement.ts` · `sous-flux.ts` | ⊕ / ⊖ ; dessin à niveaux ; dévoilement ; survol du sous-flux. |
 | `src/renderer/export-pptx.ts` · `export-html.ts` · `filigrane.ts` · `src/visionneuse/` | Exports PowerPoint et HTML (et le code de la page exportée) ; marque BASIC. |
-| `src/shared/*.ts` | Règles pures, éprouvées en Node (qui les charge tel quel, cf. [tests.md](docs/regles/tests.md)) : `modele-excel` (**schéma du classeur, source unique**), `agregation`, `equilibrage`, `sous-flux`, `annees`. |
+| `src/shared/*.ts` | Règles pures, éprouvées en Node (qui les charge tel quel, cf. [tests.md](docs/regles/tests.md)) : `modele-excel` (**schéma du classeur, source unique**), `agregation`, `equilibrage`, `sous-flux`, `annees`, `formules`. |
 | `src/addin/excel-office.ts` · `synchro.ts` | Adaptateur Office.js (lecture / écriture par nom d'en-tête) ; auto-écho et anti-rebond. |
+| `src/addin/formules-office.ts` | Lecture seule : la case « Valeur du flux » d'un lien et ses formules, au-dessus de `src/shared/formules.ts`. |
 | `src/addin/pont.ts` · `pont-fenetre.ts` · `protocole.ts` · `courtier-volet.ts` | `window.pont` du volet et de la fenêtre ; le tunnel ; cycle de vie de la fenêtre. |
 | `src/addin/index.ts` · `fenetre.ts` · `date-build.ts` · `manifest*.xml` · `sonde.*` | Volet ; fenêtre ; date de construction ; manifestes ; sonde de mesure. |
 | `src/onlyoffice/` | Plugin ONLYOFFICE, même schéma (`modele-excel.ts`). |
