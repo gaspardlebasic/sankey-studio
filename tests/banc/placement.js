@@ -421,6 +421,57 @@ module.exports = function enregistrer() {
     egal(r.apresDblClic, undefined, "un double-clic sur la poignée rend la place automatique");
   });
 
+  test("traversée : glisser un nœud entre deux liens traversants les range autour de lui",
+      "complexe", async p => {
+    const r = await p(`
+      // Quatre liens A0..A3 -> D traversent la colonne de B. Glisser B vers le bas
+      // doit le faire passer ENTRE ces liens, un à un — et non sauter d'un coup
+      // sous tous, les liens restant figés.
+      [...document.querySelectorAll('#sidebar button.linklike')]
+        .find(b => /Tout afficher/.test(b.textContent))
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await sleep(120);
+      const m = T.model();
+      const fil = m.nodes[0].filiere;
+      const col0 = Math.max(...m.nodes.map(n => n.column)) + 1;
+      const N = (id, column, order) => ({ id, name: id, column, order, title: '', lane: 1,
+        kind: 'produit', filiere: fil, color: null, x: 0, y: 0 });
+      m.nodes.push(N('xa0', col0, 0), N('xa1', col0, 1), N('xa2', col0, 2), N('xa3', col0, 3),
+                   N('xb', col0 + 1, 0), N('xd', col0 + 2, 0));
+      ['xa0', 'xa1', 'xa2', 'xa3'].forEach((a, i) =>
+        m.links.push({ id: 'xt' + i, source: a, target: 'xd', value: 10 }));
+      m.links.push({ id: 'xab', source: 'xa0', target: 'xb', value: 5 },
+                   { id: 'xbd', source: 'xb', target: 'xd', value: 5 });
+      T.refresh();
+      await sleep(150);
+      // Rang de B parmi les passages de sa colonne : combien passent au-dessus.
+      const audessus = () => {
+        const yb = boxOf('xb').top;
+        return [...document.querySelectorAll('#canvas .passage-handle')]
+          .filter(h => /^xt/.test(h.dataset.link) && h.getBoundingClientRect().top < yb).length;
+      };
+      const avant = audessus();
+      // Un cran = une place de nœud (38 + 22 px). Mesuré après chaque relâchement :
+      // pendant le geste, seules les lignes suivent, pas les poignées.
+      const vus = [];
+      for (let i = 0; i < 3; i++) { await dragNodePx('xb', 0, 60); vus.push(audessus()); }
+      await dragNodePx('xb', 0, -60);
+      const final = audessus();
+      const fixes = T.model().links.filter(l => /^xt/.test(l.id) && typeof l.passage === 'number').length;
+      const recouverts = [0, 1, 2, 3].flatMap(i => noeudsTraversesEdition('xa' + i, 'xd'));
+      // Un seul Cmd+Z défait le dernier glisser ET ses ordres de passage.
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }));
+      await sleep(150);
+      return { avant, vus, final, fixes, recouverts, apresAnnulation: audessus() };
+    `);
+    egal(r.avant, 1, "au départ, un seul lien passe au-dessus de B");
+    egal(r.vus, [2, 3, 4], "glissé cran par cran vers le bas, B passe sous les liens un par un");
+    egal(r.final, 3, "remonté d'un cran, B revient entre le 3e et le 4e lien");
+    attendu(r.fixes > 0, "les liens qui ont changé de côté portent un ordre de passage");
+    egal(r.recouverts, [], "aucun lien traversant ne recouvre de nœud");
+    egal(r.apresAnnulation, 4, "un Cmd+Z défait le dernier glisser, liens compris");
+  });
+
   test("filières empilées : la même colonne tombe à la même abscisse", "complexe", async p => {
     const r = await p(`
       [...document.querySelectorAll('#sidebar button.linklike')]

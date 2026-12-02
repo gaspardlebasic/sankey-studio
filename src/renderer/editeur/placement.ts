@@ -202,6 +202,31 @@ export function rankAtY(column: number, lane: number, y: number, sauf?: FlowNode
     }
     return rang;
 }
+/**
+ * Place visée par un nœud qu'on glisse, lue dans l'empilement COMPLET de la
+ * cellule : ses nœuds ET les passages des liens qui la traversent. Rend le rang
+ * du nœud parmi les nœuds, et les liens dont le passage reste au-dessus de lui
+ * ou passe dessous — c'est ce qui permet de glisser un nœud ENTRE deux liens
+ * traversants (cf. reorganiserPassages dans interactions.ts).
+ */
+export interface PlaceVisee { rang: number; dessus: Set<string>; dessous: Set<string>; }
+export function placeAtY(column: number, lane: number, y: number, sauf: FlowNode): PlaceVisee {
+    let haut = laneBounds.get(lane)?.haut ?? GRID_Y;
+    let rang = 0;
+    let atteinte = false;
+    const dessus = new Set<string>();
+    const dessous = new Set<string>();
+    for (const c of casesEmpilees(colonneTriee(column, lane, sauf), escalesDe(column, lane))) {
+        if (!atteinte && y < haut + c.haut / 2) atteinte = true;
+        if (c.noeud) {
+            if (!atteinte) rang++;
+        } else if (c.escale) {
+            (atteinte ? dessous : dessus).add(c.escale.id);
+        }
+        haut += c.haut + GAP_Y;
+    }
+    return { rang, dessus, dessous };
+}
 export function bandLeft(column: number): number {
     return gridX(column) - (COL_W - NODE_W) / 2;
 }

@@ -15,7 +15,8 @@ import { creerGroupe, degrouper } from "./panneau/niveaux";
 import { buildSidebar } from "./panneau/panneau";
 import {
     type Bandes, COL_W, colonneTriee, GRID_X, laneAtY, laneBounds, laneOf, layoutGrid,
-    moveNodeToCell, NODE_W, nodeH, ordreDePassageAtY, rankAtY, SVGNS, type Escale
+    moveNodeToCell, NODE_W, nodeH, ordreDePassageAtY, placeAtY, type PlaceVisee, rankAtY, SVGNS,
+    type Escale
 } from "./placement";
 import { render } from "./rendu";
 import { persist } from "./synchro-classeur";
@@ -42,6 +43,12 @@ export interface DragState {
     dupliquer: boolean;
     /** Le parent du nœud au début du geste (niveaux d'agrégation). */
     parentInitial: string | null;
+    /** Place visée la dernière fois (cellule, rang, liens au-dessus) : on ne
+     *  refait la mise en page que lorsqu'elle change. */
+    lastPlace: string;
+    /** Ordres de passage au début du geste, rétablis avant chaque nouvelle
+     *  place : traverser une colonne en glissant ne doit rien y laisser. */
+    passagesInitiaux: Map<string, number | null>;
 }
 
 /* ------------------- création d'un lien par glisser-déposer ------------- */
@@ -173,7 +180,9 @@ export function onNodeMouseDown(e: MouseEvent, n: FlowNode): void {
         bandes: new Map(),
         disp: new Map(),
         liens: [],
-        raf: 0
+        raf: 0,
+        lastPlace: "",
+        passagesInitiaux: new Map()
     };
     window.addEventListener("mousemove", onDragMove);
     window.addEventListener("mouseup", onDragEnd);
@@ -207,6 +216,8 @@ function onDragMove(e: MouseEvent): void {
             ds.parentInitial = n.parent || null;
             setStatus("Nœud dupliqué, avec ses liens.");
         }
+        ds.passagesInitiaux = new Map(etat.model.links.map(l =>
+            [l.id, typeof l.passage === "number" ? l.passage : null]));
         // Positions affichées initiales = grille actuelle
         layoutGrid();
         ds.bandes = new Map(laneBounds);
@@ -228,16 +239,57 @@ function onDragMove(e: MouseEvent): void {
     // …et sa cellule cible (colonne + rang) est déduite de la position.
     const column = Math.max(1, Math.round((ds.freeX - GRID_X) / COL_W) + 1);
     const lane = laneAtY(ds.freeY + nodeH(n) / 2, ds.bandes);
-    const rank = rankAtY(column, lane, ds.freeY, n);
-    if (column !== ds.lastCol || lane !== ds.lastLane || rank !== ds.lastRank) {
-        moveNodeToCell(n, column, lane, rank, ds.parentInitial);
+    // La place se lit parmi les nœuds ET les passages des liens traversants :
+    // le nœud peut se glisser entre deux liens, qui se rangent autour de lui.
+    const place = placeAtY(column, lane, ds.freeY, n);
+    const cle = [column, lane, place.rang, ...Array.from(place.dessus).sort()].join("|");
+    if (cle !== ds.lastPlace) {
+        retablirPassages(ds.passagesInitiaux);
+        moveNodeToCell(n, column, lane, place.rang, ds.parentInitial);
         layoutGrid(); // met à jour les cibles ; l'animation fait glisser les autres nœuds
+        if (reorganiserPassages(n, place)) layoutGrid();
         ds.liens = preparerLiensDuDrag(); // les escales ont pu changer
         ds.lastCol = column;
         ds.lastLane = lane;
-        ds.lastRank = rank;
+        ds.lastRank = place.rang;
+        ds.lastPlace = cle;
     }
     applyDragFrame(); // réponse immédiate à la souris (le RAF lisse entre deux événements)
+}
+
+/** Rend à chaque lien l'ordre de passage qu'il avait au début du geste. */
+function retablirPassages(initiaux: Map<string, number | null>): void {
+    etat.model.links.forEach(l => {
+        const v = initiaux.get(l.id);
+        if (v === undefined) return; // lien né pendant le geste (copie Alt)
+        if (v === null) delete l.passage;
+        else l.passage = v;
+    });
+}
+
+/**
+ * Range les liens qui traversent la cellule du nœud du côté où le glisser les a
+ * laissés : au-dessus ou au-dessous de lui. Seuls les liens qui ne s'y trouvent
+ * pas déjà reçoivent un ordre de passage — juste au-dessus du nœud (son ordre),
+ * ou juste en dessous (son ordre + 1) ; les autres gardent le leur, automatique
+ * compris. Rend vrai si un ordre a changé.
+ */
+function reorganiserPassages(n: FlowNode, place: PlaceVisee): boolean {
+    let change = false;
+    etat.escales
+        .filter(e => e.column === n.column && e.lane === laneOf(n))
+        .forEach(e => {
+            const l = etat.model.links.find(x => x.id === e.id);
+            if (!l || l.source === n.id || l.target === n.id) return;
+            if (place.dessus.has(e.id) && e.rang > n.order) {
+                fixerPassage(l, n.order);
+                change = true;
+            } else if (place.dessous.has(e.id) && e.rang < n.order) {
+                fixerPassage(l, n.order + 1);
+                change = true;
+            }
+        });
+    return change;
 }
 
 /** Un lien du canevas tel que l'animation du glisser le redessine. */

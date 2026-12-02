@@ -97,6 +97,14 @@ la dernière colonne est vide) — testé par le **pas entre colonnes**.
     `data-column`) dans un groupe **au-dessus de tous les liens** (sinon la zone de clic d'un
     lien voisin la recouvre). La glisser fixe l'ordre (`ordreDePassageAtY`, à partir de 4 px de
     déplacement : un clic ne fixe rien) ; double-clic = automatique. Un seul Cmd+Z défait le geste.
+  - **Glisser un nœud entre des liens traversants** : la place visée se lit dans l'empilement
+    COMPLET de la cellule, nœuds ET passages (`placeAtY`, et non `rankAtY` qui ne compte que les
+    nœuds — le nœud sautait alors d'un coup sous tous les liens, figés). Les liens laissés
+    au-dessus passent au-dessus, les autres dessous (`reorganiserPassages`) : seuls ceux qui ne
+    sont pas déjà du bon côté reçoivent un ordre (celui du nœud, ou + 1). Les ordres du début du
+    geste sont **rétablis à chaque nouvelle place** (`passagesInitiaux`) : survoler une colonne
+    en glissant n'y laisse rien. Pendant le geste, seules les lignes suivent, pas les poignées
+    (un test mesure donc après le relâchement).
   - `fixerPassage` l'applique à **toutes les lignes du couple** (années comprises) : c'est la
     même flèche. Un flux agrégé qui somme plusieurs liens n'a pas d'ordre de passage.
 - Tests : recouvrement **peint** (`noeudsRecouverts`, `noeudsTraversesEdition`) et contre-épreuve
