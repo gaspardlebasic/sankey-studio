@@ -901,9 +901,9 @@ await test("écriture : une colonne de l'utilisatrice suit SA ligne quand l'ordr
     noeuds: RANGS_QUATRE,
     entetesLiens: avecExtra,
     liens: [
-      ["Lait", "Production bio", "Lait cru", { f: "=Q2*1000", v: 120 }, "t", "n1", "n2", "", "", 0.12],
-      ["Lait", "Lait cru", "Transformation", { f: "=Q3*1000", v: 95 }, "t", "n2", "n3", "", "", 0.095],
-      ["Lait", "Transformation", "Beurre", { f: "=Q4*1000", v: 30 }, "t", "n3", "n4", "", "", 0.03]
+      ["Lait", "Production bio", "Lait cru", { f: "=Q2*1000", v: 120 }, "t", "n1", "n2", "", "", "", 0.12],
+      ["Lait", "Lait cru", "Transformation", { f: "=Q3*1000", v: 95 }, "t", "n2", "n3", "", "", "", 0.095],
+      ["Lait", "Transformation", "Beurre", { f: "=Q4*1000", v: 30 }, "t", "n3", "n4", "", "", "", 0.03]
     ]
   });
   await office.ecrireDiagramme(deplaceTransformation());
@@ -947,8 +947,8 @@ await test("écriture : une ligne nouvelle n'hérite pas de la colonne du voisin
     noeuds: RANGS_QUATRE,
     entetesLiens: avecExtra,
     liens: [
-      ["Lait", "Lait cru", "Transformation", 95, "t", "n2", "n3", "", "", 0.095],
-      ["Lait", "Transformation", "Beurre", 30, "t", "n3", "n4", "", "", 0.03]
+      ["Lait", "Lait cru", "Transformation", 95, "t", "n2", "n3", "", "", "", 0.095],
+      ["Lait", "Transformation", "Beurre", 30, "t", "n3", "n4", "", "", "", 0.03]
     ]
   });
   await office.ecrireDiagramme({ nodes: QUATRE, links: LIENS_QUATRE });
@@ -1022,8 +1022,8 @@ await test("écriture : une part bio vide s'écrit 0, un commentaire vide reste 
   const c = classeurType({
     entetesLiens: entetes,
     liens: [
-      ["Lait", "Production bio", "Lait cru", 120, "t", "n1", "n2", "", "", ""],
-      ["Lait", "Lait cru", "Transformation", 95, "t", "n2", "n3", 0.25, "", "à revoir"]
+      ["Lait", "Production bio", "Lait cru", 120, "t", "n1", "n2", "", "", "", ""],
+      ["Lait", "Lait cru", "Transformation", 95, "t", "n2", "n3", 0.25, "", "", "à revoir"]
     ]
   });
   const r = await office.ecrireDiagramme(MODELE);
@@ -1558,7 +1558,7 @@ await test("ajouterColonnesManquantes : insère des colonnes vides pour écarter
   egal(r.colonnesAjoutees.noeuds, ["Parent", "ID parent"], "colonnes ajoutées");
   egal(c.entetesDe("Noeuds"), NODE_COLS.slice(), "en-têtes des nœuds complets");
   egal(tableau(c, "Liens").c0, NODE_COLS.length + 1, "les liens ont glissé, une colonne vide reste");
-  egal(c.lignesDe("Liens"), [["Lait", "Production bio", "Lait cru", 120, "t", "n1", "n2", 0, ""]],
+  egal(c.lignesDe("Liens"), [["Lait", "Production bio", "Lait cru", 120, "t", "n1", "n2", 0, "", ""]],
        "les liens sont intacts");
   egal(c.cellule(0, NODE_COLS.length).v, "", "la colonne qui sépare les tableaux est vide");
   const d = await office.lireDiagramme();
@@ -1627,7 +1627,8 @@ await test("année : deux années du même couple s'écrivent en deux lignes, ch
 await test("année : un classeur d'avant la colonne la reçoit à droite, sans manger une colonne voisine", async () => {
   // « Année » arrive en fin de tableau : un « Commentaire » posé juste à droite
   // du tableau des liens (hors tableau) ne doit pas être avalé par l'élargissement.
-  const entetesLiens = LINK_COLS.filter(h => h !== "Année");
+  // (« Ordre de passage », venue après, manque aussi à un tel classeur.)
+  const entetesLiens = LINK_COLS.filter(h => h !== "Année" && h !== "Ordre de passage");
   const c = monterClasseur([
     { nom: "Noeuds", entetes: NODE_COLS.slice(), c0: 0,
       lignes: [["Lait", "Production bio", 1, "Production", 0, "", "n1", 1, "Produit", "", ""]] },
@@ -1639,12 +1640,51 @@ await test("année : un classeur d'avant la colonne la reçoit à droite, sans m
   grille.ecrire(0, voisine, { v: "Commentaire", f: "" });
   grille.ecrire(1, voisine, { v: "à garder", f: "" });
   const lu = await office.lireDiagramme();
-  egal(lu.colonnesManquantes && lu.colonnesManquantes.liens, ["Année"], "la colonne manque");
+  egal(lu.colonnesManquantes && lu.colonnesManquantes.liens, ["Année", "Ordre de passage"],
+       "les colonnes manquent");
   const r = await office.ajouterColonnesManquantes();
   egal(r.ok, true, "réussite : " + r.message);
   egal(c.entetesDe("Liens"), LINK_COLS.slice(), "« Année » ajoutée en fin de tableau");
-  egal([c.cellule(0, voisine + 1).v, c.cellule(1, voisine + 1).v], ["Commentaire", "à garder"],
-       "la colonne voisine a glissé d'un cran, intacte");
+  egal([c.cellule(0, voisine + 2).v, c.cellule(1, voisine + 2).v], ["Commentaire", "à garder"],
+       "la colonne voisine a glissé de deux crans, intacte");
+});
+
+/* ---- ORDRE DE PASSAGE : la place d'un lien dans les colonnes qu'il traverse ---- */
+
+await test("ordre de passage : lu en nombre ; une case vide rend la place automatique", async () => {
+  const iP = LINK_COLS.indexOf("Ordre de passage");
+  const ligne = (o, d, io, id, passage) => {
+    const l = ["Lait", o, d, 10, "t", io, id, 0, ""];
+    l[iP] = passage;
+    return l;
+  };
+  classeurType({
+    liens: [
+      ligne("Production bio", "Lait cru", "n1", "n2", 2),
+      ligne("Lait cru", "Transformation", "n2", "n3", ""),
+      ligne("Production bio", "Transformation", "n1", "n3", "3")
+    ]
+  });
+  const d = await office.lireDiagramme();
+  egal(d.hasPassage, true, "la colonne est vue");
+  egal(d.links.map(l => l.passage === undefined ? null : l.passage), [2, null, 3],
+       "un ordre par ligne ; la case vide ne pose pas de champ");
+});
+
+await test("ordre de passage : s'écrit avec SON lien, vide quand il est automatique", async () => {
+  const c = classeurType({ liens: [] });
+  const modele = {
+    nodes: MODELE.nodes,
+    links: [
+      { source: "n1", target: "n2", value: 120, unit: "t", passage: 4 },
+      { source: "n2", target: "n3", value: 95, unit: "t" }
+    ]
+  };
+  const r = await office.ecrireDiagramme(modele);
+  attendu(r.ok, "écriture réussie : " + (r.error || ""));
+  const iP = LINK_COLS.indexOf("Ordre de passage");
+  egal(c.lignesDe("Liens").map(l => [l[5] + ">" + l[6], l[iP]]),
+       [["n1>n2", 4], ["n2>n3", ""]], "l'ordre choisi est écrit, l'automatique reste vide");
 });
 
 /* ------------------------------ bilan ------------------------------ */

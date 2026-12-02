@@ -145,6 +145,19 @@ export function select(type: "node" | "link" | null, id: string): void {
     else marquerSelectionApercu();
 }
 
+/**
+ * Fixe l'ordre de passage d'un lien dans les colonnes qu'il traverse (null =
+ * place automatique). Il vaut pour le COUPLE d'extrémités : les lignes d'autres
+ * années dessinent la même flèche, elles doivent passer au même endroit.
+ */
+export function fixerPassage(l: FlowLink, ordre: number | null): void {
+    etat.model.links.forEach(m => {
+        if (m.source !== l.source || m.target !== l.target) return;
+        if (ordre === null) delete m.passage;
+        else m.passage = ordre;
+    });
+}
+
 export function nodeById(id: string): FlowNode | undefined {
     return etat.model.nodes.find(n => n.id === id);
 }

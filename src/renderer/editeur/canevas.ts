@@ -9,7 +9,9 @@ import { policeDuType } from "../engine";
 import { editColumnTitle, editLaneTitle, editNodeName } from "./edition-en-place";
 import { dom, etat } from "./etat";
 import { snapshot } from "./historique";
-import { type LinkDir, onNodeClick, onNodeMouseDown, startLinkDrag } from "./interactions";
+import {
+    type LinkDir, onNodeClick, onNodeMouseDown, onPassageDblClick, onPassageMouseDown, startLinkDrag
+} from "./interactions";
 import {
     addLinkedNode, isVisibleNode, nodeById, select, trierColonneParValeur, viewLinks, viewNodes
 } from "./modele";
@@ -179,6 +181,7 @@ export function renderEditor(): void {
     // Liens
     const gl = document.createElementNS(SVGNS, "g");
     dom.canvas.appendChild(gl);
+    const gPassages = document.createElementNS(SVGNS, "g");
     viewLinks().forEach(l => {
         const s = nodeById(l.source);
         const t = nodeById(l.target);
@@ -203,10 +206,35 @@ export function renderEditor(): void {
         hit.setAttribute("d", d);
         g.appendChild(hit);
 
+        // Une poignée par colonne traversée : la place réservée se glisse pour
+        // choisir l'ordre de passage du lien (cf. onPassageMouseDown). Elles ont
+        // leur propre groupe, au-dessus de TOUS les liens : la zone de clic d'un
+        // lien voisin ne doit pas les recouvrir.
+        escalesDuLien(l.id).forEach(esc => {
+            const p = document.createElementNS(SVGNS, "rect");
+            p.setAttribute("class", "passage-handle"
+                + (typeof l.passage === "number" ? " fixe" : "")
+                + (etat.selection.id === l.id ? " selected" : ""));
+            p.setAttribute("x", String(gridX(esc.column)));
+            p.setAttribute("y", String(esc.y));
+            p.setAttribute("width", String(NODE_W));
+            p.setAttribute("height", String(PASSAGE_H));
+            p.setAttribute("data-link", l.id);
+            p.setAttribute("data-column", String(esc.column));
+            p.appendChild(svgTitle(typeof l.passage === "number"
+                ? `Ordre de passage ${l.passage} · Glisser pour le changer · Double-clic : place automatique`
+                : "Glisser pour choisir où ce lien traverse la colonne"));
+            p.addEventListener("mousedown", e => onPassageMouseDown(e, l, esc));
+            p.addEventListener("dblclick", e => onPassageDblClick(e, l));
+            p.addEventListener("click", e => e.stopPropagation());
+            gPassages.appendChild(p);
+        });
+
         g.addEventListener("click", e => { e.stopPropagation(); select("link", l.id); });
         gl.appendChild(g);
         dom.linkEls.push({ link: l, line, hit });
     });
+    dom.canvas.appendChild(gPassages);
 
     dessinerAccolades();
 

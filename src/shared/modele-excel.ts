@@ -34,6 +34,8 @@ interface LienModele {
   inconnue?: boolean;
   /** Année de la valeur ; absente = vaut pour toutes les années. */
   annee?: string | null;
+  /** Ordre de passage dans les colonnes traversées ; absent = automatique. */
+  passage?: number | null;
 }
 export interface Modele { nodes: NoeudModele[]; links: LienModele[]; }
 
@@ -77,7 +79,8 @@ export const LINK_COLS: string[] = [
   "ID origine",
   "ID destination",
   "Part bio / durable",
-  "Année"
+  "Année",
+  "Ordre de passage"
 ];
 
 /**
@@ -87,6 +90,24 @@ export const LINK_COLS: string[] = [
  * vide vaut « toutes les années », et une colonne absente vaut « pas d'année ».
  */
 export const LINK_COL_ANNEE: string = "Année";
+
+/**
+ * Colonne « Ordre de passage » : la place d'un lien dans les colonnes qu'il
+ * TRAVERSE (A en colonne 1 → C en colonne 3 traverse la colonne 2). Elle se lit
+ * sur l'échelle de l'« Ordre vertical d'affichage » des nœuds : le lien passe
+ * juste AU-DESSUS du nœud qui porte cet ordre dans la colonne traversée (sous
+ * tous si aucun ne le porte). Un seul ordre vaut pour toutes les colonnes
+ * traversées. Case vide = place automatique, d'après la trajectoire du lien.
+ */
+export const LINK_COL_PASSAGE: string = "Ordre de passage";
+
+/** Lit une case « Ordre de passage » : un nombre, ou null (place automatique). */
+export function passageDepuisCellule(v: unknown): number | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v === "string" && v.trim() === "") return null;
+  const n = Number(typeof v === "string" ? v.trim().replace(",", ".") : v);
+  return isFinite(n) ? Math.round(n) : null;
+}
 
 /**
  * La colonne que le complément LIT SANS JAMAIS L'ÉCRIRE.
@@ -433,7 +454,9 @@ export function buildModelRows(
       { t: "s", v: l.unit || "" },
       { t: "s", v: l.source }, // ID origine
       { t: "s", v: l.target }, // ID destination
-      { t: "s", v: annee } // Année — vide = toutes les années
+      { t: "s", v: annee }, // Année — vide = toutes les années
+      // Ordre de passage — vide = place automatique dans les colonnes traversées
+      typeof l.passage === "number" ? { t: "n", v: l.passage } : { t: "s", v: "" }
     ];
   });
   return { nodeRows, linkRows };

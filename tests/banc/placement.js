@@ -338,6 +338,89 @@ module.exports = function enregistrer() {
       "« Tracer tout droit » rend à la colonne la mise en page qu'elle a sans place réservée");
   });
 
+  test("traversée : glisser le passage fixe l'ordre du lien dans la colonne traversée",
+      "complexe", async p => {
+    const r = await p(`
+      // A(col 4) -> C(col 6) traverse la colonne 5. Sa place réservée s'y glisse
+      // comme un nœud : relâchée sous le dernier nœud de la colonne, elle y fixe
+      // l'ordre de passage, que l'aperçu respecte aussi.
+      [...document.querySelectorAll('#sidebar button.linklike')]
+        .find(b => /Tout afficher/.test(b.textContent))
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await sleep(120);
+      const m = T.model();
+      const a = one('Farine');                                // colonne 4
+      const c = one('Exportation de produits transformés');   // colonne 6
+      m.links.push({ id: 'saut', source: a.id, target: c.id, value: 400 });
+      T.refresh();
+      await sleep(150);
+      const poignee = () => document.querySelector('#canvas .passage-handle[data-link="saut"]');
+      const h0 = poignee();
+      if (!h0) throw new Error('aucune poignée de passage pour le lien qui saute');
+      const col = +h0.getAttribute('data-column');
+      const lane = c.lane || 1;
+      const cellule = () => nodes().filter(n => n.column === col && (n.lane || 1) === lane
+        && !T.hidden().includes(n.filiere));
+      const basCellule = () => Math.max(...cellule().map(n => boxOf(n.id).bottom));
+      const dernierOrdre = Math.max(...cellule().map(n => n.order));
+
+      // Glisser la poignée sous le dernier nœud de la colonne traversée.
+      const b0 = h0.getBoundingClientRect();
+      const x = b0.left + b0.width / 2, y = b0.top + b0.height / 2;
+      h0.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: x, clientY: y }));
+      const cible = basCellule() + 30;
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y + 10 }));
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: cible }));
+      await sleep(60);
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: x, clientY: cible }));
+      await sleep(150);
+      const lien = m.links.find(l => l.id === 'saut');
+      const passage = lien.passage;
+      const hautPoignee = poignee().getBoundingClientRect().top;
+      const basNoeuds = basCellule();
+      const recouvertsEdition = noeudsTraversesEdition(a.id, c.id).map(id => byId(id).name);
+
+      // L'aperçu fait passer le ruban sous les nœuds de la colonne traversée.
+      await versApercu();
+      const ruban = document.querySelector('#canvas path:not(.lien-bio)[data-source="' + a.id
+        + '"][data-target="' + c.id + '"]');
+      const rr = ruban.getBoundingClientRect();
+      const bas5 = Math.max(...cellule().map(n => {
+        const e = document.querySelector('#canvas rect[data-id="' + n.id + '"]');
+        return e ? e.getBoundingClientRect().bottom : -Infinity;
+      }));
+      const recouvertsApercu = noeudsRecouverts(a.id, c.id).map(id => byId(id).name);
+      await versEdition();
+
+      // Un seul Cmd+Z rend la place automatique.
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }));
+      await sleep(150);
+      const apresAnnulation = T.model().links.find(l => l.id === 'saut').passage;
+
+      // Double-clic sur la poignée : place automatique.
+      T.model().links.find(l => l.id === 'saut').passage = dernierOrdre + 1;
+      T.refresh();
+      await sleep(120);
+      poignee().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      await sleep(120);
+      const apresDblClic = T.model().links.find(l => l.id === 'saut').passage;
+      return {
+        passage, dernierOrdre, hautPoignee, basNoeuds, recouvertsEdition,
+        rubanBas: rr.bottom, bas5, recouvertsApercu, apresAnnulation, apresDblClic
+      };
+    `);
+    egal(r.passage, r.dernierOrdre + 1,
+      "relâchée sous le dernier nœud, la poignée fixe l'ordre qui le suit");
+    attendu(r.hautPoignee >= r.basNoeuds,
+      `la place réservée passe sous les nœuds de la colonne (${Math.round(r.hautPoignee)} < ${Math.round(r.basNoeuds)})`);
+    egal(r.recouvertsEdition, [], "en édition, le trait ne recouvre toujours aucun nœud");
+    attendu(r.rubanBas > r.bas5,
+      "dans l'aperçu, le ruban passe lui aussi sous les nœuds de la colonne traversée");
+    egal(r.recouvertsApercu, [], "dans l'aperçu, le ruban ne recouvre aucun nœud");
+    egal(r.apresAnnulation, undefined, "un Cmd+Z rend la place automatique");
+    egal(r.apresDblClic, undefined, "un double-clic sur la poignée rend la place automatique");
+  });
+
   test("filières empilées : la même colonne tombe à la même abscisse", "complexe", async p => {
     const r = await p(`
       [...document.querySelectorAll('#sidebar button.linklike')]

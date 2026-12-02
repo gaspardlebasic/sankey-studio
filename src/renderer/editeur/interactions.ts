@@ -2,19 +2,20 @@
 // dupliquer), tirer un lien depuis un point de liaison, double-clic, clavier.
 // Règles : docs/regles/panneau-canevas.md.
 
-import { FlowNode } from "../types";
+import { FlowLink, FlowNode } from "../types";
 import { filtrerSousFlux, revelerColonnes } from "./apercu";
 import { linkPathD, pointsDePassage } from "./canevas";
 import { dom, etat } from "./etat";
 import { redo, snapshot, undo } from "./historique";
 import {
-    addLink, addNode, deleteSelected, dupliquerNoeud, lienExiste, nodeById, select, viewNodes
+    addLink, addNode, deleteSelected, dupliquerNoeud, fixerPassage, lienExiste, nodeById, select,
+    viewNodes
 } from "./modele";
 import { creerGroupe, degrouper } from "./panneau/niveaux";
 import { buildSidebar } from "./panneau/panneau";
 import {
     type Bandes, COL_W, colonneTriee, GRID_X, laneAtY, laneBounds, laneOf, layoutGrid,
-    moveNodeToCell, NODE_W, nodeH, rankAtY, SVGNS
+    moveNodeToCell, NODE_W, nodeH, ordreDePassageAtY, rankAtY, SVGNS, type Escale
 } from "./placement";
 import { render } from "./rendu";
 import { persist } from "./synchro-classeur";
@@ -343,6 +344,78 @@ function onDragEnd(): void {
     window.removeEventListener("mousemove", onDragMove);
     window.removeEventListener("mouseup", onDragEnd);
     if (moved) render(); // ré-aimante proprement tout le monde sur la grille
+}
+
+/* ------------- ordre de passage d'un lien dans une colonne traversée -------------
+
+   La place qu'un lien se réserve dans une colonne qu'il traverse (son escale) se
+   glisse verticalement, comme un nœud : relâchée entre deux nœuds, elle fixe
+   l'« Ordre de passage » du lien (colonne du classeur), qui vaut pour toutes les
+   colonnes qu'il traverse. Un double-clic la rend automatique.
+*/
+
+interface PassageDrag {
+    lien: FlowLink;
+    column: number;
+    lane: number;
+    yDepart: number;
+    moved: boolean;
+}
+let passageDrag: PassageDrag | null = null;
+
+export function onPassageMouseDown(e: MouseEvent, l: FlowLink, esc: Escale): void {
+    if (etat.view !== "edit" || e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    // preventDefault() retient le focus là où il était : un champ du panneau le
+    // garderait, et le Cmd+Z qui suit le geste partirait à ce champ au lieu
+    // d'annuler le passage.
+    const actif = document.activeElement as HTMLElement | null;
+    if (actif && actif !== document.body && typeof actif.blur === "function") actif.blur();
+    if (!(etat.selection.type === "link" && etat.selection.id === l.id)) select("link", l.id);
+    passageDrag = {
+        lien: l, column: esc.column, lane: esc.lane, yDepart: toCanvas(e).y, moved: false
+    };
+    window.addEventListener("mousemove", onPassageMove);
+    window.addEventListener("mouseup", onPassageEnd);
+}
+
+function onPassageMove(e: MouseEvent): void {
+    const pd = passageDrag;
+    if (!pd) return;
+    const y = toCanvas(e).y;
+    // Un simple clic ne doit rien fixer : on attend un vrai déplacement.
+    if (!pd.moved && Math.abs(y - pd.yDepart) < 4) return;
+    const ordre = ordreDePassageAtY(pd.column, pd.lane, y);
+    if (pd.lien.passage === ordre) return;
+    if (!pd.moved) {
+        snapshot(); // un seul Cmd+Z défait tout le geste
+        pd.moved = true;
+    }
+    fixerPassage(pd.lien, ordre);
+    render();
+}
+
+function onPassageEnd(): void {
+    const pd = passageDrag;
+    passageDrag = null;
+    window.removeEventListener("mousemove", onPassageMove);
+    window.removeEventListener("mouseup", onPassageEnd);
+    if (!pd || !pd.moved) return;
+    persist();
+    buildSidebar();
+    setStatus(`Ordre de passage : ${pd.lien.passage}. Double-clic sur le passage pour le rendre automatique.`);
+}
+
+export function onPassageDblClick(e: MouseEvent, l: FlowLink): void {
+    e.stopPropagation();
+    if (etat.view !== "edit" || typeof l.passage !== "number") return;
+    snapshot();
+    fixerPassage(l, null);
+    persist();
+    render();
+    buildSidebar();
+    setStatus("Le lien reprend sa place automatique dans les colonnes qu'il traverse.");
 }
 
 export function onNodeClick(e: MouseEvent, n: FlowNode): void {

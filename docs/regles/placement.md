@@ -86,6 +86,19 @@ la dernière colonne est vide) — testé par le **pas entre colonnes**.
   - **À égalité, l'escale passe devant le nœud** (`rangDansCellule`, `>=`).
   - **`rankAtY` compte les escales dans les hauteurs, pas dans les rangs** (sinon le rang visé
     par un glisser ne correspond plus au dessin) ; `escales` compte dans la hauteur du canevas.
+- **Ordre de passage** (`FlowLink.passage`, colonne Excel « Ordre de passage ») : place choisie
+  par l'utilisatrice, sur l'échelle de l'**ordre vertical des nœuds** — le lien passe juste
+  **au-dessus** du nœud de cet ordre dans la cellule traversée (sous tous si aucun ne le porte).
+  **Un seul ordre pour toutes les colonnes traversées.** Il remplace le rang calculé (rang
+  `passage - 0.5`, dans `planifierEscales` comme dans `planifierPassages`) ; le couloir de
+  l'escale reste celui de la trajectoire. Deux escales au même rang se départagent par leur
+  trajectoire (`yVise` en édition, `yEstime` en aperçu).
+  - Geste : en édition, chaque escale porte une poignée (`.passage-handle`, `data-link`,
+    `data-column`) dans un groupe **au-dessus de tous les liens** (sinon la zone de clic d'un
+    lien voisin la recouvre). La glisser fixe l'ordre (`ordreDePassageAtY`, à partir de 4 px de
+    déplacement : un clic ne fixe rien) ; double-clic = automatique. Un seul Cmd+Z défait le geste.
+  - `fixerPassage` l'applique à **toutes les lignes du couple** (années comprises) : c'est la
+    même flèche. Un flux agrégé qui somme plusieurs liens n'a pas d'ordre de passage.
 - Tests : recouvrement **peint** (`noeudsRecouverts`, `noeudsTraversesEdition`) et contre-épreuve
   « tout droit » qui doit recouvrir le nœud. Le diagramme d'essai a **déjà** des liens traversants :
   la référence « sans place réservée » est le tracé tout droit.

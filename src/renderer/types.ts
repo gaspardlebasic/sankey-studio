@@ -72,6 +72,13 @@ export interface FlowLink {
      * donnée de l'utilisatrice, souvent calculée, que nous ne réécrivons pas.
      */
     bio?: number;
+    /**
+     * Ordre de passage dans les colonnes que le lien TRAVERSE, sur l'échelle de
+     * l'ordre vertical des nœuds : le lien y passe juste au-dessus du nœud de
+     * cet ordre. Absent ou null = place automatique, d'après la trajectoire.
+     * Vient du classeur (colonne « Ordre de passage ») et y retourne.
+     */
+    passage?: number | null;
 }
 
 /** Part bio d'un lien, ramenée à un nombre de 0 à 1 (0 par défaut). */

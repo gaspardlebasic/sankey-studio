@@ -44,6 +44,8 @@ interface ExcelLink {
     inconnue?: boolean;
     /** Part du flux en bio / durable, de 0 à 1. */
     bio?: number;
+    /** Ordre de passage dans les colonnes traversées ; absent = automatique. */
+    passage?: number;
 }
 export interface ExcelData {
     nodes: ExcelNode[];
@@ -58,6 +60,8 @@ export interface ExcelData {
     hasAnnee?: boolean;
     /** Idem pour « Part bio / durable » dans le tableau des liens. */
     hasBio?: boolean;
+    /** Idem pour « Ordre de passage » : sans elle, on garde ceux de l'app. */
+    hasPassage?: boolean;
     /** Colonnes manquantes dans chaque tableau (pour les classeurs anciens). */
     colonnesManquantes?: { noeuds: string[]; liens: string[] };
 }
@@ -407,6 +411,12 @@ function appliquerValeurExcel(l: FlowLink, E: ExcelLink): void {
     delete l.calculee;
 }
 
+/** Reporte l'ordre de passage lu : une case vide rend la place automatique. */
+function appliquerPassage(l: FlowLink, E: ExcelLink): void {
+    if (typeof E.passage === "number") l.passage = E.passage;
+    else delete l.passage;
+}
+
 function mergeValuesFromExcel(data: ExcelData): void {
     const idSet = new Set(etat.model.nodes.map(n => n.id));
     const nameToId = new Map<string, string>();
@@ -657,6 +667,7 @@ export function reconcileFromExcel(data: ExcelData): boolean {
             // Sans la colonne, le classeur ne dit rien de la part bio : on garde
             // celle de l'app plutôt que de tout remettre à zéro (cf. hasLane).
             if (data.hasBio) existing.bio = partBio(E);
+            if (data.hasPassage) appliquerPassage(existing, E);
             newSyncedLinks.add(key);
         } else {
             const l: FlowLink = {
@@ -665,6 +676,7 @@ export function reconcileFromExcel(data: ExcelData): boolean {
             };
             if (annee) l.annee = annee;
             if (E.inconnue) l.inconnue = true;
+            appliquerPassage(l, E);
             etat.model.links.push(l);
             linksByKey.set(key, l);
             newSyncedLinks.add(key);

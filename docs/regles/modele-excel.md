@@ -9,10 +9,12 @@
   `lane` = couloir (entier ≥ 1, 1 par défaut, cf. [placement.md](placement.md)) ; `kind` =
   `"produit"` (défaut) ou `"industrie"` (cf. [noeuds.md](noeuds.md)) ; `parent` = ID du parent
   (niveaux d'agrégation, cf. [agregation.md](agregation.md)), absent = racine.
-- **FlowLink** : `id, source, target, value, unit, annee?, colorOverride?, bio?, inconnue?, calculee?`.
+- **FlowLink** : `id, source, target, value, unit, annee?, colorOverride?, bio?, inconnue?, calculee?, passage?`.
   `colorOverride` : **app seulement**, voyage dans l'apparence (indexé par le couple d'IDs) ;
   `bio` : 0 à 1, **lue, jamais réécrite** ; `inconnue` : case « Valeur du flux » **vide**
-  (`value: 0`) ; `calculee` : seulement sur les **copies de rendu** (chiffre issu de l'équilibrage).
+  (`value: 0`) ; `calculee` : seulement sur les **copies de rendu** (chiffre issu de l'équilibrage) ;
+  `passage` : ordre de passage dans les colonnes traversées, absent = automatique
+  (cf. [placement.md](placement.md)).
 - **Où vit quoi** : les **valeurs de flux** vivent **uniquement dans Excel** (formules
   préservées à l'écriture) ; l'**apparence** vit dans le classeur (`document.settings`).
 - **Couleur portée par le nœud** ; un lien prend la couleur de son origine, ou `colorOverride`,
@@ -38,8 +40,9 @@ Un onglet `Diagramme`, deux tableaux (ListObjects) côte à côte **sur la même
 
 - **Noeuds** (A..K) : Filière · Noeud · Numéro de colonne d'affichage · Intitulé de la colonne
   d'affichage · Ordre vertical d'affichage · Couleur · ID · Couloir · Type · Parent · ID parent
-- une colonne vide (`GAP = 1`), puis **Liens** (M..U) : Filière · Origine · Destination ·
-  Valeur du flux · Unité · ID origine · ID destination · Part bio / durable · Année
+- une colonne vide (`GAP = 1`), puis **Liens** (M..V) : Filière · Origine · Destination ·
+  Valeur du flux · Unité · ID origine · ID destination · Part bio / durable · Année · Ordre de
+  passage
 
 `src/shared/modele-excel.ts` est **la seule description du classeur** que le complément écrit :
 ne jamais la dupliquer. Pur, sans Office.js, éprouvable en Node.
@@ -56,7 +59,8 @@ ne jamais la dupliquer. Pur, sans Office.js, éprouvable en Node.
   Excel garde l'ordre de ses lignes. Une case « Ordre vertical » **vide** n'est pas l'ordre 0 :
   `lireDiagramme` la marque (`orderAbsent`), `resoudreOrdresExcel` (`editeur/synchro-classeur.ts`) range la ligne
   à la suite de sa cellule (colonne × couloir), puis l'écriture pose cet ordre.
-- **Colonnes facultatives** : `readDiagram` renvoie `hasLane`, `hasKind`, `hasParent`, `hasBio`.
+- **Colonnes facultatives** : `readDiagram` renvoie `hasLane`, `hasKind`, `hasParent`, `hasBio`,
+  `hasPassage`.
   Si le classeur n'a pas la colonne, la réconciliation **garde** ce que l'app connaît au lieu
   de tout remettre au défaut.
 - **« Type » s'écrit en clair** (« Produit » / « Industrie ») : l'utilisatrice la lit et la

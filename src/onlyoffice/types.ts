@@ -26,6 +26,8 @@ export interface LienExcel {
   /** La case « Valeur du flux » est VIDE : le lien porte une inconnue. */
   inconnue?: boolean;
   bio: number;
+  /** Ordre de passage dans les colonnes traversées ; absent = automatique. */
+  passage?: number;
 }
 
 export interface ColonnesManquantes {
@@ -41,6 +43,7 @@ export interface DonneesExcel {
   hasParent?: boolean;
   hasAnnee?: boolean;
   hasBio?: boolean;
+  hasPassage?: boolean;
   sheetName?: string;
   colonnesManquantes?: ColonnesManquantes;
 }

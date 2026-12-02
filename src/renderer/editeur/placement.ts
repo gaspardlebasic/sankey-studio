@@ -226,6 +226,7 @@ export interface Escale {
     lane: number;
     rang: number; // rang intercalaire parmi les ordres des nœuds de la cellule
     y: number; // haut de la place, arrêté par la seconde passe de layoutGrid()
+    yVise: number; // ordonnée où le trait passerait tout droit (départage des égalités)
 }
 
 function escalesDe(column: number, lane: number): Escale[] {
@@ -255,7 +256,10 @@ function casesEmpilees(noeuds: FlowNode[], esc: Escale[]): CaseCellule[] {
         .sort((a, b) => a.order - b.order)
         .map(n => ({ rang: n.order, haut: nodeH(n), noeud: n }));
     esc.forEach(e => cases.push({ rang: e.rang, haut: PASSAGE_H, escale: e }));
-    return cases.sort((a, b) => a.rang - b.rang);
+    // Deux liens qui demandent le même ordre de passage se rangent d'après leur
+    // trajectoire : celui qui vient d'en haut reste au-dessus.
+    return cases.sort((a, b) =>
+        a.rang - b.rang || (a.escale && b.escale ? a.escale.yVise - b.escale.yVise : 0));
 }
 
 /**
@@ -338,7 +342,12 @@ function planifierEscales(): Escale[] {
             const f = xt > xs ? Math.max(0, Math.min(1, (x - xs) / (xt - xs))) : 0.5;
             const yv = ys + (yt - ys) * f;
             const lane = couloirTraverse(laneOf(s), laneOf(t), yv, lanes);
-            plan.push({ id: l.id, column: col, lane, rang: rangDansCellule(col, lane, yv), y: yv });
+            // Un ordre de passage choisi l'emporte sur la trajectoire : le lien
+            // passe juste au-dessus du nœud de cet ordre (rang intercalaire).
+            const rang = typeof l.passage === "number"
+                ? l.passage - 0.5
+                : rangDansCellule(col, lane, yv);
+            plan.push({ id: l.id, column: col, lane, rang, y: yv, yVise: yv });
         }
     });
     return plan;
@@ -386,6 +395,19 @@ function rangDansCellule(column: number, lane: number, y: number): number {
     if (i < 0) return list[list.length - 1].order + 1;
     if (i === 0) return list[0].order - 1;
     return (list[i - 1].order + list[i].order) / 2;
+}
+
+/**
+ * Ordre de passage que vise une ordonnée dans une colonne traversée : l'ordre
+ * du premier nœud dont le milieu est plus bas (le lien passe juste au-dessus de
+ * lui), ou, sous le dernier, l'ordre qui le suit. C'est l'échelle de la colonne
+ * « Ordre de passage » du classeur (cf. LINK_COL_PASSAGE).
+ */
+export function ordreDePassageAtY(column: number, lane: number, y: number): number {
+    const list = colonneTriee(column, lane);
+    const dessous = list.find(n => n.y + nodeH(n) / 2 > y);
+    if (dessous) return dessous.order;
+    return list.length ? list[list.length - 1].order + 1 : 0;
 }
 
 /** Nom affiché d'un couloir. */

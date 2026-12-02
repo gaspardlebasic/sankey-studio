@@ -7,9 +7,9 @@
  */
 
 import {
-  NODE_COLS, LINK_COLS, LINK_COL_ANNEE, LINK_COL_BIO, LINK_COLS_ECRITES,
+  NODE_COLS, LINK_COLS, LINK_COL_ANNEE, LINK_COL_BIO, LINK_COL_PASSAGE, LINK_COLS_ECRITES,
   NODE_START, LINK_START,
-  buildModelRows, toInt, toNum, typeDepuisTexte, partBioDepuisTexte
+  buildModelRows, toInt, toNum, typeDepuisTexte, partBioDepuisTexte, passageDepuisCellule
 } from "../shared/modele-excel";
 import { anneeDepuisCellule } from "../shared/annees";
 import type { FormulePreservee, Modele } from "../shared/modele-excel";
@@ -425,6 +425,7 @@ function decoderDonnees(brut: { feuille: string; noeuds: { valeurs: any[][] }; l
   const hasParent = idxN.has("Parent") || idxN.has("ID parent");
   const hasAnnee = idxL.has(LINK_COL_ANNEE);
   const hasBio = idxL.has(LINK_COL_BIO);
+  const hasPassage = idxL.has(LINK_COL_PASSAGE);
 
   const colonnesManquantes: ColonnesManquantes = {
     noeuds: ["Couloir", "Type"].filter(c => !idxN.has(c)),
@@ -497,6 +498,8 @@ function decoderDonnees(brut: { feuille: string; noeuds: { valeurs: any[][] }; l
     const lien: LienExcel = { sourceId, targetId, sourceName, targetName, value, unit, bio };
     if (annee) lien.annee = annee;
     if (inconnue) lien.inconnue = true;
+    const passage = passageDepuisCellule(getCellL(row, LINK_COL_PASSAGE));
+    if (passage !== null) lien.passage = passage;
     links.push(lien);
   }
 
@@ -508,6 +511,7 @@ function decoderDonnees(brut: { feuille: string; noeuds: { valeurs: any[][] }; l
     hasParent,
     hasAnnee,
     hasBio,
+    hasPassage,
     sheetName: brut.feuille,
     colonnesManquantes
   };

@@ -294,6 +294,15 @@ button.linklike:hover { color: var(--dark); }
    test de survol sur des centaines de tracés à chaque mouvement de souris. */
 #canvas.dragging-active .edit-link { pointer-events: none; }
 #canvas.dragging-active .link-hit { display: none; }
+/* Place réservée par un lien dans une colonne qu'il traverse : elle se glisse
+   verticalement pour fixer l'ordre de passage. Discrète, sauf au survol ou
+   quand le lien est sélectionné ; pointillé plein quand l'ordre est fixé. */
+#canvas .passage-handle { fill: transparent; stroke: transparent; stroke-dasharray: 4 3;
+    cursor: ns-resize; }
+#canvas .passage-handle:hover,
+#canvas .passage-handle.selected { stroke: var(--muted); }
+#canvas .passage-handle.selected.fixe { stroke: var(--dark); stroke-dasharray: none; }
+#canvas.dragging-active .passage-handle { pointer-events: none; }
 
 #canvas .edit-node .node-box { fill: var(--bright); stroke: var(--grey); stroke-width: 1;
     transition: stroke 0.12s var(--ease), stroke-width 0.12s var(--ease); }

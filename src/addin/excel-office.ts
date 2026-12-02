@@ -20,9 +20,9 @@
  */
 
 import {
-  NODE_COLS, LINK_COLS, LINK_COL_ANNEE, LINK_COL_BIO, LINK_COLS_ECRITES,
+  NODE_COLS, LINK_COLS, LINK_COL_ANNEE, LINK_COL_BIO, LINK_COL_PASSAGE, LINK_COLS_ECRITES,
   NODE_START, LINK_START, GAP,
-  buildModelRows, toInt, toNum, typeDepuisTexte, partBioDepuisTexte
+  buildModelRows, toInt, toNum, typeDepuisTexte, partBioDepuisTexte, passageDepuisCellule
 } from "../shared/modele-excel";
 import { anneeDepuisCellule } from "../shared/annees";
 import type {
@@ -55,6 +55,8 @@ interface LienExcel {
   inconnue?: boolean;
   /** Part du flux en bio / durable, de 0 à 1 (0 = colonne vide ou absente). */
   bio: number;
+  /** Ordre de passage dans les colonnes traversées ; absent = automatique. */
+  passage?: number;
 }
 export interface DonneesExcel {
   nodes: NoeudExcel[];
@@ -69,6 +71,8 @@ export interface DonneesExcel {
   hasAnnee?: boolean;
   /** Le tableau des liens porte-t-il « Part bio / durable » ? */
   hasBio?: boolean;
+  /** Le tableau des liens porte-t-il « Ordre de passage » ? */
+  hasPassage?: boolean;
   sheetName?: string;
   /** Colonnes manquantes dans chaque tableau. */
   colonnesManquantes?: ColonnesManquantes;
@@ -415,6 +419,8 @@ export async function lireDiagramme(nomFeuille?: string): Promise<DonneesExcel |
         const annee = anneeDepuisCellule(col(ligne, LINK_COL_ANNEE));
         if (annee) lien.annee = annee;
         if (inconnue) lien.inconnue = true;
+        const passage = passageDepuisCellule(col(ligne, LINK_COL_PASSAGE));
+        if (passage !== null) lien.passage = passage;
         links.push(lien);
       }
     }
@@ -435,6 +441,7 @@ export async function lireDiagramme(nomFeuille?: string): Promise<DonneesExcel |
       hasParent: !!(t.noeuds && (t.noeuds.index.has("Parent") || t.noeuds.index.has("ID parent"))),
       hasAnnee: !!(t.liens && t.liens.index.has(LINK_COL_ANNEE)),
       hasBio: !!(t.liens && t.liens.index.has(LINK_COL_BIO)),
+      hasPassage: !!(t.liens && t.liens.index.has(LINK_COL_PASSAGE)),
       colonnesManquantes: (manquantes.noeuds.length > 0 || manquantes.liens.length > 0) ? manquantes : undefined
     };
   });

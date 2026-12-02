@@ -55,6 +55,8 @@ interface ELink {
     bio: number;
     /** La valeur affichée a été déduite par équilibrage : elle s'écrit en italique. */
     calculee?: boolean;
+    /** Ordre de passage choisi dans les colonnes traversées ; absent = automatique. */
+    passage?: number;
     y0?: number;
     y1?: number;
     width?: number;
@@ -716,7 +718,11 @@ function planifierPassages(
             places.push({
                 layer,
                 lane,
-                order: rangDansCellule(cellules.get(lane + "|" + layer), y),
+                // Un ordre de passage choisi l'emporte sur la trajectoire : le
+                // lien passe juste au-dessus du nœud de cet ordre.
+                order: typeof l.passage === "number"
+                    ? l.passage - 0.5
+                    : rangDansCellule(cellules.get(lane + "|" + layer), y),
                 yEstime: y
             });
         }
@@ -912,7 +918,8 @@ function drawSankey(
             colorOverride: l.colorOverride ?? null,
             brut: l.value > 0 ? l.value : 0,
             bio: partBio(l),
-            calculee: l.calculee === true
+            calculee: l.calculee === true,
+            ...(typeof l.passage === "number" ? { passage: l.passage } : {})
         }));
 
     const layerById = couchesModele(model, denseByRaw);

@@ -205,6 +205,51 @@ module.exports = function enregistrer() {
     }
   });
 
+  test("ordre de passage : relu du classeur, il revient au lien, et une case vide le libère",
+    "complexe", async (p, excel) => {
+    const avant = await p(`
+      const m = T.model();
+      return {
+        nodes: m.nodes.map(n => ({ id: n.id, name: n.name, column: n.column,
+          title: n.title || '', order: n.order, lane: n.lane || 1,
+          kind: n.kind || 'produit', filiere: n.filiere, color: n.color || null })),
+        links: m.links.map(l => ({ source: l.source, target: l.target,
+          value: l.value, unit: l.unit || '' }))
+      };
+    `);
+    const [l0, l1] = avant.links;
+    const lecture = passages => ({
+      hasLane: true, hasKind: true, hasBio: true, hasPassage: true,
+      nodes: avant.nodes,
+      links: avant.links.map((l, i) => Object.assign({
+        sourceId: l.source, targetId: l.target, sourceName: '', targetName: '',
+        value: l.value, unit: l.unit, bio: 0
+      }, passages[i] === undefined ? {} : { passage: passages[i] }))
+    });
+    const resynchroniser = () => p(`
+      T.setDirty(false);
+      document.querySelector('#toolbar button.icon-btn').click();
+      await sleep(700);
+      const m = T.model();
+      const de = (s, t) => m.links.find(l => l.source === s && l.target === t).passage;
+      return [de(${JSON.stringify(l0.source)}, ${JSON.stringify(l0.target)}),
+              de(${JSON.stringify(l1.source)}, ${JSON.stringify(l1.target)})];
+    `);
+    try {
+      excel.lecture = lecture([3]);
+      const lu = await resynchroniser();
+      egal(lu, [3, undefined], "l'ordre lu revient à SON lien, et à lui seul");
+      const ecrit = excel.derniereEcriture.links.find(l => l.source === l0.source && l.target === l0.target);
+      egal(ecrit.passage, 3, "et repart tel quel dans le classeur");
+      excel.lecture = lecture([]);
+      egal(await resynchroniser(), [undefined, undefined],
+        "une case vidée dans le classeur rend la place automatique");
+    } finally {
+      excel.lecture = null;
+      await p(`T.amorce(false); T.setDirty(false); return true;`);
+    }
+  });
+
   test("ouverture : la fenêtre relit le classeur et y repose les ID parent avant d'annoncer",
     "complexe", async (p, excel) => {
     // Ce qu'on éprouve : chaque ouverture de la fenêtre (createApp → amorçage)
