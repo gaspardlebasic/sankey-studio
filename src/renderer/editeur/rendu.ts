@@ -8,8 +8,9 @@ import {
     bornerColonnes, dessinerApercu, majAnnee, majDevoilement, majNiveaux, majSousFlux,
     marquerSelectionApercu, poserCommandesApercu
 } from "./apercu";
+import { majBascule } from "./barre-outils";
 import { cacherBulle, retirerTitresDesLiens } from "./calcul-lien";
-import { renderEditor } from "./canevas";
+import { bouclesEdition, renderEditor } from "./canevas";
 import { dom, etat } from "./etat";
 import { viewNodes } from "./modele";
 import { layoutGrid, NODE_W, nodeH, PASSAGE_H } from "./placement";
@@ -40,6 +41,7 @@ export function render(): void {
     etat.survolSousFlux = null;
 
     dom.canvas.classList.toggle("apercu", etat.view === "preview");
+    majBascule();
     majNiveaux();
     majSousFlux();
     majAnnee();
@@ -75,6 +77,8 @@ export function render(): void {
     etat.escales.forEach(e => {
         maxY = Math.max(maxY, e.y + PASSAGE_H + 80);
     });
+    // Les liens retour font le tour par le bas de la grille : leurs voies aussi.
+    bouclesEdition().forEach(b => { maxY = Math.max(maxY, b.yBas + 8 * b.rang + 40); });
     sizeCanvas(maxX, maxY);
     renderEditor();
 }

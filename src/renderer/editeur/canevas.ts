@@ -6,6 +6,7 @@ import { FlowLink, FlowNode, kindOf, texteAffiche } from "../types";
 import { hierarchie } from "../../shared/agregation";
 import { normalizeHex, openColorPopover } from "../ui";
 import { policeDuType } from "../engine";
+import { cheminAxe } from "../liens-retour";
 import { editColumnTitle, editLaneTitle, editNodeName } from "./edition-en-place";
 import { dom, etat } from "./etat";
 import { snapshot } from "./historique";
@@ -54,6 +55,41 @@ export function linkPathD(
         }
     }
     return d;
+}
+
+/**
+ * Liens RETOUR de la grille d'édition — vers une colonne antérieure, ou vers
+ * leur origine même — et leur place : ils font le tour par le bas de la grille,
+ * le plus court au plus près, chacun dans sa voie (cf. src/renderer/liens-retour.ts
+ * pour l'aperçu). Un lien vers la même colonne n'en est pas un : l'aperçu le
+ * traite comme un lien ordinaire.
+ */
+export function bouclesEdition(): Map<string, { rang: number; yBas: number }> {
+    const retours = viewLinks()
+        .map(l => ({ l, s: nodeById(l.source), t: nodeById(l.target) }))
+        .filter(x => x.s && x.t && (x.t.column < x.s.column || x.s.id === x.t.id))
+        .sort((a, b) => (a.s!.column - a.t!.column) - (b.s!.column - b.t!.column)
+            || (a.l.id < b.l.id ? -1 : a.l.id > b.l.id ? 1 : 0));
+    const out = new Map<string, { rang: number; yBas: number }>();
+    if (!retours.length) return out;
+    let yBas = 0;
+    viewNodes().forEach(n => { yBas = Math.max(yBas, n.y + nodeH(n)); });
+    etat.escales.forEach(e => { yBas = Math.max(yBas, e.y + PASSAGE_H); });
+    retours.forEach((x, rang) => out.set(x.l.id, { rang, yBas: yBas + 18 }));
+    return out;
+}
+
+/** Tracé d'une boucle d'édition : à droite, sous la grille, puis entrée par la gauche. */
+export function boucleD(
+    xs: number, ys: number, xt: number, yt: number, yBas: number, rang: number
+): string {
+    const xv1 = xs + 14 + 6 * rang;
+    const xv2 = xt - 14 - 6 * rang;
+    const yL = yBas + 8 * rang;
+    const r1 = Math.min(8, Math.abs(yL - ys) / 2);
+    const r2 = Math.min(8, Math.abs(yL - yt) / 2);
+    return cheminAxe([[xs, ys], [xv1, ys], [xv1, yL], [xv2, yL], [xv2, yt], [xt, yt]],
+        [0, r1, r1, r2, r2, 0]);
 }
 
 /**
@@ -182,15 +218,19 @@ export function renderEditor(): void {
     const gl = document.createElementNS(SVGNS, "g");
     dom.canvas.appendChild(gl);
     const gPassages = document.createElementNS(SVGNS, "g");
+    const boucles = bouclesEdition();
     viewLinks().forEach(l => {
         const s = nodeById(l.source);
         const t = nodeById(l.target);
         if (!s || !t) return;
-        const via = pointsDePassage(l);
-        const d = linkPathD(s.x + NODE_W, s.y + nodeH(s) / 2, t.x, t.y + nodeH(t) / 2, via);
+        const boucle = boucles.get(l.id);
+        const d = boucle
+            ? boucleD(s.x + NODE_W, s.y + nodeH(s) / 2, t.x, t.y + nodeH(t) / 2, boucle.yBas, boucle.rang)
+            : linkPathD(s.x + NODE_W, s.y + nodeH(s) / 2, t.x, t.y + nodeH(t) / 2, pointsDePassage(l));
 
         const g = document.createElementNS(SVGNS, "g");
-        g.setAttribute("class", "edit-link" + (etat.selection.id === l.id ? " selected" : ""));
+        g.setAttribute("class", "edit-link" + (boucle ? " retour" : "")
+            + (etat.selection.id === l.id ? " selected" : ""));
 
         const line = document.createElementNS(SVGNS, "path");
         line.setAttribute("class", "link-line");

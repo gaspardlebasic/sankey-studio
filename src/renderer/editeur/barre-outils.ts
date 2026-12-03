@@ -8,7 +8,7 @@ import { exportHtml, ouvrirMenuExport } from "./exports";
 import { addNode } from "./modele";
 import { SVGNS } from "./placement";
 import { render } from "./rendu";
-import { resynchroniser, TITRE_RESYNC } from "./synchro-classeur";
+import { planifierEnregistrementApparence, resynchroniser, TITRE_RESYNC } from "./synchro-classeur";
 
 /* --------------------------- barre d'outils ------------------------ */
 
@@ -76,7 +76,7 @@ export function buildToolbar(): void {
     pptBtn.title = "Exporter une diapositive PowerPoint où les colonnes apparaissent au clic (flèches du diaporama)";
     dom.toolbar.appendChild(pptBtn);
 
-    updateToolbarState();
+    majBascule();
 }
 
 /** Édition / Aperçu réunis en une bascule à deux segments. */
@@ -98,7 +98,8 @@ function viewToggle(): HTMLElement {
     return group;
 }
 
-function updateToolbarState(): void {
+/** La bascule Édition / Aperçu montre la vue courante (aussi celle rendue à l'ouverture). */
+export function majBascule(): void {
     dom.toolbar.querySelectorAll("button[data-role]").forEach(b => {
         b.classList.toggle("active", (b as HTMLElement).dataset.role === etat.view);
     });
@@ -111,8 +112,9 @@ export function setView(v: View): void {
     if (v === "preview") etat.colonnesRevelees = 2;
     // Le filtre de sous-flux est un geste d'aperçu : la vue d'édition montre tout.
     if (v === "edit") etat.filtreSousFlux = [];
-    updateToolbarState();
     render();
+    // Le classeur se rouvrira sur cette vue (apparence + mémo de ce poste).
+    planifierEnregistrementApparence();
 }
 
 /* --------------------------- petits helpers UI --------------------- */

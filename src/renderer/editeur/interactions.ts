@@ -4,7 +4,7 @@
 
 import { FlowLink, FlowNode } from "../types";
 import { filtrerSousFlux, revelerColonnes } from "./apercu";
-import { linkPathD, pointsDePassage } from "./canevas";
+import { boucleD, bouclesEdition, linkPathD, pointsDePassage } from "./canevas";
 import { dom, etat } from "./etat";
 import { redo, snapshot, undo } from "./historique";
 import {
@@ -300,6 +300,8 @@ interface LienAnime {
     demiHs: number; // demi-hauteurs des extrémités : le trait part du milieu
     demiHt: number;
     via: { x: number; y: number }[];
+    /** Lien retour : il fait le tour par le bas de la grille. */
+    boucle?: { rang: number; yBas: number };
 }
 
 /**
@@ -310,6 +312,7 @@ interface LienAnime {
 function preparerLiensDuDrag(): LienAnime[] {
     const parId = new Map(etat.model.nodes.map(n => [n.id, n]));
     const out: LienAnime[] = [];
+    const boucles = bouclesEdition();
     dom.linkEls.forEach(({ link, line }) => {
         const s = parId.get(link.source);
         const t = parId.get(link.target);
@@ -317,7 +320,8 @@ function preparerLiensDuDrag(): LienAnime[] {
         out.push({
             line, source: s.id, target: t.id,
             demiHs: nodeH(s) / 2, demiHt: nodeH(t) / 2,
-            via: pointsDePassage(link)
+            via: pointsDePassage(link),
+            boucle: boucles.get(link.id)
         });
     });
     return out;
@@ -367,9 +371,9 @@ function applyDragFrame(): void {
         const s = ds.disp.get(l.source);
         const t = ds.disp.get(l.target);
         if (!s || !t) return;
-        l.line.setAttribute(
-            "d", linkPathD(s.x + NODE_W, s.y + l.demiHs, t.x, t.y + l.demiHt, l.via)
-        );
+        l.line.setAttribute("d", l.boucle
+            ? boucleD(s.x + NODE_W, s.y + l.demiHs, t.x, t.y + l.demiHt, l.boucle.yBas, l.boucle.rang)
+            : linkPathD(s.x + NODE_W, s.y + l.demiHs, t.x, t.y + l.demiHt, l.via));
     });
 }
 

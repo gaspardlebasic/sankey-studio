@@ -10,6 +10,9 @@ import {
     FlecheLiens, defaultFleches
 } from "./types";
 import { poserFiligrane } from "./filigrane";
+import {
+    BouclePosee, cheminBoucle, placeDesBoucles, PlaceBoucles, poserBoucles, Retour, separerRetours
+} from "./liens-retour";
 
 interface ENode {
     id: string;
@@ -25,6 +28,9 @@ interface ENode {
     /** Ordonnée visée par un nœud de passage — départage deux passages qui
      *  tombent au même rang dans la même cellule. */
     yEstime?: number;
+    /** Valeur imposée à d3 : celle d'un nœud qui reçoit ou envoie un lien retour,
+     *  que d3 ne voit pas — sans elle, le nœud serait trop mince pour ses boucles. */
+    fixedValue?: number;
     x0?: number;
     x1?: number;
     y0?: number;
@@ -63,6 +69,9 @@ interface ELink {
     /** Colonnes traversées, de gauche à droite (vide pour un lien d'une colonne
      *  à la suivante). Le ruban passe par ces places au lieu d'aller tout droit. */
     passages?: Passage[];
+    /** Lien RETOUR (vers un nœud placé avant son origine) : il fait le tour du
+     *  dessin au lieu d'aller de gauche à droite (src/renderer/liens-retour.ts). */
+    boucle?: BouclePosee;
 }
 
 /** Couloir d'un nœud, ramené à un entier >= 1. */
@@ -160,26 +169,24 @@ function denseColonnes(colonnes: number[]): Map<number, number> {
  * Couche de chaque nœud : plus long chemin depuis la gauche, borné par la
  * colonne demandée. Un nœud est décalé d'une colonne vers la droite si un lien
  * l'exige (cible après source), ce qui garantit un flux gauche→droite valide
- * même si deux nœuds reliés partagent le même numéro de colonne.
+ * même si deux nœuds reliés partagent le même numéro de colonne. Les liens
+ * RETOUR (vers une colonne antérieure, ou qui fermeraient un cycle) sont mis à
+ * part : ils ne déplacent rien et font le tour du dessin.
  */
-function couchesModele(model: FlowModel, dense: Map<number, number>): Map<string, number> {
-    const existe = new Set(model.nodes.map(n => n.id));
-    const couches = new Map<string, number>();
-    model.nodes.forEach(n => couches.set(n.id, dense.get(n.column) ?? 0));
-    const liens = model.links.filter(l => existe.has(l.source) && existe.has(l.target));
-    let change = true;
-    let garde = 0;
-    while (change && garde++ < model.nodes.length + 5) {
-        change = false;
-        for (const l of liens) {
-            const besoin = (couches.get(l.source) ?? 0) + 1;
-            if (besoin > (couches.get(l.target) ?? 0)) {
-                couches.set(l.target, besoin);
-                change = true;
-            }
-        }
-    }
-    return couches;
+function couchesModele(
+    model: FlowModel, dense: Map<number, number>
+): { couches: Map<string, number>; retours: Set<string> } {
+    return separerRetours(model.nodes, model.links, dense);
+}
+
+/** Pixels par unité de flux d'une disposition : lus sur les nœuds peints. */
+function echelleDe(noeuds: ENode[]): number {
+    let e = 0;
+    noeuds.forEach(n => {
+        const v = (n as any).value as number;
+        if (!n.passage && v > 0) e = Math.max(e, ((n.y1 ?? 0) - (n.y0 ?? 0)) / v);
+    });
+    return e;
 }
 
 /**
@@ -351,8 +358,11 @@ export function renderSankeyGroups(
         utiles.reduce<number[]>((t, g) => t.concat(g.model.nodes.map(n => n.column)), [])
     );
     let nCols = 1;
+    let retours = false;
     utiles.forEach(g => {
-        couchesModele(g.model, dense).forEach(c => { nCols = Math.max(nCols, c + 1); });
+        const c = couchesModele(g.model, dense);
+        c.couches.forEach(k => { nCols = Math.max(nCols, k + 1); });
+        if (c.retours.size) retours = true;
     });
     const grille: GrilleColonnes = { dense, nCols };
 
@@ -366,8 +376,9 @@ export function renderSankeyGroups(
     /* Étiquettes à l'extérieur : chaque diagramme dirait sa propre réserve, et
        leurs colonnes ne tomberaient plus en face. On prend la plus large de
        chaque côté, et tous la reçoivent. La hauteur n'y change rien — une
-       étiquette a la même largeur quel que soit le flux. */
-    if (etiquettesExterieures(opt)) {
+       étiquette a la même largeur quel que soit le flux. Les boucles des liens
+       retour qui tournent sur le côté réservent leur place de la même façon. */
+    if (etiquettesExterieures(opt) || retours) {
         const reserve: Reserve = { gauche: 0, droite: 0 };
         utiles.forEach(g => {
             const r = dessinerDetache(g.model, opt, largeur, 400, grille).reserve;
@@ -922,7 +933,11 @@ function drawSankey(
             ...(typeof l.passage === "number" ? { passage: l.passage } : {})
         }));
 
-    const layerById = couchesModele(model, denseByRaw);
+    const { couches: layerById, retours: idsRetour } = couchesModele(model, denseByRaw);
+    /* Les liens RETOUR ne passent pas par d3 (qui refuse un graphe qui boucle) :
+       ils sont posés après coup, en faisant le tour du dessin. */
+    const eRetours = eLinks.filter(l => idsRetour.has(l.id));
+    const eAvant = eRetours.length ? eLinks.filter(l => !idsRetour.has(l.id)) : eLinks;
 
     const titleByLayer = new Map<number, string>();
     model.nodes.forEach(n => {
@@ -939,6 +954,21 @@ function drawSankey(
         kind: kindOf(n),
         color: n.color ?? null
     }));
+    /* Un nœud qui reçoit ou envoie une boucle garde l'épaisseur de TOUT son
+       flux, boucles comprises : d3, qui ne les voit pas, le ferait trop mince. */
+    if (eRetours.length) {
+        const entre = new Map<string, number>();
+        const sort = new Map<string, number>();
+        eLinks.forEach(l => {
+            const s = l.source as string, t = l.target as string;
+            sort.set(s, (sort.get(s) ?? 0) + l.value);
+            entre.set(t, (entre.get(t) ?? 0) + l.value);
+        });
+        const touches = new Set(eRetours.flatMap(l => [l.source as string, l.target as string]));
+        eNodes.forEach(n => {
+            if (touches.has(n.id)) n.fixedValue = Math.max(entre.get(n.id) ?? 0, sort.get(n.id) ?? 0);
+        });
+    }
 
     const nCols = Math.max(
         1,
@@ -1136,10 +1166,14 @@ function drawSankey(
        Deux passes dès qu'un lien saute une colonne : la première donne les
        positions réelles, d'où l'on déduit par où chaque ruban veut passer ; la
        seconde refait la disposition en lui réservant sa place. */
+    /* Haut et bas du cadre : ceux du dessin, moins les bandes où passent les
+       boucles des liens retour, s'il y en a. */
+    let hautCadre = top;
+    let basCadre = bottom;
     const cadreEntre = (left: number, right: number): Cadre => {
         const kx = nCols > 1 ? (right - left - nodeWidth) / (nCols - 1) : 0;
         return {
-            left, right, top, bottom, nCols, nodeWidth, nodePadding, largeurDe,
+            left, right, top: hautCadre, bottom: basCadre, nCols, nodeWidth, nodePadding, largeurDe,
             axeColonne: (layer: number) => left + layer * kx + nodeWidth / 2
         };
     };
@@ -1153,7 +1187,7 @@ function drawSankey(
 
     const reserveImposee = grille && grille.reserve;
     let cadre = reserveImposee ? cadreAvecReserve(reserveImposee) : cadreEntre(gauche0, droite0);
-    let graph = disposer(eNodes, eLinks, opt, cadre);
+    let graph = disposer(eNodes, eAvant, opt, cadre);
     if (!graph) {
         drawMessage(
             svg, width, height,
@@ -1169,11 +1203,30 @@ function drawSankey(
     let reserve: Reserve = { gauche: 0, droite: 0 };
     if (!reserveImposee && etiquettesExterieures(opt)) {
         reserve = reserveExterieure((graph.nodes as ENode[]).filter(n => !n.passage));
-        if (reserve.gauche > 0 || reserve.droite > 0) {
-            cadre = cadreAvecReserve(reserve);
-            const g2 = disposer(eNodes, eLinks, opt, cadre);
-            if (g2) graph = g2;
+    }
+    /* Boucles des liens retour : une bande sous le dessin, une au-dessus, et
+       de quoi tourner sur les côtés, mesurées sur cette première disposition.
+       Le dessin rétrécit d'autant ; son échelle baisse, la place suffit. */
+    let placeBoucles: PlaceBoucles | null = null;
+    if (eRetours.length) {
+        placeBoucles = placeDesBoucles(graph.nodes as ENode[], graph.links as ELink[],
+            eRetours as Retour[], echelleDe(graph.nodes as ENode[]));
+        // Le dessin garde au moins la moitié de sa hauteur.
+        const bandes = placeBoucles.haut + placeBoucles.bas;
+        const k = bandes > (bottom - top) / 2 ? (bottom - top) / 2 / bandes : 1;
+        hautCadre = top + placeBoucles.haut * k;
+        basCadre = bottom - placeBoucles.bas * k;
+        if (!reserveImposee) {
+            reserve = {
+                gauche: reserve.gauche + placeBoucles.gauche,
+                droite: reserve.droite + placeBoucles.droite
+            };
         }
+    }
+    if (placeBoucles || reserve.gauche > 0 || reserve.droite > 0) {
+        cadre = cadreAvecReserve(reserveImposee || reserve);
+        const g2 = disposer(eNodes, eAvant, opt, cadre);
+        if (g2) graph = g2;
     }
     const axeColonne = cadre.axeColonne;
 
@@ -1185,15 +1238,44 @@ function drawSankey(
     if (opt.links.traversee !== "direct") {
         const plans = planifierPassages(graph, cadre);
         if (plans.size) {
-            const augmente = decomposer(eNodes, eLinks, plans);
+            const augmente = decomposer(eNodes, eAvant, plans);
             const g2 = disposer(augmente.noeuds, augmente.liens, opt, cadre);
             // Si la seconde passe échoue, on garde la première : mieux vaut un
             // ruban qui passe sur un nœud qu'un diagramme absent.
             if (g2) {
                 graph = g2;
-                liens = recoller(g2, eLinks, augmente.chaines);
+                liens = recoller(g2, eAvant, augmente.chaines);
             }
         }
+    }
+
+    /* Les boucles, sur la disposition finale : elles s'attachent au bas (ou au
+       haut) de leurs nœuds, et les rubans ordinaires d'un nœud qui a des
+       boucles par le haut descendent d'autant. Elles rejoignent les rubans :
+       couleur, dégradé, infobulle, bandeau bio, valeur et repères de test
+       sont ceux de tout lien. */
+    if (placeBoucles) {
+        const parId = new Map((graph.nodes as ENode[]).map(n => [n.id, n]));
+        const posees = poserBoucles(graph.nodes as ENode[], eRetours as Retour[], placeBoucles.cotes,
+            echelleDe(graph.nodes as ENode[]), cadre.axeColonne, nodeWidth);
+        liens.forEach(l => {
+            l.y0 = (l.y0 ?? 0) + (posees.decalSortie.get((l.source as ENode).id) ?? 0);
+            l.y1 = (l.y1 ?? 0) + (posees.decalEntree.get((l.target as ENode).id) ?? 0);
+        });
+        const boucles: ELink[] = [];
+        eRetours.forEach(l => {
+            const b = posees.boucles.get(l.id);
+            const s = parId.get(l.source as string), t = parId.get(l.target as string);
+            if (!b || !s || !t) return;
+            const lien: ELink = Object.assign({}, l, {
+                source: s, target: t, width: b.width, y0: b.y0, y1: b.y1, boucle: b
+            });
+            boucles.push(lien);
+            // Le nœud compte ses boucles dans sa valeur écrite.
+            (s.sourceLinks ??= []).push(lien);
+            (t.targetLinks ??= []).push(lien);
+        });
+        liens = liens.concat(boucles);
     }
 
     // Les nœuds de passage n'occupent que de la place : ils ne se peignent pas,
@@ -1449,11 +1531,14 @@ function drawSankey(
             d.passages && d.passages.length
                 ? d.passages[Math.floor((d.passages.length - 1) / 2)]
                 : null;
+        /* Une boucle porte sa valeur sur le tronçon qui longe le dessin. */
         const mx = (d: ELink) => {
+            if (d.boucle) return (d.boucle.p[2][0] + d.boucle.p[3][0]) / 2;
             const e = escaleMediane(d);
             return e ? (e.x0 + e.x1) / 2 : ((d.source as ENode).x1! + (d.target as ENode).x0!) / 2;
         };
         const my = (d: ELink) => {
+            if (d.boucle) return d.boucle.p[2][1];
             const e = escaleMediane(d);
             return e ? e.y : (d.y0! + d.y1!) / 2;
         };
@@ -1739,6 +1824,7 @@ function bandeauBio(
 
 /** L'axe du ruban : son départ, les escales traversées, son arrivée. */
 function axeRuban(link: ELink): [number, number][] {
+    if (link.boucle) return link.boucle.p.map(q => [q[0], q[1]] as [number, number]);
     const s = link.source as ENode;
     const t = link.target as ENode;
     const pts: [number, number][] = [[s.x1 ?? 0, link.y0 ?? 0]];
@@ -1790,7 +1876,10 @@ function bandePath(
     fleche: FlecheLiens | null = null
 ): string {
     const hw = Math.max(0, link.width ?? 0) / 2;
-    return cheminBande({ p: axeRuban(link), hw, de, a, c: curveType, k: curvature, f: fleche });
+    return cheminBande({
+        p: axeRuban(link), hw, de, a, c: curveType, k: curvature, f: fleche,
+        ...(link.boucle ? { r: link.boucle.r } : {})
+    });
 }
 
 /**
@@ -1807,6 +1896,8 @@ export interface GeometrieRuban {
     c: string;
     k: number;
     f: FlecheLiens | null;
+    /** Lien retour : rayon de l'axe à chaque point (ses coins sont arrondis). */
+    r?: number[];
 }
 
 function parametresRuban(
@@ -1815,13 +1906,16 @@ function parametresRuban(
 ): string {
     const g: GeometrieRuban = {
         p: axeRuban(link), hw: Math.max(0, link.width ?? 0) / 2, de, a,
-        c: curveType, k: curvature, f: fleche
+        c: curveType, k: curvature, f: fleche,
+        ...(link.boucle ? { r: link.boucle.r } : {})
     };
     return JSON.stringify(g);
 }
 
 /** Le tracé d'une bande, depuis sa géométrie (cf. `GeometrieRuban`). */
 export function cheminBande(g: GeometrieRuban): string {
+    // Une boucle a ses coins arrondis, quel que soit le style des courbes.
+    if (g.r) return cheminBoucle({ p: g.p, r: g.r, hw: g.hw, de: g.de, a: g.a, f: g.f });
     const pts = g.p.map(q => [q[0], q[1]] as [number, number]);
     const { hw, de, a, f: fleche } = g;
     const curveType = g.c, curvature = g.k;
@@ -1879,8 +1973,9 @@ function segmentBord(
 }
 
 function linkMidAngle(link: ELink, curveType: string, curvature: number): number {
-    // Sur une escale, le ruban est horizontal : sa valeur s'y écrit droite.
-    if (link.passages && link.passages.length) return 0;
+    // Sur une escale ou le long d'une boucle, le ruban est horizontal : sa
+    // valeur s'y écrit droite.
+    if (link.boucle || (link.passages && link.passages.length)) return 0;
     const s = link.source as ENode;
     const t = link.target as ENode;
     const sx = s.x1 ?? 0, tx = t.x0 ?? 0, sy = link.y0 ?? 0, ty = link.y1 ?? 0;

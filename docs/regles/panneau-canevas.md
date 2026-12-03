@@ -13,6 +13,14 @@ exports PNG / SVG / PPT / HTML. En aperçu seulement, et s'il y a lieu : « Nive
 - « Enregistrer » range l'**apparence** dans le classeur (le diagramme vit déjà dans les
   tableaux). Ni « Enregistrer sous… », ni « Ouvrir », ni diagramme d'exemple (un modèle qui ne
   vient pas du classeur finirait par l'écraser).
+- **L'éditeur se rouvre sur la dernière vue** : Édition / Aperçu (`ProjectAppearance.vue`) et
+  filières affichées (`hiddenFilieres`). Les deux vont dans l'apparence **et** dans un mémo
+  local par nom de classeur (`localStorage`, `sankey-studio.vue.<classeur>`, `memoriserVue` /
+  `retrouverVue`), relu après l'apparence et qui l'emporte : `document.settings` n'atteint le
+  fichier qu'à l'enregistrement, et basculer en aperçu puis fermer sans enregistrer rouvrait sur
+  l'ancienne vue. Le mémo ne garde **que la vue**, jamais le modèle. `render()` remet la bascule
+  à jour (`majBascule`) : la vue peut changer sans clic, à l'amorçage. Le banc vide
+  `localStorage` avant chaque test.
 
 ## Le panneau se reconstruit — et ne doit rien perdre
 

@@ -9,7 +9,7 @@ import {
 } from "../types";
 import { modeInfobulle } from "../infobulle-calcul";
 import { oublierCalculs } from "./calcul-lien";
-import { etat } from "./etat";
+import { etat, type View } from "./etat";
 import { borneExport } from "./exports";
 import { newId } from "./modele";
 import { setStatus } from "./utilitaires";
@@ -324,6 +324,8 @@ interface ProjectAppearance {
     colorOverrides: Record<string, string>;
     /** Vue de présentation : les parents dépliés à l'ouverture de l'aperçu. */
     deplies?: string[];
+    /** La vue (édition ou aperçu) sur laquelle le diagramme se rouvre. */
+    vue?: View;
 }
 
 /** Surcharges relues, en attente des liens que le classeur va fournir. */
@@ -337,7 +339,8 @@ export function serialiserApparence(): string {
     const a: ProjectAppearance = {
         version: 1, options: etat.options, idCounter: etat.idCounter,
         hiddenFilieres: Array.from(etat.hiddenFilieres), colorOverrides,
-        deplies: Array.from(etat.deplies)
+        deplies: Array.from(etat.deplies),
+        vue: etat.view
     };
     return JSON.stringify(a);
 }
@@ -355,6 +358,7 @@ export function appliquerApparence(json: string): void {
     etat.idCounter = Math.max(a.idCounter || 0, etat.idCounter);
     etat.hiddenFilieres = new Set(a.hiddenFilieres || []);
     etat.deplies = new Set(Array.isArray(a.deplies) ? a.deplies : []);
+    if (vueValide(a.vue)) etat.view = a.vue;
     etat.colonnesRevelees = 2;
     // Les liens n'existent pas encore : ils viendront du classeur.
     couleursLiensEnAttente = a.colorOverrides || {};
@@ -368,4 +372,54 @@ export function appliquerCouleursDeLiens(): void {
         const c = table[l.source + " " + l.target];
         if (c) l.colorOverride = c;
     });
+}
+
+/* ------------------- dernière vue, gardée sur ce poste ------------------- */
+
+/**
+ * La dernière vue choisie — Édition ou Aperçu, et les filières affichées —
+ * gardée sur CE POSTE, par nom de classeur.
+ *
+ * L'apparence la porte déjà, mais `document.settings` n'atteint le fichier
+ * qu'à l'enregistrement du classeur : basculer en aperçu puis fermer sans
+ * enregistrer rouvrait sur l'ancienne vue. Le mémo local, lui, survit. Il ne
+ * garde QUE la vue, jamais le modèle (cf. `persist`) : un modèle rejoué depuis
+ * le poste ressusciterait des nœuds supprimés dans Excel.
+ */
+interface VueMemorisee {
+    vue: View;
+    hiddenFilieres: string[];
+}
+
+const PREFIXE_MEMO_VUE = "sankey-studio.vue.";
+
+function vueValide(v: unknown): v is View {
+    return v === "edit" || v === "preview";
+}
+
+/** Range la vue courante pour ce classeur. Sans stockage (navigation privée…), rien. */
+export function memoriserVue(): void {
+    if (!etat.excelPath) return;
+    const m: VueMemorisee = { vue: etat.view, hiddenFilieres: Array.from(etat.hiddenFilieres) };
+    try {
+        localStorage.setItem(PREFIXE_MEMO_VUE + etat.excelPath, JSON.stringify(m));
+    } catch { /* stockage refusé : l'apparence du classeur reste le repli */ }
+}
+
+/**
+ * Rend la dernière vue gardée pour ce classeur, si ce poste en a une. Elle
+ * l'emporte sur celle de l'apparence : c'est le dernier choix fait ici.
+ */
+export function retrouverVue(): void {
+    if (!etat.excelPath) return;
+    let m: Partial<VueMemorisee> | null = null;
+    try {
+        m = JSON.parse(localStorage.getItem(PREFIXE_MEMO_VUE + etat.excelPath) || "null");
+    } catch { return; }
+    if (!m || typeof m !== "object") return;
+    if (vueValide(m.vue)) etat.view = m.vue;
+    if (Array.isArray(m.hiddenFilieres)) {
+        etat.hiddenFilieres = new Set(m.hiddenFilieres.filter(f => typeof f === "string"));
+    }
+    etat.colonnesRevelees = 2;
 }

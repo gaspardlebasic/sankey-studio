@@ -35,7 +35,9 @@ Le **volet** tient Office.js et le classeur ; une **fenêtre d'édition** sépar
   La deuxième se **sonde** (`ExcelApi 1.7`, `isSetSupported`). Ajouter une capacité **seulement**
   quand un point d'appel en a besoin.
 - **L'apparence voyage dans le classeur** (`document.settings`, ~1,9 Ko) : `ProjectAppearance` =
-  tout sauf le modèle, plus les `colorOverride` des liens indexés par le couple d'IDs. Elles sont
+  tout sauf le modèle, plus les `colorOverride` des liens indexés par le couple d'IDs, et la vue
+  (Édition / Aperçu) sur laquelle se rouvrir — doublée d'un mémo local, cf.
+  [panneau-canevas.md](panneau-canevas.md). Elles sont
   rendues aux liens **après** la lecture du classeur (avant, les liens n'existent pas). Une
   apparence d'avant est complétée à la relecture par les `normaliser…` (`normaliserLiens`,
   `normaliserPolice`, `normaliserDevoilement`, `normaliserFiligrane`).

@@ -527,6 +527,12 @@ export function animerTransition(svg: SVGSVGElement, avant: Instantane, cadres: 
             return a ? deplacee(a, r.ox, r.oy) : null;
         };
         let de: GeometrieRuban | null = releve(cle);
+        // Une boucle (lien retour) ne se déforme que depuis la même boucle : née
+        // d'un ruban droit, ou l'inverse, elle apparaît en fondu.
+        if ((vers.r || (de && de.r)) && !(de && de.r && vers.r && de.r.length === vers.r.length)) {
+            sansDepart.push(el);
+            return;
+        }
         // Dépliage : le ruban d'un enfant part de celui qui allait à son père.
         if (!de && (pereDe.has(s) || pereDe.has(t))) {
             const cotePere = pereDe.has(s);

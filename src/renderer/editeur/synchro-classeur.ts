@@ -17,7 +17,8 @@ import { signalerRemplissage } from "./panneau/alertes";
 import { buildSidebar, saisieEnCours } from "./panneau/panneau";
 import { laneOf, NODE_H, NODE_W, renumeroterEnPlan } from "./placement";
 import {
-    appliquerApparence, appliquerCouleursDeLiens, guessCounter, serialiserApparence
+    appliquerApparence, appliquerCouleursDeLiens, guessCounter, retrouverVue, memoriserVue,
+    serialiserApparence
 } from "./projet";
 import { render } from "./rendu";
 import { setStatus } from "./utilitaires";
@@ -96,6 +97,9 @@ const DELAI_ENVOI_SAISIE = 2000;
 
 /** Range l'apparence dans le classeur (`document.settings`, docs/archives/PLAN-COMPLEMENT-EXCEL.md §5.2). */
 export function planifierEnregistrementApparence(): void {
+    // La vue se garde aussi sur ce poste : l'apparence n'atteint le fichier
+    // qu'à l'enregistrement du classeur (cf. `memoriserVue`).
+    memoriserVue();
     const d = pont();
     if (!d || typeof d.ecrireApparence !== "function") return;
     clearTimeout(minuteurApparence);
@@ -215,6 +219,8 @@ export async function amorcerDepuisClasseur(): Promise<void> {
             if (json) appliquerApparence(json);
         } catch { /* classeur sans apparence : on garde les réglages par défaut */ }
     }
+    // Puis la dernière vue choisie sur ce poste, même classeur non enregistré.
+    retrouverVue();
     setStatus("Lecture du classeur…");
     let res: { ok?: boolean; data?: ExcelData; error?: string } | null = null;
     try {

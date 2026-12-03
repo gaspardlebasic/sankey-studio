@@ -11,6 +11,10 @@
 - **d3-sankey tasse les couches** (`node.layer` borné par la plus longue chaîne ; une colonne de la
   grille peut rester vide) : « bord du dessin », « colonne traversée », « nombre de colonnes » se
   décident sur les **couches PEINTES**, jamais sur les numéros de colonne.
+- **Liens retour** (vers une colonne antérieure, vers leur origine, ou qui fermeraient un cycle) :
+  ils ne comptent **ni dans les couches ni pour d3** et ne repoussent plus leur destination
+  (`separerRetours`) ; ils font le tour du dessin, cf. [liens.md](liens.md). Un lien vers la
+  **même** colonne reste ordinaire : sa destination passe à la colonne suivante.
 - L'**ordre** est par nœud, propre à une **cellule (colonne × couloir)**.
 - **Hauteur des nœuds variable en édition** (`wrapText`, 18 caractères, 4 lignes max) : toute
   mesure verticale passe par `nodeH()` et `rankAtY()`, jamais par `NODE_H` / `ROW_H`.

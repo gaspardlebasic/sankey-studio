@@ -1,7 +1,43 @@
 # Liens : part bio, flèches, années, valeurs écrites
 
-> **Quand la lire** : avant de toucher au tracé d'un ruban, à la part bio, aux flèches, à la
-> colonne « Année » ou au format des valeurs écrites.
+> **Quand la lire** : avant de toucher au tracé d'un ruban, aux liens retour, à la part bio, aux
+> flèches, à la colonne « Année » ou au format des valeurs écrites.
+
+## Liens retour : une boucle qui fait le tour du dessin (`src/renderer/liens-retour.ts`)
+
+Un flux qui revient vers un nœud placé **avant** son origine (recyclage, réemploi). Est retour un
+lien vers une colonne antérieure, vers son origine même, ou qui fermerait un cycle parmi les
+autres (parcours en profondeur) ; un retour dont la destination a fini à droite redevient
+ordinaire. d3-sankey refusait le cycle (« Impossible d'afficher le Sankey »), et le calcul des
+couches repoussait la destination à droite : tout le dessin se déformait.
+
+- **Hors de d3** : les nœuds qu'une boucle touche reçoivent `fixedValue` = max(entrées, sorties)
+  **boucles comprises**, sinon d3 les ferait trop minces ; la boucle rejoint ensuite leurs
+  `sourceLinks` / `targetLinks` (valeur écrite du nœud).
+- **Côté** (`cotesDes`, sur la PREMIÈRE disposition) : par le bas ou par le haut, celui où la
+  boucle **coupe le moins de flux** (épaisseurs des rubans qui passent sous / sur ses nœuds, à
+  droite de l'origine et à gauche de la destination) ; à égalité, le bord le plus proche. La
+  distance seule envoyait une boucle couper un gros ruban traversant.
+- **Place** (`placeDesBoucles`) : une bande sous le dessin, une au-dessus, et sur les côtés si
+  une boucle part de la dernière colonne ou arrive à la première (ajoutée à la `Reserve`, donc
+  commune aux filières empilées). Le cadre rétrécit, l'échelle baisse : la place suffit.
+- **Pose** (`poserBoucles`, disposition finale) : de la plus courte (en colonnes) à la plus
+  longue, la plus courte au plus près du dessin ; elles s'emboîtent. Attache au **bas** (boucle
+  par le bas) ou au **haut** du nœud, la plus intérieure au bord ; les rubans ordinaires d'un
+  nœud à boucle par le haut descendent d'autant. Descente juste à droite de la colonne
+  d'origine, remontée juste à gauche de celle d'arrivée, dans l'espace entre colonnes — jamais à
+  travers un nœud ; chaque boucle y a sa voie. Une boucle plus large que l'espace entre deux
+  colonnes déborde sur la voisine (les nœuds se peignent par-dessus).
+- **Tracé** (`cheminBoucle`) : bords décalés de l'axe, coins en arcs concentriques (épaisseur
+  constante dans les virages), quel que soit le style de courbe ; flèche et bandeau bio comme un
+  ruban ordinaire. `data-ruban` porte `r` (rayons) : l'animation du dépliage ne déforme une
+  boucle que depuis une boucle, sinon fondu. Valeur écrite sur le tronçon qui longe le dessin.
+- **Édition** (`bouclesEdition`, `boucleD`) : lien vers une colonne antérieure (ou lui-même), trait
+  qui fait le tour par le **bas** de la grille, une voie par boucle ; le canevas s'agrandit.
+- Tests (`tests/banc/liens-retour.js`) : destination restée dans sa colonne (`data-layer`), aucun
+  nœud recouvert (`noeudsRecouverts`), boucle hors du cadre des nœuds, cycle d'une même colonne
+  dessiné. Le lien d'essai ne doit fermer **aucun cycle** : sinon il reste retour par la règle des
+  cycles et le test ne prouve plus la règle des colonnes.
 
 ## Part bio / durable : un bandeau vert sur la tranche haute du ruban
 

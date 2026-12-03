@@ -61,6 +61,7 @@ const { tests, Echec } = require("./banc/cadre");
   require("./banc/filieres-empilees"),
   require("./banc/colonnes"),
   require("./banc/liens"),
+  require("./banc/liens-retour"),
   require("./banc/apercu"),
   require("./banc/devoilement-annee"),
   require("./banc/exports"),
@@ -82,6 +83,7 @@ async function charger(win, fixture) {
        e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
      document.querySelectorAll('.inline-edit, .ov-backdrop, .cp-backdrop, .cp-cale')
        .forEach(e => { if (e.isConnected) e.remove(); });
+     localStorage.clear();
      true`
   );
   await win.webContents.executeJavaScript(
