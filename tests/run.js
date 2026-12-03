@@ -172,6 +172,9 @@ app.whenReady().then(async () => {
       nodeIntegration: false
     }
   });
+  // Rien de gardé sur le poste d'un lancement précédent (dernière vue, cf.
+  // docs/regles/panneau-canevas.md) : l'amorçage le relirait dès le chargement.
+  await win.webContents.session.clearStorageData({ storages: ["localstorage"] });
   await win.loadFile(path.join(ROOT, "dist/renderer/index.html"));
   await win.webContents.executeJavaScript("localStorage.clear()");
   await new Promise(r => setTimeout(r, 600));
@@ -206,5 +209,7 @@ app.whenReady().then(async () => {
 
   console.log(`\n${ok}/${ok + echecs.length} tests passés`);
   if (echecs.length) console.log("Échecs :\n  - " + echecs.join("\n  - "));
+  // Ne rien laisser au lancement suivant (ni au test de fumée).
+  await win.webContents.executeJavaScript("localStorage.clear()").catch(() => {});
   app.exit(echecs.length ? 1 : 0);
 });

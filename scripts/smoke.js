@@ -214,6 +214,11 @@ app.whenReady().then(async () => {
   });
 
   try {
+    // Un premier lancement : rien de gardé sur le poste. Le banc d'édition,
+    // lancé juste avant avec le même classeur d'essai, y laisse la dernière vue
+    // (mémo local, cf. docs/regles/panneau-canevas.md) — la fumée se rouvrirait
+    // en aperçu.
+    await win.webContents.session.clearStorageData({ storages: ["localstorage"] });
     await win.loadFile(path.join(ROOT, "dist/renderer/index.html"));
     await new Promise(r => setTimeout(r, 1200));
 

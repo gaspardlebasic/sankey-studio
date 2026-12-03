@@ -19,8 +19,10 @@ exports PNG / SVG / PPT / HTML. En aperçu seulement, et s'il y a lieu : « Nive
   `retrouverVue`), relu après l'apparence et qui l'emporte : `document.settings` n'atteint le
   fichier qu'à l'enregistrement, et basculer en aperçu puis fermer sans enregistrer rouvrait sur
   l'ancienne vue. Le mémo ne garde **que la vue**, jamais le modèle. `render()` remet la bascule
-  à jour (`majBascule`) : la vue peut changer sans clic, à l'amorçage. Le banc vide
-  `localStorage` avant chaque test.
+  à jour (`majBascule`) : la vue peut changer sans clic, à l'amorçage. **Le banc et la fumée
+  partagent le stockage d'Electron et le même classeur d'essai** : ils vident `localStorage`
+  avant de charger la page (`session.clearStorageData`), le banc avant chaque test et en
+  sortant — sinon la fumée se rouvre dans la vue où le banc a fini.
 
 ## Le panneau se reconstruit — et ne doit rien perdre
 
