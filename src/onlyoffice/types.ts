@@ -12,6 +12,8 @@ export interface NoeudExcel {
   color: string | null;
   parentId: string | null;
   parentName: string;
+  /** Nombre d'acteurs (texture en pois) ; 0 = aucune. */
+  acteurs: number;
 }
 
 export interface LienExcel {
@@ -40,6 +42,7 @@ export interface DonneesExcel {
   links: LienExcel[];
   hasLane?: boolean;
   hasKind?: boolean;
+  hasActeurs?: boolean;
   hasParent?: boolean;
   hasAnnee?: boolean;
   hasBio?: boolean;

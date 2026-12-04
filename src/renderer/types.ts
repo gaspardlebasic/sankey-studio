@@ -35,6 +35,12 @@ export interface FlowNode {
      * « ID parent » du classeur.
      */
     parent?: string | null;
+    /**
+     * Nombre d'acteurs représentés par le nœud : le nombre de pois de sa
+     * texture. Vient du classeur (colonne « Nombre d'acteurs ») ; absent ou 0 =
+     * aucun pois, le nœud garde son aplat.
+     */
+    acteurs?: number;
     x: number; // position libre dans l'éditeur (pas utilisée par le Sankey)
     y: number;
 }

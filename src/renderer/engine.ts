@@ -13,6 +13,7 @@ import { poserFiligrane } from "./filigrane";
 import {
     BouclePosee, cheminBoucle, placeDesBoucles, PlaceBoucles, poserBoucles, Retour, separerRetours
 } from "./liens-retour";
+import { disposerPois } from "../shared/pois";
 
 interface ENode {
     id: string;
@@ -22,6 +23,8 @@ interface ENode {
     order: number;
     kind: NodeKind;
     color: string | null;
+    /** Nombre d'acteurs : autant de pois dans la boîte (0 = aplat). */
+    acteurs?: number;
     /** Nœud de passage : place réservée à un ruban qui ne fait que traverser
      *  cette colonne. Il occupe de la hauteur mais ne se dessine jamais. */
     passage?: boolean;
@@ -905,6 +908,9 @@ function drawSankey(
     // compris) mais sous les nœuds eux-mêmes.
     const gOutlines = svg.append("g");
     const gNodes = svg.append("g");
+    // Les pois se posent SUR l'aplat blanc du nœud, sous les étiquettes et les
+    // valeurs. Un groupe à part : le dévoilement les masque avec leur colonne.
+    const gPois = svg.append("g");
     const gLinkValues = svg.append("g");
     const gLabels = svg.append("g");
     const gHeaders = svg.append("g");
@@ -952,7 +958,8 @@ function drawSankey(
         lane: laneOf(n),
         order: typeof n.order === "number" ? n.order : 0,
         kind: kindOf(n),
-        color: n.color ?? null
+        color: n.color ?? null,
+        acteurs: typeof n.acteurs === "number" ? n.acteurs : 0
     }));
     /* Un nœud qui reçoit ou envoie une boucle garde l'épaisseur de TOUT son
        flux, boucles comprises : d3, qui ne les voit pas, le ferait trop mince. */
@@ -1462,10 +1469,32 @@ function drawSankey(
         });
         return id;
     };
-    /* La couleur du nœud reste SA couleur : la mosaïque ne fait que la porter
-       autrement. Contour, rubans et dégradés continuent de la lire telle quelle,
-       et un nœud sans mosaïque est peint exactement comme avant. */
+    /* ---- Pois : autant de pois que d'acteurs ----
+       Le nœud devient un fond blanc constellé de cercles de SA couleur. La
+       disposition (nombre exact, dans la boîte, jamais coupée par le bord) est
+       calculée par src/shared/pois.ts ; le moteur ne fait que la peindre. */
+    const nombreActeurs = (d: ENode): number => {
+        const n = Math.floor(Number(d.acteurs));
+        return isFinite(n) && n > 0 ? Math.min(5000, n) : 0;
+    };
+    const dispositionsPois = new Map<string, ReturnType<typeof disposerPois>>();
+    const poisDe = (d: ENode): ReturnType<typeof disposerPois> => {
+        const connu = dispositionsPois.get(d.id);
+        if (connu) return connu;
+        const n = nombreActeurs(d);
+        const w = Math.max(0, (d.x1 ?? 0) - (d.x0 ?? 0));
+        const h = Math.max(0, (d.y1 ?? 0) - (d.y0 ?? 0));
+        const pois = n > 0 ? disposerPois(w, h, n) : [];
+        dispositionsPois.set(d.id, pois);
+        return pois;
+    };
     const remplissageNoeud = (d: ENode): string => {
+        // Un nœud trop petit pour porter le moindre pois garde son aplat :
+        // un fond blanc sans pois serait invisible.
+        if (poisDe(d).length) return MOSAIQUE_FOND;
+        /* La couleur du nœud reste SA couleur : la mosaïque ne fait que la
+           porter autrement. Contour, rubans et dégradés continuent de la lire
+           telle quelle, et un nœud sans mosaïque est peint comme avant. */
         const m = mosaiqueParType[d.kind];
         return m.show
             ? `url(#${motifMosaique(m, nodeDisplayColor(d))})`
@@ -1487,6 +1516,51 @@ function drawSankey(
         // Colonne peinte, pour le dévoilement colonne par colonne.
         .attr("data-layer", (d: ENode) => d.layer)
         .attr("fill", (d: ENode) => remplissageNoeud(d));
+
+    /* Un dégradé radial par couleur, partagé par tous ses pois. Le centre est
+       plein, le bord s'efface : le pois se fond dans le blanc du nœud sans
+       laisser le bord net d'un cercle découpé. */
+    const degradesPois = new Map<string, string>();
+    const degradePois = (couleur: string): string => {
+        const connu = degradesPois.get(couleur);
+        if (connu) return connu;
+        const id = `${prefixe}-pois${degradesPois.size}`;
+        degradesPois.set(couleur, id);
+        const g = defs
+            .append("radialGradient")
+            .attr("id", id)
+            .attr("cx", "50%")
+            .attr("cy", "50%")
+            .attr("r", "50%");
+        g.append("stop").attr("offset", "0%").attr("stop-color", couleur);
+        g.append("stop").attr("offset", "60%").attr("stop-color", couleur);
+        g.append("stop")
+            .attr("offset", "100%")
+            .attr("stop-color", couleur)
+            .attr("stop-opacity", 0);
+        return id;
+    };
+
+    noeuds.forEach(d => {
+        const pois = poisDe(d);
+        if (!pois.length) return;
+        const teinte = degradePois(nodeDisplayColor(d));
+        const g = gPois
+            .append("g")
+            .attr("data-pois-for", d.id)
+            .attr("data-acteurs", pois.length)
+            // Le dévoilement cache la colonne entière, pois compris.
+            .attr("data-layer", d.layer)
+            // Les pois ne prennent pas la souris : le nœud reste la cible.
+            .attr("pointer-events", "none");
+        pois.forEach(p => {
+            g.append("circle")
+                .attr("cx", (d.x0 ?? 0) + p.x)
+                .attr("cy", (d.y0 ?? 0) + p.y)
+                .attr("r", p.r)
+                .attr("fill", `url(#${teinte})`);
+        });
+    });
 
     /* ---- Contours : un liseré autour du nœud, à distance de son bord ----
        Le trait étant centré sur son tracé, on l'écarte de `distance + w/2`

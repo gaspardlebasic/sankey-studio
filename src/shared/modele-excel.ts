@@ -27,6 +27,8 @@ export interface NoeudModele {
   lane?: number; kind?: NodeKind; filiere?: string; color?: string | null;
   /** ID du nœud parent (niveaux d'agrégation) ; absent ou null = racine. */
   parent?: string | null;
+  /** Nombre d'acteurs représentés par le nœud (texture en pois) ; 0 = aucun. */
+  acteurs?: number;
 }
 interface LienModele {
   id?: string; source: string; target: string; value: number; unit?: string;
@@ -49,6 +51,13 @@ export interface FormulePreservee { f: string; source: number; }
 /** Ce que le tri lit du placement d'un nœud. */
 type Placement = Pick<NoeudModele, "column" | "lane" | "order">;
 
+/**
+ * Colonne « Nombre d'acteurs » : le nombre d'acteurs représentés par un nœud.
+ * Un entier ; 0 ou une case vide = pas de texture. Le moteur en peint autant
+ * de pois de la couleur du nœud (src/shared/pois.ts).
+ */
+export const NODE_COL_ACTEURS: string = "Nombre d'acteurs";
+
 // Voir GAP plus bas : l'écriture « à chaud » ajoute cette colonne dans le
 // classeur ouvert, où le tableau des liens n'a pas encore de colonne vide avant
 // lui — c'est sans conséquence, les tableaux se retrouvent par leurs en-têtes.
@@ -63,7 +72,8 @@ export const NODE_COLS: string[] = [
   "Couloir",
   "Type",
   "Parent",
-  "ID parent"
+  "ID parent",
+  NODE_COL_ACTEURS
 ];
 // Un lien est identifié par le couple (ID origine, ID destination) ET son
 // année — aucune donnée « externe » : les deux IDs vivent dans le tableau des
@@ -138,7 +148,7 @@ export const NODE_START: number = 1; // colonne A
 // adresse, un classeur déjà écrit (liens en I) reste lisible ; il n'adopte la
 // colonne vide qu'à la prochaine réécriture complète du fichier.
 export const GAP: number = 1;
-export const LINK_START: number = NODE_START + NODE_COLS.length + GAP; // colonne M
+export const LINK_START: number = NODE_START + NODE_COLS.length + GAP; // colonne N
 
 /* ----------------------------- utilitaires ----------------------------- */
 
@@ -166,6 +176,16 @@ const TYPE_LABELS = { produit: "Produit", industrie: "Industrie" };
 /** Intitulé Excel du type d'un nœud (« Produit » par défaut). */
 function typeDe(n: { kind?: NodeKind } | null | undefined): string {
   return n && n.kind === "industrie" ? TYPE_LABELS.industrie : TYPE_LABELS.produit;
+}
+
+/**
+ * Cellule « Nombre d'acteurs » d'un nœud : un entier, ou VIDE quand il n'y a
+ * pas d'acteurs (0). Un 0 explicite inventerait une donnée là où le classeur
+ * n'en portait pas — et la colonne resterait bruyante sur tous les nœuds.
+ */
+function celluleActeurs(n: { acteurs?: number } | null | undefined): Cellule {
+  const v = Math.round(Number(n && n.acteurs));
+  return isFinite(v) && v > 0 ? { t: "n", v } : { t: "s", v: "" };
 }
 
 /**
@@ -197,6 +217,19 @@ export function partBioDepuisTexte(v: unknown): number {
   const n = Number(String(v === undefined || v === null ? "" : v).replace(",", "."));
   if (!isFinite(n) || n <= 0) return 0;
   return Math.min(1, n > 1 ? n / 100 : n);
+}
+
+/**
+ * Nombre d'acteurs d'un nœud, lu dans une cellule : un entier >= 0.
+ *
+ * Une case vide, un texte ou une valeur négative valent 0 — le nœud est alors
+ * peint comme avant la colonne. Un nombre décimal est arrondi : un acteur ne se
+ * coupe pas en deux, et le nombre de pois doit rester entier.
+ */
+export function acteursDepuisCellule(v: unknown): number {
+  const n = Number(String(v === undefined || v === null ? "" : v).replace(",", "."));
+  if (!isFinite(n) || n <= 0) return 0;
+  return Math.min(5000, Math.round(n));
 }
 
 /**
@@ -387,7 +420,8 @@ export function buildModelRows(
       { t: "n", v: couloirDe(n) },
       { t: "s", v: typeDe(n) },
       { t: "s", v: parent !== undefined ? nomDe(nodeById.get(parent), "") : "" },
-      { t: "s", v: parent || "" } // ID parent
+      { t: "s", v: parent || "" }, // ID parent
+      celluleActeurs(n) // Nombre d'acteurs — vide = aucune texture
     ];
   });
   // Extrémités résolues une fois : l'appariement des formules s'en sert deux fois.

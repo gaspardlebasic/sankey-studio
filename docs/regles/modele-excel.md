@@ -5,10 +5,11 @@
 
 ## Le modèle
 
-- **FlowNode** : `id, name, column, title, order, lane, kind, filiere, color, parent?, x, y`.
+- **FlowNode** : `id, name, column, title, order, lane, kind, filiere, color, parent?, acteurs?, x, y`.
   `lane` = couloir (entier ≥ 1, 1 par défaut, cf. [placement.md](placement.md)) ; `kind` =
   `"produit"` (défaut) ou `"industrie"` (cf. [noeuds.md](noeuds.md)) ; `parent` = ID du parent
-  (niveaux d'agrégation, cf. [agregation.md](agregation.md)), absent = racine.
+  (niveaux d'agrégation, cf. [agregation.md](agregation.md)), absent = racine ; `acteurs` =
+  nombre d'acteurs (entier ≥ 0, **lue dans le classeur**, texture en pois, cf. [noeuds.md](noeuds.md)).
 - **FlowLink** : `id, source, target, value, unit, annee?, colorOverride?, bio?, inconnue?, calculee?, passage?`.
   `colorOverride` : **app seulement**, voyage dans l'apparence (indexé par le couple d'IDs) ;
   `bio` : 0 à 1, **lue, jamais réécrite** ; `inconnue` : case « Valeur du flux » **vide**
@@ -38,9 +39,10 @@
 
 Un onglet `Diagramme`, deux tableaux (ListObjects) côte à côte **sur la même feuille** :
 
-- **Noeuds** (A..K) : Filière · Noeud · Numéro de colonne d'affichage · Intitulé de la colonne
-  d'affichage · Ordre vertical d'affichage · Couleur · ID · Couloir · Type · Parent · ID parent
-- une colonne vide (`GAP = 1`), puis **Liens** (M..V) : Filière · Origine · Destination ·
+- **Noeuds** (A..L) : Filière · Noeud · Numéro de colonne d'affichage · Intitulé de la colonne
+  d'affichage · Ordre vertical d'affichage · Couleur · ID · Couloir · Type · Parent · ID parent ·
+  Nombre d'acteurs
+- une colonne vide (`GAP = 1`), puis **Liens** (N..W) : Filière · Origine · Destination ·
   Valeur du flux · Unité · ID origine · ID destination · Part bio / durable · Année · Ordre de
   passage
 
@@ -59,10 +61,13 @@ ne jamais la dupliquer. Pur, sans Office.js, éprouvable en Node.
   Excel garde l'ordre de ses lignes. Une case « Ordre vertical » **vide** n'est pas l'ordre 0 :
   `lireDiagramme` la marque (`orderAbsent`), `resoudreOrdresExcel` (`editeur/synchro-classeur.ts`) range la ligne
   à la suite de sa cellule (colonne × couloir), puis l'écriture pose cet ordre.
-- **Colonnes facultatives** : `readDiagram` renvoie `hasLane`, `hasKind`, `hasParent`, `hasBio`,
-  `hasPassage`.
+- **Colonnes facultatives** : `readDiagram` renvoie `hasLane`, `hasKind`, `hasParent`, `hasActeurs`,
+  `hasBio`, `hasPassage`.
   Si le classeur n'a pas la colonne, la réconciliation **garde** ce que l'app connaît au lieu
   de tout remettre au défaut.
+- **« Nombre d'acteurs »** : un entier, lu par `acteursDepuisCellule` (arrondi, plafonné à 5 000,
+  case vide = 0) et **écrit en nombre** comme « Type » ; une case vide reste **vide**, pas `0`
+  (`celluleActeurs`). Il règle la texture en pois du nœud, jamais sa couleur ni sa géométrie.
 - **« Type » s'écrit en clair** (« Produit » / « Industrie ») : l'utilisatrice la lit et la
   remplit. `typeDepuisTexte` tolère casse, accents et formulations (« Étape de
   transformation », « commercialisation »…) ; ce qui n'évoque pas une industrie est un produit.
@@ -80,9 +85,9 @@ ne jamais la dupliquer. Pur, sans Office.js, éprouvable en Node.
 - **Ajout des colonnes manquantes** (`ajouterColonnesManquantes`) : à un vieux classeur, on
   **insère des colonnes entières** — au bord droit du tableau des liens avant de l'élargir (sinon
   il avalerait une colonne voisine de l'utilisatrice), et entre les deux tableaux pour garder une
-  colonne vide (« Parent » + « ID parent » en demandent deux, les vieux classeurs n'en ont
-  qu'une). Insertion de colonnes entières autorisée par l'utilisatrice. ONLYOFFICE **lit**
-  « Parent » / « ID parent » mais ne les ajoute pas : son `ajouterColonnesManquantes`
-  (`src/onlyoffice/excel-onlyoffice.ts`) n'ajoute que « Couloir » et « Type », en écrivant
-  l'en-tête à l'aveugle à droite du tableau des nœuds — sans insérer de colonne, il prendrait
-  la colonne vide puis le tableau voisin.
+  colonne vide (« Parent » + « ID parent » + « Nombre d'acteurs » en demandent trois, les vieux
+  classeurs n'en ont qu'une). Insertion de colonnes entières autorisée par l'utilisatrice.
+  ONLYOFFICE **lit** « Nombre d'acteurs » (et « Parent » / « ID parent ») mais ne les ajoute pas :
+  son `ajouterColonnesManquantes` (`src/onlyoffice/excel-onlyoffice.ts`) n'ajoute que « Couloir »
+  et « Type », en écrivant l'en-tête à l'aveugle à droite du tableau des nœuds — sans insérer de
+  colonne, il prendrait la colonne vide puis le tableau voisin.
