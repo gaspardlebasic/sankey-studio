@@ -34,8 +34,6 @@ interface ExcelNode {
     orderAbsent?: boolean;
     /** Parent : l'ID d'abord, sinon le nom saisi à la main (absents des vieux classeurs). */
     parentId?: string | null; parentName?: string;
-    /** Nombre d'acteurs (pois) ; absent ou 0 = aucun. */
-    acteurs?: number;
 }
 interface ExcelLink {
     sourceId: string | null; targetId: string | null;
@@ -65,8 +63,6 @@ export interface ExcelData {
     hasBio?: boolean;
     /** Idem pour « Ordre de passage » : sans elle, on garde ceux de l'app. */
     hasPassage?: boolean;
-    /** Idem pour « Nombre d'acteurs » : sans elle, on garde les compteurs de l'app. */
-    hasActeurs?: boolean;
     /** Colonnes manquantes dans chaque tableau (pour les classeurs anciens). */
     colonnesManquantes?: { noeuds: string[]; liens: string[] };
 }
@@ -619,9 +615,6 @@ export function reconcileFromExcel(data: ExcelData): boolean {
             n.order = ordres.get(E)!; n.filiere = E.filiere; n.color = E.color;
             if (data.hasLane) n.lane = E.lane;
             if (data.hasKind) n.kind = E.kind;
-            // Sans la colonne, le classeur ne dit rien du nombre d'acteurs :
-            // on garde celui que l'app connaît (cf. hasLane).
-            if (data.hasActeurs) n.acteurs = E.acteurs || 0;
             excelNodeIds.add(id); newSyncedNodes.add(id);
         } else {
             if (!id) { id = newId("n"); assigned = true; }
@@ -630,8 +623,7 @@ export function reconcileFromExcel(data: ExcelData): boolean {
                 id, name: E.name, column: E.column, title: E.title,
                 lane: data.hasLane ? E.lane : 1,
                 kind: data.hasKind ? E.kind : "produit",
-                order: ordres.get(E)!, filiere: E.filiere, color: E.color, x: 0, y: 0,
-                acteurs: data.hasActeurs ? (E.acteurs || 0) : 0
+                order: ordres.get(E)!, filiere: E.filiere, color: E.color, x: 0, y: 0
             };
             layoutNew(n);
             etat.model.nodes.push(n);

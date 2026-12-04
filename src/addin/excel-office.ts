@@ -20,10 +20,9 @@
  */
 
 import {
-  NODE_COLS, NODE_COL_ACTEURS, LINK_COLS, LINK_COL_ANNEE, LINK_COL_BIO, LINK_COL_PASSAGE,
-  LINK_COLS_ECRITES, NODE_START, LINK_START, GAP,
-  buildModelRows, toInt, toNum, typeDepuisTexte, partBioDepuisTexte, passageDepuisCellule,
-  acteursDepuisCellule
+  NODE_COLS, LINK_COLS, LINK_COL_ANNEE, LINK_COL_BIO, LINK_COL_PASSAGE, LINK_COLS_ECRITES,
+  NODE_START, LINK_START, GAP,
+  buildModelRows, toInt, toNum, typeDepuisTexte, partBioDepuisTexte, passageDepuisCellule
 } from "../shared/modele-excel";
 import { anneeDepuisCellule } from "../shared/annees";
 import type {
@@ -45,8 +44,6 @@ interface NoeudExcel {
   orderAbsent?: boolean;
   /** Parent (niveaux d'agrégation) : l'ID d'abord, sinon le nom saisi à la main. */
   parentId: string | null; parentName: string;
-  /** Nombre d'acteurs (texture en pois) ; 0 = aucune. */
-  acteurs: number;
 }
 interface LienExcel {
   sourceId: string | null; targetId: string | null;
@@ -76,8 +73,6 @@ export interface DonneesExcel {
   hasBio?: boolean;
   /** Le tableau des liens porte-t-il « Ordre de passage » ? */
   hasPassage?: boolean;
-  /** Le tableau des nœuds porte-t-il « Nombre d'acteurs » ? */
-  hasActeurs?: boolean;
   sheetName?: string;
   /** Colonnes manquantes dans chaque tableau. */
   colonnesManquantes?: ColonnesManquantes;
@@ -384,7 +379,6 @@ export async function lireDiagramme(nomFeuille?: string): Promise<DonneesExcel |
           color: texte(col(ligne, "Couleur")).trim() || null,
           parentId: texte(col(ligne, "ID parent")).trim() || null,
           parentName: texte(col(ligne, "Parent")).trim(),
-          acteurs: acteursDepuisCellule(col(ligne, NODE_COL_ACTEURS)),
           ...(ordreAbsent ? { orderAbsent: true } : {})
         });
       }
@@ -444,7 +438,6 @@ export async function lireDiagramme(nomFeuille?: string): Promise<DonneesExcel |
       links,
       hasLane: !!(t.noeuds && t.noeuds.index.has("Couloir")),
       hasKind: !!(t.noeuds && t.noeuds.index.has("Type")),
-      hasActeurs: !!(t.noeuds && t.noeuds.index.has(NODE_COL_ACTEURS)),
       hasParent: !!(t.noeuds && (t.noeuds.index.has("Parent") || t.noeuds.index.has("ID parent"))),
       hasAnnee: !!(t.liens && t.liens.index.has(LINK_COL_ANNEE)),
       hasBio: !!(t.liens && t.liens.index.has(LINK_COL_BIO)),

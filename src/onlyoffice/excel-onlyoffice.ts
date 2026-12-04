@@ -7,10 +7,9 @@
  */
 
 import {
-  NODE_COLS, NODE_COL_ACTEURS, LINK_COLS, LINK_COL_ANNEE, LINK_COL_BIO, LINK_COL_PASSAGE,
-  LINK_COLS_ECRITES, NODE_START, LINK_START,
-  buildModelRows, toInt, toNum, typeDepuisTexte, partBioDepuisTexte, passageDepuisCellule,
-  acteursDepuisCellule
+  NODE_COLS, LINK_COLS, LINK_COL_ANNEE, LINK_COL_BIO, LINK_COL_PASSAGE, LINK_COLS_ECRITES,
+  NODE_START, LINK_START,
+  buildModelRows, toInt, toNum, typeDepuisTexte, partBioDepuisTexte, passageDepuisCellule
 } from "../shared/modele-excel";
 import { anneeDepuisCellule } from "../shared/annees";
 import type { FormulePreservee, Modele } from "../shared/modele-excel";
@@ -423,7 +422,6 @@ function decoderDonnees(brut: { feuille: string; noeuds: { valeurs: any[][] }; l
 
   const hasLane = idxN.has("Couloir");
   const hasKind = idxN.has("Type");
-  const hasActeurs = idxN.has(NODE_COL_ACTEURS);
   const hasParent = idxN.has("Parent") || idxN.has("ID parent");
   const hasAnnee = idxL.has(LINK_COL_ANNEE);
   const hasBio = idxL.has(LINK_COL_BIO);
@@ -466,9 +464,8 @@ function decoderDonnees(brut: { feuille: string; noeuds: { valeurs: any[][] }; l
     const parentId = rawParentId !== null && rawParentId !== undefined && String(rawParentId).trim() !== ""
       ? String(rawParentId).trim() : null;
     const parentName = String(getCellN(row, "Parent") || "").trim();
-    const acteurs = acteursDepuisCellule(getCellN(row, NODE_COL_ACTEURS));
 
-    nodes.push({ id, name, column, title, order, lane, kind, filiere, color, parentId, parentName, acteurs });
+    nodes.push({ id, name, column, title, order, lane, kind, filiere, color, parentId, parentName });
   }
 
   const links: LienExcel[] = [];
@@ -511,7 +508,6 @@ function decoderDonnees(brut: { feuille: string; noeuds: { valeurs: any[][] }; l
     links,
     hasLane,
     hasKind,
-    hasActeurs,
     hasParent,
     hasAnnee,
     hasBio,

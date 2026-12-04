@@ -379,36 +379,4 @@ module.exports = function enregistrer() {
     attendu(r.nouveaux.every(n => n && n.colonne === 2 && n.couloir === 1),
       "elles gardent la colonne et le couloir lus dans le classeur");
   });
-
-  test("réconciliation : sans la colonne « Nombre d'acteurs », l'app garde ses compteurs",
-    "complexe", async p => {
-    // Compat d'un classeur d'avant la colonne : elle ne doit pas remettre tous
-    // les compteurs à zéro. Et quand elle est là, c'est elle qui fait autorité.
-    const r = await p(`
-      const n0 = nodes()[0];
-      n0.acteurs = 7;
-      const parId = () => new Map(nodes().map(n => [n.id, n]));
-      const base = nodes().map(n => ({
-        id: n.id, name: n.name, column: n.column, title: n.title || '',
-        order: n.order, lane: n.lane || 1, kind: n.kind || 'produit',
-        filiere: n.filiere || '', color: n.color || null, parentId: null, parentName: '',
-        acteurs: 0
-      }));
-      const liens = links().map(l => ({
-        sourceId: l.source, targetId: l.target,
-        sourceName: parId().get(l.source).name, targetName: parId().get(l.target).name,
-        value: l.value, unit: l.unit || '', bio: l.bio || 0
-      }));
-      T.reconcile({ hasLane: true, hasKind: true, hasParent: false, hasBio: true,
-                    nodes: base, links: liens });
-      const sansColonne = byId(n0.id).acteurs;
-      const baseAvec = base.map(n => n.id === n0.id
-        ? Object.assign({}, n, { acteurs: 3 }) : n);
-      T.reconcile({ hasLane: true, hasKind: true, hasParent: false, hasBio: true,
-                    hasActeurs: true, nodes: baseAvec, links: liens });
-      return { sansColonne, avecColonne: byId(n0.id).acteurs };
-    `);
-    egal(r.sansColonne, 7, "la colonne absente ne remet pas le compteur à zéro");
-    egal(r.avecColonne, 3, "la colonne présente fait autorité");
-  });
 };

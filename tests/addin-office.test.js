@@ -125,11 +125,10 @@ await test("lecture : nœuds et liens, avec couloirs et types", async () => {
   egal(d.links.length, 2, "deux liens");
   egal(d.hasLane, true, "hasLane");
   egal(d.hasKind, true, "hasKind");
-  egal(d.hasActeurs, true, "hasActeurs");
   egal(d.nodes[0], {
     id: "n1", name: "Production bio", column: 1, title: "Production", order: 0,
     lane: 2, kind: "produit", filiere: "Lait", color: "#adcb47",
-    parentId: null, parentName: "", acteurs: 0
+    parentId: null, parentName: ""
   }, "premier nœud");
   egal(d.hasParent, true, "hasParent : les deux colonnes sont dans le tableau");
   egal(d.hasBio, true, "hasBio");
@@ -209,8 +208,7 @@ await test("écriture : une valeur inconnue reste VIDE dans le classeur", async 
 });
 
 await test("lecture : sans « Couloir » ni « Type », l'app garde les siennes", async () => {
-  const sansExtras = NODE_COLS.filter(c =>
-    ["Couloir", "Type", "Parent", "ID parent", "Nombre d'acteurs"].indexOf(c) < 0);
+  const sansExtras = NODE_COLS.filter(c => ["Couloir", "Type", "Parent", "ID parent"].indexOf(c) < 0);
   classeurType({
     entetesNoeuds: sansExtras,
     noeuds: [["Lait", "Production bio", 1, "Production", 0, "#adcb47", "n1"]]
@@ -219,10 +217,8 @@ await test("lecture : sans « Couloir » ni « Type », l'app garde les siennes"
   egal(d.hasParent, false, "hasParent faux : l'app garde sa hiérarchie");
   egal(d.hasLane, false, "hasLane faux");
   egal(d.hasKind, false, "hasKind faux");
-  egal(d.hasActeurs, false, "hasActeurs faux : l'app garde ses compteurs");
   egal(d.nodes[0].lane, 1, "couloir par défaut");
   egal(d.nodes[0].kind, "produit", "type par défaut");
-  egal(d.nodes[0].acteurs, 0, "aucun acteur");
 });
 
 await test("lecture : un ordre de colonnes différent est lu correctement", async () => {
@@ -237,31 +233,8 @@ await test("lecture : un ordre de colonnes différent est lu correctement", asyn
   egal(d.nodes[0], {
     id: "n7", name: "Fromage", column: 4, title: "Aval", order: 2,
     lane: 3, kind: "industrie", filiere: "Lait", color: "#c62828",
-    parentId: "n6", parentName: "Laitages", acteurs: 0
+    parentId: "n6", parentName: "Laitages"
   }, "nœud lu malgré l'ordre inhabituel");
-});
-
-await test("nombre d'acteurs : lu, écrit, et vide quand il n'y en a pas", async () => {
-  const c = classeurType({
-    noeuds: [
-      ["Lait", "Production bio", 1, "Production", 0, "#adcb47", "n1", 2, "Produit", "", "", 7],
-      ["Lait", "Lait cru", 2, "Collecte", 0, "", "n2", 2, "Produit", "", "", ""]
-    ]
-  });
-  const lu = await office.lireDiagramme();
-  egal(lu.nodes.map(n => n.acteurs), [7, 0], "un entier, et rien pour une case vide");
-
-  const modele = JSON.parse(JSON.stringify(MODELE));
-  modele.nodes[0].acteurs = 12;
-  const r = await office.ecrireDiagramme(modele);
-  attendu(r.ok, "écriture réussie : " + (r.error || ""));
-  const iActeurs = NODE_COLS.indexOf("Nombre d'acteurs");
-  const lignes = c.lignesDe("Noeuds");
-  const ligne = lignes.find(l => l[1] === "Production bio");
-  attendu(!!ligne, "la ligne du nœud existe");
-  egal(ligne[iActeurs], 12, "le compte est écrit en nombre");
-  const autre = lignes.find(l => l[1] === "Lait cru");
-  egal(autre[iActeurs], "", "un nœud sans acteur laisse la case VIDE, pas 0");
 });
 
 await test("lecture : lignes vides et incomplètes ignorées", async () => {
@@ -847,9 +820,9 @@ await test("écriture : une colonne inconnue du classeur n'est pas écrasée", a
   const c = classeurType({
     entetesNoeuds: avecExtra,
     noeuds: [
-      ["Lait", "Production bio", 1, "Production", 0, "#adcb47", "n1", 2, "Produit", "", "", "", "à revoir"],
-      ["Lait", "Lait cru", 2, "Collecte", 0, "", "n2", 2, "Produit", "", "", "", "ok"],
-      ["Lait", "Transformation", 3, "Industrie", 0, "", "n3", 1, "Industrie", "", "", "", ""]
+      ["Lait", "Production bio", 1, "Production", 0, "#adcb47", "n1", 2, "Produit", "", "", "à revoir"],
+      ["Lait", "Lait cru", 2, "Collecte", 0, "", "n2", 2, "Produit", "", "", "ok"],
+      ["Lait", "Transformation", 3, "Industrie", 0, "", "n3", 1, "Industrie", "", "", ""]
     ]
   });
   await office.ecrireDiagramme(MODELE);
@@ -952,9 +925,8 @@ await test("écriture : la colonne de l'utilisatrice suit aussi les nœuds retri
   const avecExtra = NODE_COLS.concat(["Commentaire"]);
   const c = classeurType({
     entetesNoeuds: avecExtra,
-    // Les lignes de RANGS_QUATRE s'arrêtent à « Type » : on comble Parent,
-    // ID parent et Nombre d'acteurs avant la colonne de l'utilisatrice.
-    noeuds: RANGS_QUATRE.map((l, i) => l.concat(["", "", "", ["un", "deux", "trois", "quatre"][i]])),
+    // Les lignes de RANGS_QUATRE s'arrêtent à « Type » : on comble Parent et ID parent.
+    noeuds: RANGS_QUATRE.map((l, i) => l.concat(["", "", ["un", "deux", "trois", "quatre"][i]])),
     liens: [["Lait", "Production bio", "Lait cru", 120, "t", "n1", "n2"]]
   });
   await office.ecrireDiagramme(deplaceTransformation());
@@ -1571,8 +1543,7 @@ await test("verifierColonnesManquantes : pas de colonnes manquantes si tout est 
    d'agrégation n'a ni « Parent » ni « ID parent », et le plus souvent UNE seule
    colonne vide avant le tableau des liens : il faut lui faire de la place. --- */
 
-const NOEUDS_D_AVANT = NODE_COLS.filter(c =>
-  ["Parent", "ID parent", "Nombre d'acteurs"].indexOf(c) < 0);
+const NOEUDS_D_AVANT = NODE_COLS.filter(c => c !== "Parent" && c !== "ID parent");
 const tableau = (c, nom) => c.classeur.tables.find(d => d.nom === nom);
 
 await test("ajouterColonnesManquantes : insère des colonnes vides pour écarter les liens", async () => {
@@ -1584,15 +1555,14 @@ await test("ajouterColonnesManquantes : insère des colonnes vides pour écarter
   ]);
   const r = await office.ajouterColonnesManquantes();
   egal(r.ok, true, "réussite : " + r.message);
-  egal(r.colonnesAjoutees.noeuds, ["Parent", "ID parent", "Nombre d'acteurs"], "colonnes ajoutées");
+  egal(r.colonnesAjoutees.noeuds, ["Parent", "ID parent"], "colonnes ajoutées");
   egal(c.entetesDe("Noeuds"), NODE_COLS.slice(), "en-têtes des nœuds complets");
   egal(tableau(c, "Liens").c0, NODE_COLS.length + 1, "les liens ont glissé, une colonne vide reste");
   egal(c.lignesDe("Liens"), [["Lait", "Production bio", "Lait cru", 120, "t", "n1", "n2", 0, "", ""]],
        "les liens sont intacts");
   egal(c.cellule(0, NODE_COLS.length).v, "", "la colonne qui sépare les tableaux est vide");
   const d = await office.lireDiagramme();
-  egal([d.hasParent, d.hasActeurs, d.colonnesManquantes], [true, true, undefined],
-       "plus rien ne manque");
+  egal([d.hasParent, d.colonnesManquantes], [true, undefined], "plus rien ne manque");
 });
 
 await test("ajouterColonnesManquantes : n'insère rien quand la place existe", async () => {

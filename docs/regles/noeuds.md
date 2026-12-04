@@ -42,16 +42,7 @@ contour, mosaïque.
   couleur du nœud reste la sienne (contour, rubans, dégradés) ; sans mosaïque, même `fill`.
   Testée sur la **peinture** rastérisée : deux colonnes de pixels distantes d'un carré sont **en
   opposition de phase** (ce qui distingue un damier de rayures).
-- **Pois** (`FlowNode.acteurs`, colonne « Nombre d'acteurs » du classeur) : **autant de pois que
-  d'acteurs**, cercles de la couleur du nœud sur fond blanc. La disposition vient de
-  `src/shared/pois.ts` : grille centrée, **rayon qui rétrécit** pour que tous les pois tiennent
-  dans la boîte, **aucun pois coupé par le bord** (le bord net d'un cercle rogné est justement ce
-  qu'on veut éviter). Le moteur peint chaque pois par un **dégradé radial** (plein au centre,
-  transparent au bord) : il se fond dans le blanc sans cerne visible. Les pois passent **avant la
-  mosaïque** : un nœud qui porte un nombre d'acteurs est constellé, pas en damier.
-  `0` / case vide / colonne absente = aplat d'avant ; `acteurs` est plafonné à **5 000** (au-delà,
-  des pois de moins d'un dixième de pixel ne se distinguent plus).
-- **Contour, mosaïque et pois : aperçu et exports seulement.** La vue d'édition garde ses boîtes
+- **Contour et mosaïque : aperçu et exports seulement.** La vue d'édition garde ses boîtes
   pleines de gabarit fixe, faites pour être attrapées. Elle reprend du type **graisse, italique et
   casse**, pas la taille (`nodeH`, `wrapText` à 18) ; les capitales ne changent ni la découpe ni
   le nom rouvert au double-clic.
