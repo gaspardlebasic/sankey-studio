@@ -526,7 +526,7 @@ export function defaultOptions(): SankeyOptions {
             italic: false,
             uppercase: false,
             showValue: false,
-            reserverEspace: false,
+            reserverEspace: true,
             valeur: defaultFormatValeurNoeud(),
             position: "cote",
             couleurDuNoeud: false,

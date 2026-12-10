@@ -84,7 +84,7 @@ contour, mosaïque.
   - Lue sur les valeurs **brutes** (`ELink.brut`) : d3 reçoit un millionième pour un flux nul.
   - Unité : celle des liens du nœud s'ils s'accordent, sinon l'unité de repli.
 
-- **Place du texte entre les nœuds** (`nodeLabels.reserverEspace`, décoché par défaut) : quand
+- **Place du texte entre les nœuds** (`nodeLabels.reserverEspace`, **coché par défaut**) : quand
   un bloc de texte dépasse au-dessus ou au-dessous de son nœud, l'écart avec le voisin grandit
   du **manque** — `max(écart existant, débordement bas du dessus + débordement haut du
   dessous)`. Pour une étiquette centrée, `débordement = max(0, (hauteur du bloc − hauteur du
@@ -97,8 +97,11 @@ contour, mosaïque.
     rubans sont réduites d'un même facteur** (plancher 2 %) : les proportions restent justes,
     les rubans s'affinent. Le texte, lui, ne rétrécit pas ; si même le plancher ne suffit pas,
     il peut déborder du cadre.
-  - **Décoché, un projet existant s'affiche au pixel près.** Le réglage agit sur l'aperçu et les
-    exports ; la vue d'édition n'est pas concernée (le texte y est déjà découpé dans la boîte).
+  - **Le décocher rend la mise en page d'avant**, où les blocs de texte peuvent se chevaucher.
+    Une apparence qui l'a explicitement décoché le garde à la relecture ; **un projet d'avant,
+    qui ne porte pas le réglage, l'obtient à l'ouverture** — décochez la case pour retrouver
+    exactement l'ancien rendu. Le réglage agit sur l'aperçu et les exports ; la vue d'édition
+    n'est pas concernée (le texte y est déjà découpé dans la boîte).
   - **Limites** : deux étiquettes qui se font face entre deux colonnes peuvent toujours se
     chevaucher horizontalement ; en **filières empilées**, le réglage est ignoré — l'échelle
     commune s'y mesure sans écarts liés au texte.

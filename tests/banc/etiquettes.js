@@ -157,6 +157,10 @@ module.exports = function enregistrer() {
       await reglerCarte('Nœuds', 'Espacement vertical', 0);
       await versApercu();
 
+      // Le réglage est coché par défaut : on le décoche pour mesurer l'ancien
+      // chevauchement, puis on le recoche.
+      await cocher('Nœuds', "Agrandir l'espacement pour loger les étiquettes");
+
       ${COLLISIONS}
 
       const avant = collisions();
@@ -203,6 +207,10 @@ module.exports = function enregistrer() {
       await reglerCarte('Nœuds', 'Position', 'dessous');
       await versApercu();
 
+      // Le réglage est coché par défaut : on le décoche pour mesurer l'ancien
+      // chevauchement, puis on le recoche.
+      await cocher('Nœuds', "Agrandir l'espacement pour loger les étiquettes");
+
       ${COLLISIONS}
 
       const avant = collisions();
@@ -245,6 +253,10 @@ module.exports = function enregistrer() {
       await reglerCarte('Nœuds', 'Longueur max. par ligne', 12);
       await reglerCarte('Nœuds', 'Espacement vertical', 0);
       await versApercu();
+
+      // Le réglage est coché par défaut : on le décoche pour mesurer l'ancien
+      // chevauchement, puis on le recoche.
+      await cocher('Nœuds', "Agrandir l'espacement pour loger les étiquettes");
 
       ${COLLISIONS}
 

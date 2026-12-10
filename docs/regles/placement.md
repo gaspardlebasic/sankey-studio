@@ -30,8 +30,9 @@ Bandes horizontales, troisième coordonnée de placement, pour isoler des famill
 (entrants hors périmètre, cœur, sortants).
 
 - **Un seul couloir = mise en page d'avant, au pixel près** (pas de décor, centrage de d3) —
-  sauf `nodeLabels.reserverEspace`, qui agrandit les écarts pour loger les blocs de texte
-  (cf. [noeuds.md](noeuds.md)). Le chemin « couloirs » ne s'active qu'à partir de deux.
+  quand `nodeLabels.reserverEspace` est décoché ; coché (défaut), les écarts grandissent pour
+  loger les blocs de texte (cf. [noeuds.md](noeuds.md)). Le chemin « couloirs » ne s'active
+  qu'à partir de deux.
 - Édition : `layoutGrid()` empile les bandes (chacune aussi haute que sa colonne la plus chargée),
   filet pointillé + nom à gauche (double-clic pour renommer). Glisser sous la dernière bande en
   crée une, comme glisser à droite crée une colonne.
