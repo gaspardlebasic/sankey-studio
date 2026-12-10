@@ -5,6 +5,34 @@
 "use strict";
 const { test, attendu, egal } = require("./cadre");
 
+/** Mesure, dans la page, les paires de libellés d'une même colonne qui se recouvrent. */
+const COLLISIONS = `
+      // Deux libellés ne peuvent se chevaucher que s'ils sont dans la même
+      // colonne : même ancre, même abscisse. On ne compare que ces paires-là —
+      // l'espacement vertical ne peut rien contre deux colonnes qui se font face.
+      const collisions = () => {
+        const groupes = new Map();
+        etiquettesApercu().forEach(e => {
+          const t = document.querySelector('#canvas text[data-label-for="' + e.id + '"]');
+          const cle = t.getAttribute('text-anchor') + '|' + t.getAttribute('x');
+          if (!groupes.has(cle)) groupes.set(cle, []);
+          groupes.get(cle).push(e);
+        });
+        const paires = [];
+        groupes.forEach(list => {
+          for (let i = 0; i < list.length; i++) {
+            for (let j = i + 1; j < list.length; j++) {
+              const a = list[i], b = list[j];
+              const dx = Math.min(a.droite, b.droite) - Math.max(a.gauche, b.gauche);
+              const dy = Math.min(a.bas, b.bas) - Math.max(a.haut, b.haut);
+              if (dx > 0.5 && dy > 0.5) paires.push(a.id + '/' + b.id);
+            }
+          }
+        });
+        return paires;
+      };
+`;
+
 module.exports = function enregistrer() {
   test("étiquettes (aperçu) : « Centré » pose le nom sur le nœud, calé aux colonnes de bord",
     "complexe", async p => {
@@ -116,6 +144,126 @@ module.exports = function enregistrer() {
       return { chevauchements };
     `);
     egal(r.chevauchements, [], "aucune paire de nœuds ne doit se chevaucher");
+  });
+
+  test("étiquettes (aperçu) : l'espacement automatique écarte les nœuds dont les textes se chevauchent",
+    "complexe", async p => {
+    const r = await p(`
+      await reglerCarte('Nœuds', 'Taille', 20);
+      await cocher('Nœuds', 'Afficher la valeur');
+      await reglerCarte('Nœuds', 'Valeur affichée', 'les-deux');
+      await cocher('Nœuds', 'Retour à la ligne');
+      await reglerCarte('Nœuds', 'Longueur max. par ligne', 10);
+      await reglerCarte('Nœuds', 'Espacement vertical', 0);
+      await versApercu();
+
+      ${COLLISIONS}
+
+      const avant = collisions();
+      const hauteursAvant = Object.fromEntries(rectsApercu().map(rc => [rc.id, rc.hauteur]));
+      await cocher('Nœuds', "Agrandir l'espacement pour loger les étiquettes");
+      await sleep(200);
+      const apres = collisions();
+      const hauteursApres = Object.fromEntries(rectsApercu().map(rc => [rc.id, rc.hauteur]));
+      const cadre = canvasRect();
+      const dehors = etiquettesApercu()
+        .filter(e => e.haut < cadre.top - 0.5 || e.bas > cadre.bottom + 0.5)
+        .map(e => e.id);
+      await versEdition();
+      return { avant, apres, dehors, hauteursAvant, hauteursApres };
+    `);
+    attendu(r.avant.length > 0,
+      "le scénario d'essai doit d'abord produire un chevauchement de libellés");
+    egal(r.apres, [],
+      "une fois l'espacement activé, deux libellés d'une même colonne ne doivent plus se chevaucher");
+    egal(r.dehors, [], "aucun libellé ne doit sortir du cadre");
+    const communs = Object.keys(r.hauteursAvant)
+      .filter(id => r.hauteursAvant[id] > 5 && r.hauteursApres[id] > 0);
+    const ratios = communs.map(id => r.hauteursApres[id] / r.hauteursAvant[id]);
+    if (ratios.length > 1) {
+      const ecart = Math.max(...ratios) - Math.min(...ratios);
+      attendu(ecart < 0.05,
+        "les hauteurs de nœuds doivent toutes être réduites du même facteur (écart " + ecart + ")");
+    }
+    attendu(ratios.every(k => k <= 1.001), "l'espacement ne doit jamais agrandir les flux");
+    const reduits = communs.filter(id => r.hauteursApres[id] < r.hauteursAvant[id] - 0.5);
+    attendu(reduits.length > 0,
+      "une colonne que les libellés font déborder doit réduire l'échelle des flux");
+  });
+
+  test("étiquettes (aperçu) : « En dessous » réserve la hauteur du texte sous le nœud",
+    "complexe", async p => {
+    const r = await p(`
+      await reglerCarte('Nœuds', 'Taille', 20);
+      await cocher('Nœuds', 'Afficher la valeur');
+      await reglerCarte('Nœuds', 'Valeur affichée', 'les-deux');
+      await cocher('Nœuds', 'Retour à la ligne');
+      await reglerCarte('Nœuds', 'Longueur max. par ligne', 12);
+      await reglerCarte('Nœuds', 'Espacement vertical', 0);
+      await reglerCarte('Nœuds', 'Position', 'dessous');
+      await versApercu();
+
+      ${COLLISIONS}
+
+      const avant = collisions();
+      await cocher('Nœuds', "Agrandir l'espacement pour loger les étiquettes");
+      await sleep(200);
+      const apres = collisions();
+      const parId = new Map(rectsApercu().map(rc => [rc.id, rc]));
+      const etiquettes = etiquettesApercu();
+      const dessous = etiquettes.filter(e => {
+        const rc = parId.get(e.id);
+        return rc && e.haut >= rc.bas - 0.5;
+      }).length;
+      const cadre = canvasRect();
+      const dehors = etiquettes
+        .filter(e => e.haut < cadre.top - 0.5 || e.bas > cadre.bottom + 0.5)
+        .map(e => e.id);
+      await versEdition();
+      return { avant, apres, dessous, total: etiquettes.length, dehors };
+    `);
+    attendu(r.avant.length > 0,
+      "le scénario d'essai doit d'abord produire un chevauchement de libellés");
+    egal(r.apres, [],
+      "avec l'espacement, deux libellés « En dessous » ne doivent plus se chevaucher");
+    egal(r.dessous, r.total, "chaque libellé doit rester sous son nœud");
+    egal(r.dehors, [], "aucun libellé ne doit sortir du cadre");
+  });
+
+  test("étiquettes (aperçu) : l'espacement tient aussi quand un couloir sépare les nœuds",
+    "complexe", async p => {
+    const r = await p(`
+      // Un second couloir fait passer la colonne 2 par placerParCouloirs, où les
+      // bandes sont ré-empilées : c'est un autre chemin que la colonne simple.
+      byId('n65').lane = 2;
+      T.refresh();
+      await sleep(150);
+      await reglerCarte('Nœuds', 'Taille', 16);
+      await cocher('Nœuds', 'Afficher la valeur');
+      await reglerCarte('Nœuds', 'Valeur affichée', 'les-deux');
+      await cocher('Nœuds', 'Retour à la ligne');
+      await reglerCarte('Nœuds', 'Longueur max. par ligne', 12);
+      await reglerCarte('Nœuds', 'Espacement vertical', 0);
+      await versApercu();
+
+      ${COLLISIONS}
+
+      const avant = collisions();
+      await cocher('Nœuds', "Agrandir l'espacement pour loger les étiquettes");
+      await sleep(200);
+      const apres = collisions();
+      const cadre = canvasRect();
+      const dehors = etiquettesApercu()
+        .filter(e => e.haut < cadre.top - 0.5 || e.bas > cadre.bottom + 0.5)
+        .map(e => e.id);
+      await versEdition();
+      return { avant, apres, dehors };
+    `);
+    attendu(r.avant.length > 0,
+      "le scénario d'essai doit d'abord produire un chevauchement de libellés");
+    egal(r.apres, [],
+      "l'espacement doit aussi écarter les libellés quand des couloirs sont en jeu");
+    egal(r.dehors, [], "aucun libellé ne doit sortir du cadre");
   });
 
   test("étiquette : le déplacement vise le bon rang malgré les hauteurs variables", "complexe", async p => {

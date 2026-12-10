@@ -121,6 +121,7 @@ function normaliserEtiquettesDeNoeuds(): void {
             : d.chiffresSignificatifs
     };
     NL.couleurDuNoeud = NL.couleurDuNoeud === true;
+    NL.reserverEspace = NL.reserverEspace === true;
     if (!NODE_LABEL_POSITIONS.some(([p]) => p === NL.position)) NL.position = "cote";
 }
 /**

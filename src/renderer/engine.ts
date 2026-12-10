@@ -471,7 +471,8 @@ function placerParCouloirs(
     opt: SankeyOptions,
     top: number,
     bottom: number,
-    nodePadding: number
+    nodePadding: number,
+    debordement?: EncombrementDe
 ): void {
     const ecart = clamp(opt.lanes.gap, 0, 400);
     const dispo = bottom - top;
@@ -487,8 +488,10 @@ function placerParCouloirs(
     cellules.forEach(list => list.sort((a, b) => a.order - b.order));
 
     const hauteurCellule = (list: ENode[], k: number) =>
-        list.reduce((t, n) => t + ((n.y1 ?? 0) - (n.y0 ?? 0)) * k, 0)
-        + (list.length - 1) * nodePadding;
+        debordement
+            ? hauteurEmpilee(list, n => ((n.y1 ?? 0) - (n.y0 ?? 0)) * k, () => nodePadding, debordement)
+            : list.reduce((t, n) => t + ((n.y1 ?? 0) - (n.y0 ?? 0)) * k, 0)
+                + (list.length - 1) * nodePadding;
 
     // Hauteur d'un couloir = celle de sa colonne la plus chargée.
     const hauteurCouloir = (lane: number, k: number) => {
@@ -501,12 +504,21 @@ function placerParCouloirs(
     };
 
     let k = 1;
-    const besoin = () => couloirs.reduce((t, l) => t + hauteurCouloir(l, k), 0) + gaps;
-    // Réduction : le besoin est affine en k, deux passes suffisent largement.
-    for (let i = 0; i < 3 && besoin() > dispo; i++) {
-        const utile = Math.max(1, dispo - gaps);
-        const total = Math.max(1, besoin() - gaps);
-        k *= utile / total;
+    if (debordement) {
+        // L'enveloppe n'est plus affine en k (le texte ne rétrécit pas avec les
+        // flux) : une dichotomie trouve le plus grand facteur qui tient.
+        k = facteurQuiTient(
+            kk => couloirs.reduce((t, l) => t + hauteurCouloir(l, kk), 0) + gaps,
+            dispo
+        );
+    } else {
+        const besoin = () => couloirs.reduce((t, l) => t + hauteurCouloir(l, k), 0) + gaps;
+        // Réduction : le besoin est affine en k, deux passes suffisent largement.
+        for (let i = 0; i < 3 && besoin() > dispo; i++) {
+            const utile = Math.max(1, dispo - gaps);
+            const total = Math.max(1, besoin() - gaps);
+            k *= utile / total;
+        }
     }
     if (k !== 1) {
         graph.nodes.forEach(n => {
@@ -527,11 +539,24 @@ function placerParCouloirs(
             if (list[0].lane !== lane) return;
             // Chaque colonne est centrée dans la bande de son couloir.
             let yy = y + (hBande - hauteurCellule(list, 1)) / 2;
-            list.forEach(n => {
+            if (debordement) {
+                yy += debordement(list[0], (list[0].y1 ?? 0) - (list[0].y0 ?? 0)).haut;
+            }
+            list.forEach((n, i) => {
                 const h = (n.y1 ?? 0) - (n.y0 ?? 0);
                 n.y0 = yy;
                 n.y1 = yy + h;
-                yy += h + nodePadding;
+                yy = n.y1;
+                if (i < list.length - 1) {
+                    if (debordement) {
+                        const suivant = list[i + 1];
+                        const hs = (suivant.y1 ?? 0) - (suivant.y0 ?? 0);
+                        yy += Math.max(nodePadding,
+                            debordement(n, h).bas + debordement(suivant, hs).haut);
+                    } else {
+                        yy += nodePadding;
+                    }
+                }
             });
         });
         y += hBande + ecart;
@@ -553,6 +578,121 @@ interface Cadre {
     axeColonne: (layer: number) => number;
 }
 
+/** Débordement d'un bloc d'étiquette au-dessus et au-dessous de son nœud. */
+interface Encombrement {
+    haut: number;
+    bas: number;
+}
+
+/** Débordement d'un nœud dont la hauteur peinte est `h`. */
+type EncombrementDe = (n: ENode, h: number) => Encombrement;
+
+const PAS_DE_DEBORDEMENT: Encombrement = { haut: 0, bas: 0 };
+
+/**
+ * Hauteur d'une cellule (colonne × couloir) quand chaque écart vaut au moins
+ * l'écart de base (`ecartDe`) et assez pour que les blocs de texte voisins ne
+ * se touchent pas. `hDe` donne la hauteur peinte d'un nœud au facteur courant.
+ */
+function hauteurEmpilee(
+    list: ENode[],
+    hDe: (n: ENode) => number,
+    ecartDe: (i: number) => number,
+    debordement: EncombrementDe
+): number {
+    let total = 0;
+    for (let i = 0; i < list.length; i++) {
+        const n = list[i];
+        const h = hDe(n);
+        const e = debordement(n, h);
+        if (i === 0) total += e.haut;
+        total += h;
+        if (i === list.length - 1) {
+            total += e.bas;
+        } else {
+            const suivant = list[i + 1];
+            total += Math.max(ecartDe(i), e.bas + debordement(suivant, hDe(suivant)).haut);
+        }
+    }
+    return total;
+}
+
+/**
+ * Plus grand facteur d'échelle qui fait tenir `besoin(k)` dans `dispo`.
+ * L'enveloppe d'une cellule ne fait que grandir avec k : réduire les flux
+ * augmente le débordement du texte, donc l'écart nécessaire. Sous 2 %, on
+ * s'arrête — au-delà, les rubans ne se lisent plus et le texte seul peut
+ * dépasser le cadre.
+ */
+function facteurQuiTient(besoin: (k: number) => number, dispo: number): number {
+    if (besoin(1) <= dispo) return 1;
+    let bas = 0.02, haut = 1;
+    for (let i = 0; i < 12; i++) {
+        const k = (bas + haut) / 2;
+        if (besoin(k) <= dispo) bas = k; else haut = k;
+    }
+    return bas;
+}
+
+/**
+ * Ré-empile chaque colonne en réservant la place des blocs de texte : l'ordre
+ * de d3 est conservé, les écarts grandissent du manque seulement, et les flux
+ * sont réduits d'un même facteur si la colonne ne tient plus dans le cadre.
+ */
+function espacerColonnes(
+    graph: { nodes: ENode[]; links: ELink[] },
+    cadre: Cadre,
+    debordement: EncombrementDe
+): void {
+    const cellules = new Map<number, ENode[]>();
+    graph.nodes.forEach(n => {
+        if (!cellules.has(n.layer)) cellules.set(n.layer, []);
+        cellules.get(n.layer)!.push(n);
+    });
+    if (!cellules.size) return;
+    cellules.forEach(list => list.sort((a, b) => (a.y0 ?? 0) - (b.y0 ?? 0)));
+
+    const h0 = new Map<string, number>();
+    graph.nodes.forEach(n => h0.set(n.id, Math.max(0, (n.y1 ?? 0) - (n.y0 ?? 0))));
+    const hDe = (k: number) => (n: ENode) => (h0.get(n.id) ?? 0) * k;
+    /* Écarts obtenus par d3 : on les garde et on n'y ajoute que le manque.
+       Les remplacer par un `nodePadding` uniforme ferait sauter la relaxation
+       verticale de d3 et déplacerait des nœuds qui n'avaient rien à craindre. */
+    const ecarts = new Map<ENode[], number[]>();
+    cellules.forEach(list => {
+        const g: number[] = [];
+        for (let i = 0; i < list.length - 1; i++) {
+            g.push(Math.max(0, (list[i + 1].y0 ?? 0) - (list[i].y1 ?? 0)));
+        }
+        ecarts.set(list, g);
+    });
+    const ecartDe = (list: ENode[]) => (i: number) => ecarts.get(list)?.[i] ?? cadre.nodePadding;
+    const dispo = cadre.bottom - cadre.top;
+    if (dispo <= 0) return;
+    const besoin = (k: number) =>
+        Math.max(...Array.from(cellules.values())
+            .map(list => hauteurEmpilee(list, hDe(k), ecartDe(list), debordement)));
+    const k = facteurQuiTient(besoin, dispo);
+    if (k !== 1) graph.links.forEach(l => { l.width = (l.width ?? 0) * k; });
+
+    cellules.forEach(list => {
+        const env = hauteurEmpilee(list, hDe(k), ecartDe(list), debordement);
+        let yy = cadre.top + Math.max(0, (dispo - env) / 2);
+        yy += debordement(list[0], hDe(k)(list[0])).haut;
+        list.forEach((n, i) => {
+            const h = hDe(k)(n);
+            n.y0 = yy;
+            n.y1 = yy + h;
+            yy = n.y1;
+            if (i < list.length - 1) {
+                const suivant = list[i + 1];
+                yy += Math.max(ecartDe(list)(i),
+                    debordement(n, h).bas + debordement(suivant, hDe(k)(suivant)).haut);
+            }
+        });
+    });
+}
+
 /**
  * Place nœuds et rubans dans le cadre : d3-sankey pour les épaisseurs et
  * l'empilement, puis abscisses forcées par la colonne, couloirs, et ancrage des
@@ -565,7 +705,8 @@ function disposer(
     noeuds: ENode[],
     liens: ELink[],
     opt: SankeyOptions,
-    cadre: Cadre
+    cadre: Cadre,
+    debordement?: EncombrementDe
 ): { nodes: ENode[]; links: ELink[] } | null {
     const gen = sankey<ENode, ELink>()
         .nodeId((d: ENode) => d.id)
@@ -606,7 +747,9 @@ function disposer(
         .sort((a, b) => a - b);
 
     if (couloirs.length > 1) {
-        placerParCouloirs(graph, couloirs, opt, cadre.top, cadre.bottom, cadre.nodePadding);
+        placerParCouloirs(graph, couloirs, opt, cadre.top, cadre.bottom, cadre.nodePadding, debordement);
+    } else if (debordement) {
+        espacerColonnes(graph, cadre, debordement);
     } else {
         // Centrage vertical de chaque colonne (mise en page historique : on ne
         // touche pas à l'espacement obtenu par d3, seulement à sa position).
@@ -1099,11 +1242,14 @@ function drawSankey(
         const valeur = unite ? `${v} ${unite}` : v;
         return FV.contenu === "les-deux" ? `${valeur} · ${formatPart(part)}` : valeur;
     };
+    const lignesDuNom = (d: ENode, police: NodeTypeFont): string[] => {
+        const nom = texteAffiche(d.name, police);
+        return NL.wrap ? wrapText(nom, maxChars) : [nom];
+    };
     const etiquetteDe = (d: ENode, parts: Map<string, number>) => {
         const police = policeParType[d.kind];
         const fs = clamp(police.fontSize, 4, 60);
-        const nom = texteAffiche(d.name, police);
-        const lignes = NL.wrap ? wrapText(nom, maxChars) : [nom];
+        const lignes = lignesDuNom(d, police);
         /* La valeur (ou la part) s'écrit sur SA ligne, sous le nom : collée
            au nom entre parenthèses, elle allongeait d'autant l'étiquette — et
            la place prise sur le dessin par les étiquettes extérieures. Elle ne
@@ -1119,6 +1265,30 @@ function drawSankey(
             mesureTexte(ln, fs, police.weight, police.italic, police.fontFamily)));
         return { police, fs, hauteurLigne: fs * 1.2, lignes, largeur };
     };
+    /* Hauteur du bloc de texte, fond et zone de prise compris. Elle ne dépend
+       pas de la largeur : la part affichée tient toujours sur une ligne. */
+    const hauteurBlocEtiquette = (d: ENode): number => {
+        const police = policeParType[d.kind];
+        const fs = clamp(police.fontSize, 4, 60);
+        const nombre = Math.max(1, lignesDuNom(d, police).length) + (NL.showValue ? 1 : 0);
+        return nombre * fs * 1.2 + PAD_Y * 2;
+    };
+    /* Ce que le bloc dépasse au-dessus et au-dessous de son nœud. Une étiquette
+       centrée déborde des deux côtés ; « En dessous » n'occupe que le bas. */
+    const encombrementDe: EncombrementDe = (d, h) => {
+        if (!NL.show || d.passage) return PAS_DE_DEBORDEMENT;
+        const hauteur = hauteurBlocEtiquette(d);
+        if (positionParType[d.kind] === "dessous") {
+            return { haut: 0, bas: Math.max(0, GAP_ETIQUETTE - PAD_Y + hauteur) };
+        }
+        const debord = Math.max(0, (hauteur - h) / 2);
+        return { haut: debord, bas: debord };
+    };
+    /* En filières empilées (`grille`), l'échelle commune se mesure par une
+       approximation affine de la hauteur : des écarts fixes liés au texte la
+       fausseraient. L'échelle exacte passe avant, le réglage y est ignoré. */
+    const debordementEtiquettes =
+        NL.reserverEspace && NL.show && !grille ? encombrementDe : undefined;
     /* Colonne de bord d'un nœud, lue sur les AXES des nœuds peints — jamais
        sur un numéro de colonne : d3 tasse les couches quand la plus longue
        chaîne est plus courte que le nombre de colonnes, et une colonne de la
@@ -1187,7 +1357,7 @@ function drawSankey(
 
     const reserveImposee = grille && grille.reserve;
     let cadre = reserveImposee ? cadreAvecReserve(reserveImposee) : cadreEntre(gauche0, droite0);
-    let graph = disposer(eNodes, eAvant, opt, cadre);
+    let graph = disposer(eNodes, eAvant, opt, cadre, debordementEtiquettes);
     if (!graph) {
         drawMessage(
             svg, width, height,
@@ -1225,7 +1395,7 @@ function drawSankey(
     }
     if (placeBoucles || reserve.gauche > 0 || reserve.droite > 0) {
         cadre = cadreAvecReserve(reserveImposee || reserve);
-        const g2 = disposer(eNodes, eAvant, opt, cadre);
+        const g2 = disposer(eNodes, eAvant, opt, cadre, debordementEtiquettes);
         if (g2) graph = g2;
     }
     const axeColonne = cadre.axeColonne;
@@ -1239,7 +1409,7 @@ function drawSankey(
         const plans = planifierPassages(graph, cadre);
         if (plans.size) {
             const augmente = decomposer(eNodes, eAvant, plans);
-            const g2 = disposer(augmente.noeuds, augmente.liens, opt, cadre);
+            const g2 = disposer(augmente.noeuds, augmente.liens, opt, cadre, debordementEtiquettes);
             // Si la seconde passe échoue, on garde la première : mieux vaut un
             // ruban qui passe sur un nœud qu'un diagramme absent.
             if (g2) {

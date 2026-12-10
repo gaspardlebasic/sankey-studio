@@ -67,6 +67,17 @@ export function carteNoeuds(rr: () => void): HTMLElement {
         nl.showValue = v; rr(); buildSidebar();
     }));
     if (nl.showValue) champsValeurNoeud(b, rr);
+    /* Réserver la place du texte entre les nœuds, plutôt que de replier la
+       valeur sur la ligne du nom : la boîte garde la hauteur du flux, seuls les
+       écarts grandissent. Décoché, un projet d'avant s'affiche au pixel près. */
+    b.appendChild(checkField("Agrandir l'espacement pour loger les étiquettes", nl.reserverEspace,
+        v => { nl.reserverEspace = v; rr(); buildSidebar(); }));
+    if (nl.reserverEspace) {
+        b.appendChild(hint(
+            "La hauteur d'un nœud reste celle de son flux ; seuls les écarts entre "
+            + "nœuds grandissent. Si une colonne ne tient plus, les flux s'affinent."
+        ));
+    }
     b.appendChild(divider());
     b.appendChild(checkField("Arrière-plan", nl.showBackground, v => { nl.showBackground = v; rr(); }));
     b.appendChild(colorField("Couleur d'arrière-plan", nl.backgroundColor,

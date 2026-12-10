@@ -345,6 +345,13 @@ export interface SankeyOptions {
         italic: boolean;
         uppercase: boolean;
         showValue: boolean;
+        /**
+         * Réserve entre deux nœuds voisins la place que leur bloc de texte
+         * déborde au-dessus et au-dessous : les écarts grandissent du manque,
+         * les boîtes gardent la hauteur des flux. Faux par défaut — un projet
+         * d'avant s'affiche au pixel près.
+         */
+        reserverEspace: boolean;
         /** Format de la valeur écrite après le nom (voir `FormatValeurNoeud`). */
         valeur: FormatValeurNoeud;
         position: NodeLabelPosition;
@@ -519,6 +526,7 @@ export function defaultOptions(): SankeyOptions {
             italic: false,
             uppercase: false,
             showValue: false,
+            reserverEspace: false,
             valeur: defaultFormatValeurNoeud(),
             position: "cote",
             couleurDuNoeud: false,
