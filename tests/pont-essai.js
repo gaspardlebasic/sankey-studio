@@ -19,7 +19,8 @@ contextBridge.exposeInMainWorld("pont", {
   capacites: {
     excel: true,
     envoiAutomatique: true,
-    formules: true
+    formules: true,
+    coloriage: true
   },
   nomClasseur: "Classeur d'essai.xlsx",
   readExcel: () => ipcRenderer.invoke("excel:read"),
@@ -28,5 +29,6 @@ contextBridge.exposeInMainWorld("pont", {
   onExcelChanged: cb => ipcRenderer.on("excel:changed", () => cb()),
   lireApparence: () => ipcRenderer.invoke("apparence:lire"),
   ecrireApparence: json => ipcRenderer.invoke("apparence:ecrire", json),
-  tracerValeurs: (cles, feuille) => ipcRenderer.invoke("excel:tracer", cles, feuille)
+  tracerValeurs: (cles, feuille) => ipcRenderer.invoke("excel:tracer", cles, feuille),
+  colorierCalculs: feuille => ipcRenderer.invoke("excel:colorier", feuille)
 });

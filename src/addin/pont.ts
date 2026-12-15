@@ -16,6 +16,7 @@ import {
   type DonneesExcel, type EvenementTableau, type ResultatAjoutColonnes, type Progression
 } from "./excel-office.js";
 import { tracerValeursLiens, type LienCherche } from "./formules-office.js";
+import { colorierCalculs, type BilanColoriage } from "./coloriage-office.js";
 import type { Modele } from "../shared/modele-excel";
 import { FiltreEcho, AntiRebond } from "./synchro.js";
 
@@ -116,7 +117,8 @@ function construirePont(nomClasseur: string, evenements: boolean) {
     capacites: {
       excel: true,
       envoiAutomatique: evenements,  // 12 ms l'écriture : à chaque modification
-      formules: true                 // remonter le calcul d'une valeur (tracerValeurs)
+      formules: true,                // remonter le calcul d'une valeur (tracerValeurs)
+      coloriage: true                // peindre l'origine des chiffres (colorierCalculs)
     },
     nomClasseur,
 
@@ -161,7 +163,14 @@ function construirePont(nomClasseur: string, evenements: boolean) {
      * jusqu'aux données saisies (src/addin/formules-office.ts). Lecture seule.
      */
     tracerValeurs: (cles: LienCherche[], feuille?: string) => tracerValeursLiens(cles, feuille),
-    
+
+    /**
+     * Peint l'origine des chiffres du diagramme dans les onglets du classeur :
+     * vert (cité directement), bleu (donnée en dur), jaune (calcul), blanc
+     * (autre nombre). Écrit seulement des remplissages.
+     */
+    colorierCalculs: (feuille?: string): Promise<BilanColoriage> => colorierCalculs(feuille),
+
     /**
      * Ajoute les colonnes manquantes aux tableaux du diagramme.
      * Utilisé pour mettre à jour les classeurs anciens.

@@ -66,7 +66,8 @@ const { tests, Echec } = require("./banc/cadre");
   require("./banc/devoilement-annee"),
   require("./banc/exports"),
   require("./banc/valeurs-fleches"),
-  require("./banc/calcul-liens")
+  require("./banc/calcul-liens"),
+  require("./banc/coloriage")
 ].forEach(enregistrer => enregistrer());
 const filter = process.argv.slice(2).find(a => !a.startsWith("-"));
 
@@ -113,7 +114,11 @@ const excelSimule = {
   /** Les liens dont le calcul a été demandé, dans l'ordre. */
   tracesDemandees: [],
   /** La taille de chaque lot demandé (un appel du pont, un aller-retour du tunnel). */
-  lotsDeTraces: []
+  lotsDeTraces: [],
+  /** Ce que la coloration des données répond ; null : le bouchon par défaut. */
+  bilanColoriage: null,
+  /** Nombre de coloriages demandés. */
+  coloriages: 0
 };
 
 /**
@@ -150,6 +155,12 @@ function stubExcelIpc() {
       excelSimule.tracesDemandees.push(cle);
       return excelSimule.trace ? { ok: true, etape: excelSimule.trace } : { ok: false, error: "bouchon" };
     });
+  });
+  ipcMain.handle("excel:colorier", () => {
+    excelSimule.coloriages++;
+    return excelSimule.bilanColoriage || {
+      ok: true, vertes: 3, bleues: 5, jaunes: 2, blanches: 40, feuilles: 2
+    };
   });
   ipcMain.handle("apparence:lire", () => null);
   ipcMain.handle("apparence:ecrire", (_e, json) => {
@@ -196,6 +207,8 @@ app.whenReady().then(async () => {
       excelSimule.trace = null;
       excelSimule.tracesDemandees = [];
       excelSimule.lotsDeTraces = [];
+      excelSimule.bilanColoriage = null;
+      excelSimule.coloriages = 0;
       await charger(win, t.fixture);
       await t.fn(page, excelSimule);
       console.log("  ok    " + t.name);

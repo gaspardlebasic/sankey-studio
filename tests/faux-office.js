@@ -23,7 +23,13 @@ class Grille {
   constructor() { this.cellules = new Map(); }        // "r,c" -> { v, f }
   cle(r, c) { return r + "," + c; }
   lire(r, c) { return this.cellules.get(this.cle(r, c)) || { v: "", f: "" }; }
-  ecrire(r, c, cel) { this.cellules.set(this.cle(r, c), cel); }
+  /** Écrire une valeur ne touche pas au remplissage, comme Excel. */
+  ecrire(r, c, cel) {
+    const k = this.cle(r, c);
+    const ancien = this.cellules.get(k);
+    const fill = cel.fill !== undefined ? cel.fill : (ancien ? ancien.fill : null);
+    this.cellules.set(k, { v: cel.v, f: cel.f, fill: fill });
+  }
 
   /** Décale vers le bas, UNIQUEMENT dans les colonnes [c0, c0+nCols). */
   insererLignes(r0, n, c0, nCols) {
@@ -124,6 +130,17 @@ class FausseP1age {
   }
   get address() {
     return `R${this.r0 + 1}C${this.c0 + 1}:R${this.r0 + this.lignes}C${this.c0 + this.colonnes}`;
+  }
+
+  /** La mise en forme : seul le remplissage est modélisé (colorier, effacer). */
+  get format() {
+    const plage = this;
+    return {
+      fill: {
+        set color(v) { plage.ctx._file.push({ type: "fill", plage: plage, couleur: v }); },
+        clear() { plage.ctx._file.push({ type: "fill", plage: plage, couleur: null }); }
+      }
+    };
   }
 
   getColumn(i) {
@@ -228,16 +245,28 @@ class FaussePlageUtilisee {
   constructor(ctx, grille) {
     this.ctx = ctx; this.grille = grille;
     this._resolu = false; this._nul = undefined; this._adresse = undefined;
+    this._props = new Set();
+    this._plage = null;
+    this._r0 = 0; this._c0 = 0; this._lignes = 0; this._colonnes = 0;
   }
-  load(props) { void props; this.ctx._aCharger.push(this); return this; }
-  get isNullObject() {
-    if (!this._resolu) throw new Error("isNullObject lu avant sync()");
-    return this._nul;
+  load(props) {
+    String(props).split(",").map(s => s.trim()).filter(Boolean)
+      .forEach(p => this._props.add(p));
+    this.ctx._aCharger.push(this);
+    return this;
   }
-  get address() {
-    if (!this._resolu) throw new Error("address lu avant sync()");
-    return this._adresse;
+  _verifier() {
+    if (!this._resolu) throw new Error("plage utilisée lue avant sync()");
   }
+  get isNullObject() { this._verifier(); return this._nul; }
+  get address() { this._verifier(); return this._adresse; }
+  get rowIndex() { this._verifier(); return this._r0; }
+  get columnIndex() { this._verifier(); return this._c0; }
+  get rowCount() { this._verifier(); return this._lignes; }
+  get columnCount() { this._verifier(); return this._colonnes; }
+  get values() { this._verifier(); return this._plage ? this._plage.values : null; }
+  get formulas() { this._verifier(); return this._plage ? this._plage.formulas : null; }
+  get numberFormat() { this._verifier(); return this._plage ? this._plage.numberFormat : null; }
   _resoudre() {
     let r1 = null, r2 = 0, c1 = null, c2 = 0;
     for (const [k, cel] of this.grille.cellules) {
@@ -251,6 +280,12 @@ class FaussePlageUtilisee {
     this._resolu = true;
     this._nul = r1 === null;
     this._adresse = this._nul ? null : lettre(c1) + (r1 + 1) + ":" + lettre(c2) + (r2 + 1);
+    if (this._nul) return;
+    this._r0 = r1; this._c0 = c1;
+    this._lignes = r2 - r1 + 1; this._colonnes = c2 - c1 + 1;
+    this._plage = new FausseP1age(this.ctx, this.grille, r1, c1, this._lignes, this._colonnes);
+    this._plage._charge = new Set(this._props);
+    this._plage._resoudre();
   }
 }
 
@@ -410,6 +445,17 @@ class FauxContexte {
       def.entetes.length = 0;
       entetes.forEach(h => def.entetes.push(h));
       def.lignes = p.lignes - 1;
+      return;
+    }
+
+    if (op.type === "fill") {
+      const p = op.plage;
+      for (let r = 0; r < p.lignes; r++) {
+        for (let c = 0; c < p.colonnes; c++) {
+          const cel = p.grille.lire(p.r0 + r, p.c0 + c);
+          p.grille.ecrire(p.r0 + r, p.c0 + c, { v: cel.v, f: cel.f, fill: op.couleur });
+        }
+      }
       return;
     }
 
@@ -636,6 +682,11 @@ function monterClasseur(tables, options) {
     hauteurDe(nom) { return defs.find(x => x.nom === nom).lignes; },
     /** Cellule brute, pour vérifier qu'une colonne étrangère n'a pas bougé. */
     cellule(r, c, feuille) { return classeur.grillePour(feuille || "Diagramme").lire(r, c); },
+    /** Le remplissage d'une cellule : une couleur « #rrggbb », ou null (aucun). */
+    remplissageDe(r, c, feuille) {
+      const cel = classeur.grillePour(feuille || "Diagramme").lire(r, c);
+      return cel.fill === undefined ? null : cel.fill;
+    },
     /** Les tableaux d'une feuille, dans l'ordre où le classeur les porte. */
     tablesDe(feuille) {
       return classeur.tables.filter(d => d.feuille === feuille).map(d => d.nom);

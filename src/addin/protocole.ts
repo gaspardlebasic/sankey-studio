@@ -146,13 +146,22 @@ export class Mandataire {
 
     /** Un appel du contrat `window.pont`, exécuté par le volet. */
     appeler(methode: string, ...args: unknown[]): Promise<unknown> {
+        return this.appelerAvecDelai(methode, args, this.delai);
+    }
+
+    /**
+     * Le même appel, avec un délai de garde plus long : une opération qui
+     * parcourt tout le classeur (la coloration des données) peut dépasser les
+     * vingt secondes d'un appel ordinaire sans être en panne.
+     */
+    appelerAvecDelai(methode: string, args: unknown[], delai: number): Promise<unknown> {
         if (this.rompu) return Promise.reject(new Error(this.rompu));
         return new Promise((resoudre, rejeter) => {
             const id = this.prochainId++;
             const minuteur = this.planifier(() => {
                 this.attentes.delete(id);
                 rejeter(new Error(`le volet Excel n'a pas répondu (${methode})`));
-            }, this.delai);
+            }, Math.max(delai, this.delai));
             this.attentes.set(id, { resoudre, rejeter, minuteur });
             this.envoyer(ecrire({ t: "appel", id, m: methode, a: args }));
         });

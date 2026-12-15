@@ -20,11 +20,15 @@
 import { Mandataire, type Accueil } from "./protocole.js";
 import type { Modele } from "../shared/modele-excel";
 import type { Progression } from "./excel-office.js";
+import type { BilanColoriage } from "./coloriage-office.js";
 
 /** Le rappel du renderer pour « le classeur a changé ». */
 let rappelChangement: (() => void) | null = null;
 /** Le rappel du renderer pour « l'écriture avance ». */
 let rappelProgression: ((p: Progression) => void) | null = null;
+
+/** La coloration lit tout le classeur : elle a droit à plus que les 20 s ordinaires. */
+const DELAI_COLORIAGE = 120000;
 
 /**
  * Passe un appel au volet et, s'il échoue, rend `secours` — la forme d'échec
@@ -70,6 +74,16 @@ function construirePontFenetre(mandataire: Mandataire, accueil: Accueil) {
     async tracerValeurs(cles: unknown[], feuille?: string): Promise<unknown[]> {
       try { return await mandataire.appeler("tracerValeurs", cles, feuille) as unknown[]; }
       catch (e) { return cles.map(() => ({ ok: false, error: (e as Error).message })); }
+    },
+
+    /** Peint l'origine des chiffres dans le classeur (lecture + remplissages). */
+    async colorierCalculs(feuille?: string): Promise<BilanColoriage> {
+      try {
+        return await mandataire.appelerAvecDelai("colorierCalculs", [feuille],
+          DELAI_COLORIAGE) as BilanColoriage;
+      } catch (e) {
+        return { ok: false, error: (e as Error).message };
+      }
     },
 
     ecrireApparence: (json: string) => tunnel(mandataire, "ecrireApparence", [json],

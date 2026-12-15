@@ -30,7 +30,7 @@ export function pont(): any {
  * faite entre-temps partirait dans l'écriture suivante). Un voile le montre.
  * Les lectures, courtes et sans effet, n'en posent pas.
  */
-const OPERATIONS_BLOQUANTES = new Set(["writeExcel", "ajouterColonnesManquantes"]);
+const OPERATIONS_BLOQUANTES = new Set(["writeExcel", "ajouterColonnesManquantes", "colorierCalculs"]);
 let pontBrut: any = null;
 let pontInstrumente: any = null;
 /** Opérations Excel en vol, dans l'ordre de lancement. */
@@ -94,7 +94,8 @@ const LIBELLES_EXCEL: Record<string, (args: any[]) => string> = {
         return cles.length === 1
             ? `lecture des formules de « ${cles[0].source || "?"} → ${cles[0].target || "?"} »`
             : `lecture des formules de ${cles.length} liens`;
-    }
+    },
+    colorierCalculs: () => "coloration des données du classeur"
 };
 
 function heureCourte(): string {
@@ -216,9 +217,13 @@ interface Capacites {
     envoiAutomatique: boolean;
     /** Remonter le calcul d'une valeur de flux dans les onglets du classeur (`tracerValeurs`). */
     formules: boolean;
+    /** Peindre l'origine des chiffres dans les onglets (`colorierCalculs`). */
+    coloriage: boolean;
 }
 
-const SANS_CAPACITE: Capacites = { excel: false, envoiAutomatique: false, formules: false };
+const SANS_CAPACITE: Capacites = {
+    excel: false, envoiAutomatique: false, formules: false, coloriage: false
+};
 
 export function caps(): Capacites {
     const d = pont();

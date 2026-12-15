@@ -8,6 +8,7 @@ import {
 import { MODES_INFOBULLE, modeInfobulle } from "../../infobulle-calcul";
 import { policeDuType, positionDuType } from "../../engine";
 import { etat } from "../etat";
+import { coloriageDisponible, colorierDonnees } from "../coloriage-donnees";
 import {
     card, checkField, colorField, divider, fontControls, hint, numberField, rangeField,
     selectField, subhead, textField
@@ -347,5 +348,29 @@ export function carteLiens(rr: () => void): HTMLElement {
               + "C'est ce que la page HTML exportée embarque — pour un public extérieur."
             : "Ni dans l'éditeur ni dans la page exportée : le survol d'un lien ne montre que sa valeur. "
               + "Le panneau garde le calcul du lien sélectionné."));
+
+    /* Peindre l'origine des chiffres : une action sur le classeur, pas un
+       réglage d'apparence. Elle vit dans « Liens » parce que c'est la valeur
+       des liens qu'on remonte. Le bouton disparaît quand la coquille ne sait
+       pas le faire (page nue, ONLYOFFICE). */
+    if (coloriageDisponible()) {
+        b.appendChild(divider());
+        b.appendChild(subhead("Origine des chiffres"));
+        const peindre = document.createElement("button");
+        peindre.type = "button";
+        peindre.className = "wide";
+        peindre.textContent = "Colorer les données du classeur";
+        peindre.title = "Vert : les chiffres cités par le diagramme. Bleu : les données "
+            + "saisies à la main. Jaune : les calculs. Les autres nombres passent en blanc.";
+        peindre.addEventListener("click", () => colorierDonnees(peindre));
+        b.appendChild(peindre);
+        b.appendChild(hint(
+            "Vert : les chiffres que l'onglet du diagramme cite directement. "
+            + "Bleu : les données écrites en dur qui les alimentent. "
+            + "Jaune : les calculs intermédiaires. Les autres nombres perdent leur "
+            + "remplissage. L'onglet du diagramme n'est pas repeint ; valeurs et "
+            + "formules ne changent pas, seuls les remplissages."
+        ));
+    }
     return b.parentElement as HTMLElement;
 }

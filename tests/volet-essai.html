@@ -94,7 +94,7 @@
 
   window.pont = {
     // Les mêmes capacités que src/addin/pont.ts.
-    capacites: { excel: true, envoiAutomatique: true, formules: true },
+    capacites: { excel: true, envoiAutomatique: true, formules: true, coloriage: true },
     nomClasseur: "flux lait essai.xlsx",
     readExcel: function () {
       journal.push({ quoi: "read", t: Date.now() });
@@ -118,6 +118,9 @@
           }));
         }, 120);
       });
+    },
+    colorierCalculs: function () {
+      return Promise.resolve({ ok: true, vertes: 3, bleues: 5, jaunes: 2, blanches: 40, feuilles: 2 });
     },
     onExcelChanged: function (cb) { rappel = cb; },
     lireApparence: function () { return Promise.resolve(apparence); },

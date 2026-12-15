@@ -25,6 +25,7 @@ import {
   buildModelRows, toInt, toNum, typeDepuisTexte, partBioDepuisTexte, passageDepuisCellule
 } from "../shared/modele-excel";
 import { anneeDepuisCellule } from "../shared/annees";
+import type { NomResolu, TableauGeo } from "../shared/formules";
 import type {
   Cellule, FormulePreservee, Modele, NodeKind
 } from "../shared/modele-excel";
@@ -195,6 +196,75 @@ export async function trouverTableaux(
     if (r < meilleurRang) { meilleur = t; meilleurRang = r; }
   }
   return meilleur;
+}
+
+/**
+ * Les noms réels des feuilles, par leur nom en minuscules. Excel compare les
+ * noms sans la casse ; les formules, elles, gardent celle de leur saisie.
+ */
+export async function nomsDesFeuilles(context: Excel.RequestContext): Promise<Map<string, string>> {
+  const ws = context.workbook.worksheets;
+  ws.load("items/name");
+  await context.sync();
+  return new Map(ws.items.map(w => [w.name.toLowerCase(), w.name]));
+}
+
+/**
+ * La géométrie de tous les tableaux du classeur, pour résoudre les références
+ * structurées (`Tableau3[[#This Row],[Col]]`) d'une formule. Deux syncs.
+ */
+export async function geometrieDesTableaux(context: Excel.RequestContext): Promise<TableauGeo[]> {
+  const t = context.workbook.tables;
+  t.load("items/name, items/showTotals, items/worksheet/name");
+  await context.sync();
+  const lus = t.items.map(x => {
+    const corps = x.getRange();
+    corps.load("rowIndex, columnIndex, rowCount");
+    const entete = x.getHeaderRowRange();
+    entete.load("values");
+    return { x, corps, entete };
+  });
+  await context.sync();
+  return lus.map(({ x, corps, entete }) => {
+    const totaux = !!(x as any).showTotals;
+    return {
+      nom: x.name, feuille: x.worksheet.name, l0: corps.rowIndex, c0: corps.columnIndex,
+      entetes: ((entete.values && entete.values[0]) || []).map(c =>
+        String(c === null || c === undefined ? "" : c).trim()),
+      lignes: corps.rowCount - 1 - (totaux ? 1 : 0), totaux
+    };
+  });
+}
+
+/**
+ * Ce que désignent des noms définis : une plage, une valeur, ou rien.
+ * `feuilles` évite un aller-retour quand l'appelant les connaît déjà.
+ */
+export async function resoudreNoms(
+  context: Excel.RequestContext,
+  demandes: { nom: string; feuille?: string }[],
+  feuilles?: Map<string, string>
+): Promise<(NomResolu | null)[]> {
+  try {
+    const f = feuilles || await nomsDesFeuilles(context);
+    const items = demandes.map(d => {
+      const reel = d.feuille ? f.get(d.feuille.toLowerCase()) : undefined;
+      const it = reel
+        ? context.workbook.worksheets.getItem(reel).names.getItemOrNullObject(d.nom)
+        : context.workbook.names.getItemOrNullObject(d.nom);
+      it.load("type, value");
+      return it;
+    });
+    await context.sync();
+    return items.map(it => {
+      if (it.isNullObject) return null;
+      // Un nom de plage rend son adresse (« Feuil1!$B$3 ») ; les autres, leur valeur.
+      const value = String(it.value === null || it.value === undefined ? "" : it.value).trim();
+      return String(it.type) === "Range" ? { adresse: value.replace(/^=/, "") } : { valeur: it.value };
+    });
+  } catch {
+    return demandes.map(() => null);           // noms indisponibles (ExcelApi < 1.4)
+  }
 }
 
 /** Corps du tableau, en-tête comprise : getRange() existe même sans ligne de données. */

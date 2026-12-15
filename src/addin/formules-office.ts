@@ -10,11 +10,13 @@
  */
 
 import {
-  tracer, type CelluleLue, type Etape, type Lecteur, type NomResolu, type TableauGeo, type Zone
+  tracer, type CelluleLue, type Etape, type Lecteur, type Zone
 } from "../shared/formules";
 import { anneeDepuisCellule } from "../shared/annees";
 import { LINK_COL_ANNEE } from "../shared/modele-excel";
-import { trouverTableaux, type TableauTrouve } from "./excel-office.js";
+import {
+  trouverTableaux, geometrieDesTableaux, resoudreNoms, nomsDesFeuilles, type TableauTrouve
+} from "./excel-office.js";
 
 /** Ce qui désigne un lien dans le tableau des liens : ses IDs, ses noms en repli, son année. */
 export interface LienCherche {
@@ -65,10 +67,7 @@ function lecteurOffice(context: Excel.RequestContext): Lecteur {
 
   async function connaitreFeuilles(): Promise<Map<string, string>> {
     if (feuilles) return feuilles;
-    const ws = context.workbook.worksheets;
-    ws.load("items/name");
-    await context.sync();
-    feuilles = new Map(ws.items.map(w => [w.name.toLowerCase(), w.name]));
+    feuilles = await nomsDesFeuilles(context);
     return feuilles;
   }
 
@@ -109,45 +108,10 @@ function lecteurOffice(context: Excel.RequestContext): Lecteur {
       return cases.get(cle(feuille, l, c)) || { valeur: "", formule: "" };
     },
 
-    async tableaux(): Promise<TableauGeo[]> {
-      const t = context.workbook.tables;
-      t.load("items/name, items/showTotals, items/worksheet/name");
-      await context.sync();
-      const lus = t.items.map(x => {
-        const corps = x.getRange();
-        corps.load("rowIndex, columnIndex, rowCount");
-        const entete = x.getHeaderRowRange();
-        entete.load("values");
-        return { x, corps, entete };
-      });
-      await context.sync();
-      return lus.map(({ x, corps, entete }) => {
-        const totaux = !!(x as any).showTotals;
-        return {
-          nom: x.name, feuille: x.worksheet.name, l0: corps.rowIndex, c0: corps.columnIndex,
-          entetes: ((entete.values && entete.values[0]) || []).map(texte),
-          lignes: corps.rowCount - 1 - (totaux ? 1 : 0), totaux
-        };
-      });
-    },
-
-    async noms(demandes: { nom: string; feuille?: string }[]): Promise<(NomResolu | null)[]> {
+    tableaux: () => geometrieDesTableaux(context),
+    async noms(demandes) {
       try {
-        const f = await connaitreFeuilles();
-        const items = demandes.map(d => {
-          const reel = d.feuille ? f.get(d.feuille.toLowerCase()) : undefined;
-          const it = reel
-            ? context.workbook.worksheets.getItem(reel).names.getItemOrNullObject(d.nom)
-            : context.workbook.names.getItemOrNullObject(d.nom);
-          it.load("type, value");
-          return it;
-        });
-        await context.sync();
-        return items.map(it => {
-          if (it.isNullObject) return null;
-          // Un nom de plage rend son adresse (« Feuil1!$B$3 ») ; les autres, leur valeur.
-          return String(it.type) === "Range" ? { adresse: texte(it.value).replace(/^=/, "") } : { valeur: it.value };
-        });
+        return await resoudreNoms(context, demandes, await connaitreFeuilles());
       } catch {
         return demandes.map(() => null);           // noms indisponibles (ExcelApi < 1.4)
       }
