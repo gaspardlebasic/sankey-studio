@@ -67,9 +67,10 @@ exports PNG / SVG / PPT / HTML. En aperçu seulement, et s'il y a lieu : « Nive
     « Afficher la valeur »). Un test compte ses réglages : aucun ne doit disparaître d'une fusion.
   - **« Valeurs des liens » vit dans « Liens »** sous un `subhead()` (l'intertitre garde le nom
     sous lequel on la cherche).
-  - **« Origine des chiffres »** (carte « Liens ») est une **action**, pas un réglage : elle
-    peint les remplissages du classeur (cf. [calcul-liens.md](calcul-liens.md)). Le bouton
-    disparaît quand la coquille ne sait pas le faire (`caps().coloriage`).
+  - **« Origine des chiffres »** (carte « Liens ») porte les **couleurs** des quatre rôles
+    (réglages d'apparence, `links.couleursDonnees`) et le bouton qui peint les remplissages
+    du classeur (cf. [calcul-liens.md](calcul-liens.md)). Le bouton disparaît quand la
+    coquille ne sait pas le faire (`caps().coloriage`).
   - **« Cadre du graphique »** porte marges **et** taille du canevas, séparées par un `subhead()`
     (plus de carte « Export »).
 - Tests : `carteDuPanneau()` cherche par **sous-chaîne du titre**. Les cartes gardent leur état

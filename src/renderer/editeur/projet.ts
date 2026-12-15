@@ -7,6 +7,7 @@ import {
     defaultTypeStyle, FlowModel, kindOf, MULTIPLICATEURS_VALEUR, NODE_KINDS,
     NODE_LABEL_POSITIONS, NodeTypeStyle, SankeyOptions, TailleExport, TextStyle
 } from "../types";
+import { normaliserCouleursDonnees } from "../../shared/couleurs-donnees";
 import { modeInfobulle } from "../infobulle-calcul";
 import { oublierCalculs } from "./calcul-lien";
 import { etat, type View } from "./etat";
@@ -86,6 +87,9 @@ function normaliserLiens(): void {
     if (typeof L.deduireInconnues !== "boolean") L.deduireInconnues = true;
     // Venu après : une apparence d'avant garde l'infobulle détaillée de l'éditeur.
     L.infobulles = modeInfobulle(L.infobulles);
+    // Les couleurs de l'origine des chiffres, venues après : une apparence
+    // d'avant n'en a pas, et une valeur retouchée à la main retombe sur le défaut.
+    L.couleursDonnees = normaliserCouleursDonnees(L.couleursDonnees);
     // `Object.assign` ne fusionne que le premier niveau : un projet écrit avant
     // le bandeau bio arrive sans `links.bio` du tout.
     L.bio = Object.assign({}, d.bio, L.bio || {});

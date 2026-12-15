@@ -7,8 +7,11 @@
  */
 "use strict";
 const {
-  classerDonnees, cleDeCase, COULEURS_DONNEES, caseNumerique
+  classerDonnees, cleDeCase, caseNumerique
 } = require("../src/shared/coloriage.ts");
+const {
+  COULEURS_DONNEES, normaliserCouleursDonnees
+} = require("../src/shared/couleurs-donnees.ts");
 
 let ok = 0;
 const echecs = [];
@@ -87,6 +90,18 @@ function roles(r) {
     attendu(caseNumerique({ valeur: 3, formule: "" }), "un nombre est coloriable");
     attendu(!caseNumerique({ valeur: "3", formule: "" }), "un texte ne l'est pas");
     attendu(!caseNumerique({ valeur: NaN, formule: "" }), "NaN ne l'est pas");
+  });
+
+  test("palette choisie : complétée, normalisée, et « autre » reste sans remplissage", () => {
+    egal(normaliserCouleursDonnees(), COULEURS_DONNEES, "sans choix, les défauts");
+    egal(normaliserCouleursDonnees({ final: "#ABC", source: "112233" }),
+      { final: "#aabbcc", source: "#112233", intermediaire: "#FFEB9C", autre: null },
+      "hexadécimal court ou sans dièse, le reste par défaut");
+    egal(normaliserCouleursDonnees({ final: "rouge", autre: "#fff" }),
+      { final: "#C6EFCE", source: "#BDD7EE", intermediaire: "#FFEB9C", autre: "#ffffff" },
+      "une valeur invalide retombe sur le défaut ; « autre » peut être peint");
+    egal(normaliserCouleursDonnees({ autre: "pas une couleur" }).autre, null,
+      "une « autre » invalide ne peint rien");
   });
 
   test("remontée : direct → vert, formule → jaune, donnée en dur → bleu", async () => {

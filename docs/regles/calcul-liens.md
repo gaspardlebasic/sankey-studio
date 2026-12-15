@@ -123,13 +123,21 @@ Le bouton « Colorer les données du classeur », sous l'intertitre « Origine d
 peint les **remplissages** des onglets de modélisation. Il ne change ni les valeurs ni les
 formules, et ne touche pas aux tableaux du diagramme.
 
-- **Vert** (`#C6EFCE`) : toute case numérique citée **directement** par une formule de
-  l'onglet du diagramme — le chiffre final.
-- **Bleu** (`#BDD7EE`) : une case atteinte en remontant le fil qui **ne porte pas de
-  formule** (un nombre écrit en dur) — la donnée source.
-- **Jaune** (`#FFEB9C`) : une case atteinte qui **porte une formule** — un calcul
-  intermédiaire.
-- **Blanc** : tout autre nombre du classeur perd son remplissage (`fill.clear()`).
+- **Chiffre final** (vert `#C6EFCE` par défaut) : toute case numérique citée
+  **directement** par une formule de l'onglet du diagramme.
+- **Donnée source** (bleu `#BDD7EE` par défaut) : une case atteinte en remontant le fil qui
+  **ne porte pas de formule** (un nombre écrit en dur).
+- **Calcul intermédiaire** (jaune `#FFEB9C` par défaut) : une case atteinte qui **porte une
+  formule**.
+- **Autres nombres** : sans remplissage par défaut (`fill.clear()`) ; la case « Remplir
+  aussi les autres nombres » leur donne la couleur choisie.
+- Les quatre couleurs se règlent dans la carte (« Chiffre final », « Donnée source »,
+  « Calcul intermédiaire », puis « Autres nombres ») avec la palette de l'app. Elles vivent
+  dans l'apparence (`links.couleursDonnees`), suivent le classeur, et sont normalisées à la
+  relecture (`normaliserCouleursDonnees`, module `src/shared/couleurs-donnees.ts`) : une
+  apparence d'avant ou une valeur invalide retombe sur les défauts, et `autre: null` garde
+  le sens « sans remplissage ». Un changement de couleur vaut pour le **prochain clic**,
+  pas rétroactivement.
 - Une case à la fois citée directement et atteinte par un calcul reste **verte** : les
   citations directes sont marquées avant la remontée. Une case citée deux fois n'est
   parcourue qu'une, ce qui coupe aussi les cycles.
@@ -149,9 +157,10 @@ Coût : une lecture des plages utilisées par feuille, puis des remplissages par
 contiguës de même rôle**, envoyés par tranches de 800 opérations. L'appel traverse le tunnel
 avec un délai de garde de 120 s : il parcourt tout le classeur, ce n'est pas un appel ordinaire.
 
-Tests : `tests/coloriage.test.js` (classement pur), `tests/addin-coloriage.test.js`
-(lecture et remplissages sur le faux classeur), `tests/banc/coloriage.js` (bouton dans la
-carte « Liens » et bilan dans la barre d'état).
+Tests : `tests/coloriage.test.js` (classement pur et normalisation de la palette),
+`tests/addin-coloriage.test.js` (lecture, palette choisie et remplissages sur le faux
+classeur), `tests/banc/coloriage.js` (champs de couleur, bouton dans la carte « Liens »,
+palette transmise au volet et bilan dans la barre d'état).
 
 ## Tests
 

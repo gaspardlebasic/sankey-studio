@@ -118,7 +118,9 @@ const excelSimule = {
   /** Ce que la coloration des données répond ; null : le bouchon par défaut. */
   bilanColoriage: null,
   /** Nombre de coloriages demandés. */
-  coloriages: 0
+  coloriages: 0,
+  /** La palette que le dernier coloriage a demandée. */
+  couleursDemandees: null
 };
 
 /**
@@ -156,8 +158,9 @@ function stubExcelIpc() {
       return excelSimule.trace ? { ok: true, etape: excelSimule.trace } : { ok: false, error: "bouchon" };
     });
   });
-  ipcMain.handle("excel:colorier", () => {
+  ipcMain.handle("excel:colorier", (_e, feuille, couleurs) => {
     excelSimule.coloriages++;
+    excelSimule.couleursDemandees = couleurs || null;
     return excelSimule.bilanColoriage || {
       ok: true, vertes: 3, bleues: 5, jaunes: 2, blanches: 40, feuilles: 2
     };
@@ -209,6 +212,7 @@ app.whenReady().then(async () => {
       excelSimule.lotsDeTraces = [];
       excelSimule.bilanColoriage = null;
       excelSimule.coloriages = 0;
+      excelSimule.couleursDemandees = null;
       await charger(win, t.fixture);
       await t.fn(page, excelSimule);
       console.log("  ok    " + t.name);

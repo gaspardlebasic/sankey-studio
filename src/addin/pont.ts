@@ -19,6 +19,7 @@ import { tracerValeursLiens, type LienCherche } from "./formules-office.js";
 import { colorierCalculs, type BilanColoriage } from "./coloriage-office.js";
 import type { Modele } from "../shared/modele-excel";
 import { FiltreEcho, AntiRebond } from "./synchro.js";
+import type { CouleursDonnees } from "../shared/couleurs-donnees";
 
 /** Clé de l'apparence dans le classeur (`document.settings`). */
 const CLE_APPARENCE = "sankey-studio-apparence";
@@ -169,7 +170,8 @@ function construirePont(nomClasseur: string, evenements: boolean) {
      * vert (cité directement), bleu (donnée en dur), jaune (calcul), blanc
      * (autre nombre). Écrit seulement des remplissages.
      */
-    colorierCalculs: (feuille?: string): Promise<BilanColoriage> => colorierCalculs(feuille),
+    colorierCalculs: (feuille?: string, couleurs?: Partial<CouleursDonnees>): Promise<BilanColoriage> =>
+      colorierCalculs(feuille, couleurs),
 
     /**
      * Ajoute les colonnes manquantes aux tableaux du diagramme.

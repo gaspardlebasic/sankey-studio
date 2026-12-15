@@ -1,5 +1,7 @@
 // Modèle de données de l'application (source de vérité côté app).
 
+import { COULEURS_DONNEES, type CouleursDonnees } from "../shared/couleurs-donnees";
+
 /**
  * Nature d'un nœud : soit un **produit / commodité** qui circule, soit une
  * **industrie** — étape de transformation ou de commercialisation qui le fait
@@ -317,6 +319,13 @@ export interface SankeyOptions {
          * unités, sources), ou aucune. Cf. docs/regles/calcul-liens.md.
          */
         infobulles: "detaillee" | "simplifiee" | "aucune";
+        /**
+         * Couleurs du bouton « Colorer les données du classeur » : vert le
+         * chiffre final, bleu la donnée source, jaune le calcul intermédiaire.
+         * `autre` à null laisse les autres nombres sans remplissage.
+         * Cf. docs/regles/calcul-liens.md.
+         */
+        couleursDonnees: CouleursDonnees;
         showBorder: boolean;
         borderColor: string;
         borderWidth: number;
@@ -503,6 +512,7 @@ export function defaultOptions(): SankeyOptions {
             deduireInconnues: true,
             fleches: defaultFleches(),
             infobulles: "detaillee",
+            couleursDonnees: { ...COULEURS_DONNEES },
             showBorder: false,
             borderColor: "#000000",
             borderWidth: 1

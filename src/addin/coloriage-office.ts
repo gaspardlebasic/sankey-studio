@@ -22,9 +22,12 @@ import {
   type CelluleLue, type Lecteur, type Position
 } from "../shared/formules";
 import {
-  caseNumerique, classerDonnees, cleDeCase, COULEURS_DONNEES,
+  caseNumerique, classerDonnees, cleDeCase,
   type LecteurColoriage, type RoleAffiche
 } from "../shared/coloriage";
+import {
+  normaliserCouleursDonnees, type CouleursDonnees
+} from "../shared/couleurs-donnees";
 import {
   geometrieDesTableaux, resoudreNoms, trouverTableaux
 } from "./excel-office.js";
@@ -52,7 +55,11 @@ export interface BilanColoriage {
  * Colore les données du classeur depuis le diagramme. Écrit uniquement des
  * remplissages ; ne touche ni aux valeurs, ni aux formules, ni aux tableaux.
  */
-export async function colorierCalculs(nomFeuille?: string): Promise<BilanColoriage> {
+export async function colorierCalculs(
+  nomFeuille?: string,
+  couleurs?: Partial<CouleursDonnees> | null
+): Promise<BilanColoriage> {
+  const palette = normaliserCouleursDonnees(couleurs);
   try {
     return await Excel.run(async (context): Promise<BilanColoriage> => {
       const t = await trouverTableaux(context, nomFeuille);
@@ -159,7 +166,7 @@ export async function colorierCalculs(nomFeuille?: string): Promise<BilanColoria
 
         const peindre = (l: number, c0: number, c1: number, role: RoleAffiche): void => {
           const plage = ws.getRangeByIndexes(l, c0, 1, c1 - c0 + 1);
-          const couleur = COULEURS_DONNEES[role];
+          const couleur = palette[role];
           if (couleur) plage.format.fill.color = couleur;
           else plage.format.fill.clear();
           enAttente++;

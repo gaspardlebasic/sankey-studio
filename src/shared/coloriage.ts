@@ -21,19 +21,8 @@ import {
 
 /** Le rôle d'une case numérique dans le calcul du diagramme. */
 type RoleDonnee = "final" | "source" | "intermediaire";
-/** Le rôle affiché : les trois précédents, ou « autre » (aucune couleur). */
+/** Le rôle affiché : les trois précédents, ou « autre » (aucune couleur choisie). */
 export type RoleAffiche = RoleDonnee | "autre";
-
-/**
- * Les remplissages posés, dans les teintes claires d'Excel : le texte noir
- * reste lisible, et les trois rôles se distinguent sans crier.
- */
-export const COULEURS_DONNEES: Record<RoleAffiche, string | null> = {
-    final: "#C6EFCE",          // vert : le chiffre final, cité par le diagramme
-    source: "#BDD7EE",         // bleu : la donnée écrite en dur
-    intermediaire: "#FFEB9C",  // jaune : un calcul intermédiaire
-    autre: null                // blanc : sans remplissage
-};
 
 /** Ce que le lecteur doit savoir en plus du `Lecteur` du traçage. */
 export interface LecteurColoriage extends Lecteur {

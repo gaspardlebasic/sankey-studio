@@ -4,6 +4,7 @@
 // src/addin/coloriage-office.ts et src/shared/coloriage.ts.
 
 import { caps, pont } from "./acces-pont";
+import { etat } from "./etat";
 import { setStatus } from "./utilitaires";
 
 /** Ce que le volet répond : des comptes par rôle, ou un motif d'échec. */
@@ -39,7 +40,8 @@ export function colorierDonnees(bouton?: HTMLButtonElement): void {
     if (bouton) bouton.disabled = true;
     setStatus("Coloration des données du classeur…");
     Promise.resolve()
-        .then(() => pont().colorierCalculs())
+        .then(() => pont().colorierCalculs(
+            undefined, Object.assign({}, etat.options.links.couleursDonnees)))
         .then((r: Bilan | null | undefined) => {
             if (!r || r.ok === false) {
                 setStatus("Coloration impossible : "

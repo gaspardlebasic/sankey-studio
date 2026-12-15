@@ -108,6 +108,33 @@ function teinte(f, l, c) { return f.remplissageDe(l, c, "Modele"); }
       "les formules du diagramme ne bougent pas");
   });
 
+  await test("une palette choisie est appliquée, y compris aux autres nombres", async () => {
+    const f = classeur();
+    poser(f, "A1", 10);
+    poser(f, "A2", 20, "=A1*2");
+    poser(f, "C3", 21, "=A2+1");
+    poser(f, "A4", 5);
+    const r = await colorierCalculs(undefined, {
+      final: "#112233", source: "#445566", intermediaire: "#778899", autre: "#AABBCC"
+    });
+    attendu(r.ok, "coloration réussie : " + r.error);
+    egal([teinte(f, 2, 2), teinte(f, 0, 0), teinte(f, 1, 0), teinte(f, 3, 0)],
+      ["#112233", "#445566", "#778899", "#aabbcc"],
+      "les quatre rôles prennent les couleurs choisies");
+  });
+
+  await test("une palette invalide retombe sur les défauts, et « autre » null efface", async () => {
+    const f = classeur();
+    poser(f, "A1", 10);
+    poser(f, "A2", 20, "=A1*2");
+    poser(f, "C3", 21, "=A2+1");
+    poser(f, "A4", 5);
+    const r = await colorierCalculs(undefined, { final: "rouge", autre: null });
+    attendu(r.ok, "coloration réussie : " + r.error);
+    egal([teinte(f, 2, 2), teinte(f, 3, 0)], [VERT, null],
+      "le vert par défaut, et aucun remplissage pour les autres");
+  });
+
   await test("l'onglet du diagramme n'est jamais repeint", async () => {
     const f = classeur();
     poser(f, "A1", 10);

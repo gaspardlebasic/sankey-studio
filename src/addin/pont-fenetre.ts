@@ -21,6 +21,7 @@ import { Mandataire, type Accueil } from "./protocole.js";
 import type { Modele } from "../shared/modele-excel";
 import type { Progression } from "./excel-office.js";
 import type { BilanColoriage } from "./coloriage-office.js";
+import type { CouleursDonnees } from "../shared/couleurs-donnees";
 
 /** Le rappel du renderer pour « le classeur a changé ». */
 let rappelChangement: (() => void) | null = null;
@@ -77,9 +78,11 @@ function construirePontFenetre(mandataire: Mandataire, accueil: Accueil) {
     },
 
     /** Peint l'origine des chiffres dans le classeur (lecture + remplissages). */
-    async colorierCalculs(feuille?: string): Promise<BilanColoriage> {
+    async colorierCalculs(
+      feuille?: string, couleurs?: Partial<CouleursDonnees>
+    ): Promise<BilanColoriage> {
       try {
-        return await mandataire.appelerAvecDelai("colorierCalculs", [feuille],
+        return await mandataire.appelerAvecDelai("colorierCalculs", [feuille, couleurs],
           DELAI_COLORIAGE) as BilanColoriage;
       } catch (e) {
         return { ok: false, error: (e as Error).message };

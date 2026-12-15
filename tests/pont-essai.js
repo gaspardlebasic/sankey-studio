@@ -30,5 +30,5 @@ contextBridge.exposeInMainWorld("pont", {
   lireApparence: () => ipcRenderer.invoke("apparence:lire"),
   ecrireApparence: json => ipcRenderer.invoke("apparence:ecrire", json),
   tracerValeurs: (cles, feuille) => ipcRenderer.invoke("excel:tracer", cles, feuille),
-  colorierCalculs: feuille => ipcRenderer.invoke("excel:colorier", feuille)
+  colorierCalculs: (feuille, couleurs) => ipcRenderer.invoke("excel:colorier", feuille, couleurs)
 });

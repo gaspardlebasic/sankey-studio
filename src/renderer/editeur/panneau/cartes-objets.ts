@@ -350,26 +350,44 @@ export function carteLiens(rr: () => void): HTMLElement {
               + "Le panneau garde le calcul du lien sélectionné."));
 
     /* Peindre l'origine des chiffres : une action sur le classeur, pas un
-       réglage d'apparence. Elle vit dans « Liens » parce que c'est la valeur
-       des liens qu'on remonte. Le bouton disparaît quand la coquille ne sait
-       pas le faire (page nue, ONLYOFFICE). */
+       réglage d'apparence : elle vit dans « Liens » parce que c'est l'origine
+       des chiffres du diagramme qu'on remonte. Ses couleurs, elles, sont des
+       réglages rangés dans l'apparence. Le bouton disparaît quand la coquille
+       ne sait pas peindre (page nue, ONLYOFFICE). */
     if (coloriageDisponible()) {
         b.appendChild(divider());
         b.appendChild(subhead("Origine des chiffres"));
+        const couleurs = etat.options.links.couleursDonnees;
+        b.appendChild(colorField("Chiffre final", couleurs.final,
+            v => { couleurs.final = v; rr(); }));
+        b.appendChild(colorField("Donnée source", couleurs.source,
+            v => { couleurs.source = v; rr(); }));
+        b.appendChild(colorField("Calcul intermédiaire", couleurs.intermediaire,
+            v => { couleurs.intermediaire = v; rr(); }));
+        b.appendChild(checkField("Remplir aussi les autres nombres", couleurs.autre !== null, v => {
+            couleurs.autre = v ? "#FFFFFF" : null;
+            rr();
+            buildSidebar();
+        }));
+        if (couleurs.autre !== null) {
+            b.appendChild(colorField("Autres nombres", couleurs.autre,
+                v => { couleurs.autre = v; rr(); }));
+        }
         const peindre = document.createElement("button");
         peindre.type = "button";
         peindre.className = "wide";
         peindre.textContent = "Colorer les données du classeur";
-        peindre.title = "Vert : les chiffres cités par le diagramme. Bleu : les données "
-            + "saisies à la main. Jaune : les calculs. Les autres nombres passent en blanc.";
+        peindre.title = "Peint les chiffres finaux, les données sources et les calculs "
+            + "avec les couleurs choisies ci-dessus.";
         peindre.addEventListener("click", () => colorierDonnees(peindre));
         b.appendChild(peindre);
         b.appendChild(hint(
-            "Vert : les chiffres que l'onglet du diagramme cite directement. "
-            + "Bleu : les données écrites en dur qui les alimentent. "
-            + "Jaune : les calculs intermédiaires. Les autres nombres perdent leur "
-            + "remplissage. L'onglet du diagramme n'est pas repeint ; valeurs et "
-            + "formules ne changent pas, seuls les remplissages."
+            "Chiffres finaux : ce que l'onglet du diagramme cite directement. "
+            + "Données sources : ce qui est écrit en dur. Calculs intermédiaires : "
+            + "les formules traversées. Les autres nombres perdent leur remplissage, "
+            + "sauf si « Remplir aussi les autres nombres » est coché. "
+            + "L'onglet du diagramme n'est pas repeint ; valeurs et formules ne changent "
+            + "pas, seuls les remplissages. Ces couleurs s'appliquent au prochain clic."
         ));
     }
     return b.parentElement as HTMLElement;
