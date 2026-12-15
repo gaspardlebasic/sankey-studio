@@ -1040,17 +1040,20 @@ function drawSankey(
     const RIEN: Dessin = { echelle: 0, reserve: { gauche: 0, droite: 0 } };
     const prefixe = `d${compteurDiagramme++}`;
     const defs = svg.append("defs");
-    const gLinks = svg.append("g");
+    /* Chaque passe de peinture porte son rôle (`data-calque`) : c'est ce que
+       l'export PowerPoint lit pour savoir ce qui doit rester au-dessus des
+       rubans d'une étape à l'autre (cf. src/renderer/export-pptx.ts). */
+    const gLinks = svg.append("g").attr("data-calque", "rubans");
     // Le bandeau bio se pose SUR son ruban, dans son propre groupe : il vient
     // après tous les rubans, donc au-dessus, et jamais entre deux d'entre eux.
-    const gBio = svg.append("g");
+    const gBio = svg.append("g").attr("data-calque", "bio");
     // Les contours passent PAR-DESSUS les rubans (ils entourent le nœud, rubans
     // compris) mais sous les nœuds eux-mêmes.
-    const gOutlines = svg.append("g");
-    const gNodes = svg.append("g");
-    const gLinkValues = svg.append("g");
-    const gLabels = svg.append("g");
-    const gHeaders = svg.append("g");
+    const gOutlines = svg.append("g").attr("data-calque", "contours");
+    const gNodes = svg.append("g").attr("data-calque", "noeuds");
+    const gLinkValues = svg.append("g").attr("data-calque", "valeurs");
+    const gLabels = svg.append("g").attr("data-calque", "etiquettes");
+    const gHeaders = svg.append("g").attr("data-calque", "entetes");
 
     /* ---- Couches (colonnes) + titres ----
        `grille` fournie : la correspondance colonne -> couche vient de l'ensemble

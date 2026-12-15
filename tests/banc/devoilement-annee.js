@@ -391,6 +391,9 @@ module.exports = function enregistrer() {
           max = Math.max(max, Number(el.getAttribute('data-layer'))));
         return max + 1;
       })();
+      // Les étiquettes réellement dessinées : la dernière image doit les
+      // porter toutes, sans quoi les nouvelles la recouvriraient.
+      const etiquettesDessin = document.querySelectorAll('#canvas g[data-label-for]').length;
       const capte = capterExport();
       let menu;
       try {
@@ -423,6 +426,16 @@ module.exports = function enregistrer() {
         media: 'ppt/' + cibles[pic.getElementsByTagNameNS('http://schemas.microsoft.com/office/drawing/2016/SVG/main', 'svgBlip')[0]
           .getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')].replace('../', '')
       }));
+      // Les étiquettes de chaque image, dans l'ordre d'empilement : elles
+      // s'accumulent d'une étape à l'autre (les noms déjà écrits restent
+      // au-dessus des rubans qui arrivent).
+      const docDe = x => new DOMParser().parseFromString(
+        new TextDecoder().decode(fichiers[x.media] || new Uint8Array()), 'image/svg+xml');
+      const etiquettes = pics.map(x => {
+        const doc = docDe(x);
+        return doc.getElementsByTagName('parsererror').length ? -1
+          : doc.querySelectorAll('g[data-label-for]').length;
+      });
       // Chaque calque est un SVG autonome qui DESSINE quelque chose : l'export
       // d'avant rendait, dans Excel pour Mac, des images entièrement vides.
       const vides = pics.filter(x => {
@@ -440,7 +453,8 @@ module.exports = function enregistrer() {
       return {
         nom: f.nom, menu: menu.map(m => m.label), colonnes,
         parties: Object.keys(fichiers).filter(n => !n.startsWith('ppt/media/')).sort(),
-        pics: pics.length, vides, poidsSvg,
+        pics: pics.length, vides, poidsSvg, noms: pics.map(x => x.nom),
+        etiquettes, etiquettesDessin,
         clics: clics.map(c => c.length),
         fixes: pics.filter(x => !animees.has(x.id)).length,
         erreurXml: !!slide.getElementsByTagName('parsererror').length,
@@ -459,6 +473,80 @@ module.exports = function enregistrer() {
     attendu(r.fixes >= 1, "le fond et les deux premières colonnes sont là d'emblée");
     egal(r.fixes + r.clics.reduce((a, b) => a + b, 0), r.pics, "chaque image est fixe ou animée une seule fois");
     egal(r.vides, [], "chaque image est un SVG du paquet, et dessine quelque chose");
+
+    // UNE image par étape : c'est ce qui tient le volet Animation en une ligne
+    // par clic (l'empilement par passe en faisait cinq).
+    egal(r.clics.map(n => n), r.clics.map(() => 1),
+      "un seul calque par étape : " + JSON.stringify(r.clics));
+    egal(r.pics, r.clics.length + 2,
+      "le fond, les deux colonnes de départ, puis une image par clic : " + JSON.stringify(r.noms));
+    egal(r.noms, ["Fond", "Colonnes 1-2", ...r.clics.map((_, k) => "Colonne " + (k + 3))],
+      "chaque image porte le nom de son étape");
+
+    // Les noms déjà écrits sont REPRIS dans les images suivantes, par-dessus
+    // leurs rubans : sans ça, un ruban qui arrive à la colonne k recouvrirait
+    // les étiquettes de la colonne k-1.
+    attendu(r.etiquettesDessin > 0, "le diagramme d'essai porte des étiquettes");
+    egal(r.etiquettes[r.etiquettes.length - 1], r.etiquettesDessin,
+      "la dernière image reprend toutes les étiquettes : " + JSON.stringify(r.etiquettes));
+    attendu(r.etiquettes.every((n, i) => i === 0 || n >= r.etiquettes[i - 1]),
+      "les étiquettes s'accumulent d'une étape à l'autre : " + JSON.stringify(r.etiquettes));
+    attendu(r.etiquettes[1] > 0 && r.etiquettes[1] < r.etiquettes[r.etiquettes.length - 1],
+      "les deux premières colonnes n'en portent qu'une partie : " + JSON.stringify(r.etiquettes));
+  });
+
+  test("dévoilement : une étiquette translucide ramène l'export PowerPoint aux calques par passe",
+    "complexe", async p => {
+    // Recopier une étiquette translucide dans chaque image d'étape la
+    // superposerait à elle-même : elle s'assombrirait un peu plus à chaque
+    // clic (son fond d'arrière-plan est peint à 80 %). L'export doit alors
+    // garder l'empilement exact : un calque par passe et par étape.
+    const r = await p(`
+      await versApercu();
+      await cocher('Nœuds', 'Arrière-plan');
+      const capte = capterExport();
+      try {
+        await ouvrirMenuExport('PPT');
+        await choisirDansMenu('Diapositive 16:9');
+        await sleep(1500);
+      } finally { capte.rendre(); }
+      const buf = new Uint8Array(await capte.fichiers[0].blob.arrayBuffer());
+      const dv = new DataView(buf.buffer);
+      const fichiers = {};
+      let o = 0;
+      while (o + 4 <= buf.length && dv.getUint32(o, true) === 0x04034b50) {
+        const taille = dv.getUint32(o + 18, true);
+        const ln = dv.getUint16(o + 26, true), le = dv.getUint16(o + 28, true);
+        const nom = new TextDecoder().decode(buf.subarray(o + 30, o + 30 + ln));
+        const debut = o + 30 + ln + le;
+        fichiers[nom] = buf.subarray(debut, debut + taille);
+        o = debut + taille;
+      }
+      const xml = nom => new DOMParser().parseFromString(new TextDecoder().decode(fichiers[nom]), 'application/xml');
+      const P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+      const slide = xml('ppt/slides/slide1.xml');
+      const rels = xml('ppt/slides/_rels/slide1.xml.rels');
+      const cibles = {};
+      [...rels.getElementsByTagName('Relationship')].forEach(x => cibles[x.getAttribute('Id')] = x.getAttribute('Target'));
+      const pics = [...slide.getElementsByTagNameNS(P, 'pic')].map(pic => ({
+        nom: pic.getElementsByTagNameNS(P, 'cNvPr')[0].getAttribute('name'),
+        media: 'ppt/' + cibles[pic.getElementsByTagNameNS('http://schemas.microsoft.com/office/drawing/2016/SVG/main', 'svgBlip')[0]
+          .getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')].replace('../', '')
+      }));
+      const docDe = x => new DOMParser().parseFromString(
+        new TextDecoder().decode(fichiers[x.media] || new Uint8Array()), 'image/svg+xml');
+      const vides = pics.filter(x => x.nom !== 'Fond'
+        && (!fichiers[x.media] || !docDe(x).querySelector('path, rect, text, polygon'))).map(x => x.nom);
+      // Un clic = un <p:par> dont la condition de départ est « indefinite ».
+      const clics = [...slide.getElementsByTagNameNS(P, 'cond')]
+        .filter(c => c.getAttribute('delay') === 'indefinite').length;
+      return { pics: pics.length, clics, vides, noms: pics.map(x => x.nom) };
+    `);
+    attendu(r.noms.some(n => / · calque /.test(n)),
+      "les calques par passe reviennent : " + r.noms.join(", "));
+    attendu(r.pics > r.clics + 2,
+      `plusieurs images par étape (${r.pics} images pour ${r.clics} clics) : ` + r.noms.join(", "));
+    egal(r.vides, [], "chaque calque reste un SVG du paquet, et dessine quelque chose");
   });
 
   test("couloirs (aperçu) : la gouttière suit les glyphes, pas le nombre de signes",

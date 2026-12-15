@@ -55,9 +55,19 @@ centrées sans déformation).
   (ses éléments, leurs ancêtres, les `<defs>`) avec un **`viewBox`** (sans lui PowerPoint rogne au
   lieu de mettre à l'échelle). ~35 fois plus léger. Les étiquettes restent du texte (police du
   poste).
-- Calques **par conteneur × étape**, empilés dans l'ordre du SVG (le moteur peint rubans, puis
-  nœuds, puis étiquettes : une image « colonne 3 » sur « colonne 2 » couvrirait les étiquettes de
-  la 2). L'ordre des clics est indépendant de l'empilement.
+- **Un seul calque par étape** (« Colonnes 1-2 », « Colonne 3 »…) : le volet Animation ne montre
+  qu'une image par clic. Une image a une place FIXE dans la pile (PowerPoint ne change pas l'ordre
+  de superposition pendant un diaporama), et le moteur peint par passes (rubans, bandeaux bio,
+  contours, nœuds, valeurs, étiquettes, entêtes — `data-calque` sur chaque groupe). Un lien
+  appartenant à sa colonne la plus à droite, les rubans d'une étape traversent la gouttière où
+  s'écrivent les étiquettes de la précédente : chaque image **reprend donc, au-dessus de ses
+  rubans, les éléments déjà montrés des passes supérieures**, dans l'ordre du SVG — sinon les
+  rubans de la colonne k recouvriraient les noms de la k-1, et un lien qui saute une colonne
+  passerait devant les nœuds traversés.
+- **Repli exact** : recopier un élément translucide le superposerait à lui-même (il s'assombrirait
+  à chaque clic). Si une étiquette a une opacité < 100 % ou un fond, si un contour noir est
+  translucide, etc., l'export revient à un calque **par passe et par étape** (« … · calque n »),
+  empilés dans l'ordre du SVG. L'ordre des clics est indépendant de l'empilement.
 - Zip **sans compression** écrit à la main (`zipper`, sans dépendance) ; le test le relit.
   `PPTX_SORTIE=/chemin.pptx npm test -- "export PowerPoint"` écrit le fichier pour l'ouvrir dans
   PowerPoint (vérifié dans PowerPoint pour Mac : ouverture sans réparation).

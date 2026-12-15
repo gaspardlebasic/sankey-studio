@@ -226,10 +226,12 @@ async function exportImage(format: "png" | "svg", taille: TailleExport): Promise
     const tmp = document.createElementNS(SVGNS, "svg") as SVGSVGElement;
     tmp.setAttribute("xmlns", SVGNS);
     dessinerApercu(tmp, w, h, "none"); // export sans fond : PNG et SVG transparents
-    // Le repérage des rubans et des colonnes ne sert qu'à l'animation à l'écran.
-    tmp.querySelectorAll("[data-ruban], [data-layer]").forEach(el => {
+    // Le repérage des rubans, des colonnes et des passes ne sert qu'à
+    // l'animation à l'écran et à l'export PowerPoint.
+    tmp.querySelectorAll("[data-ruban], [data-layer], [data-calque]").forEach(el => {
         el.removeAttribute("data-ruban");
         el.removeAttribute("data-layer");
+        el.removeAttribute("data-calque");
     });
     const svgString =
         '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n' +
@@ -268,11 +270,12 @@ const TAILLE_DIAPOSITIVE: TailleExport = { width: 1600, height: 900 };
 
 /**
  * Diapositive PowerPoint (src/renderer/export-pptx.ts) : le diagramme découpé
- * en calques SVG — rien n'est rastérisé ici : la webview d'Excel pour Mac
- * rendait des PNG entièrement transparents —, les deux premières colonnes d'emblée, les suivantes en fondu
- * à chaque clic — → / Espace dans le diaporama, ← pour revenir. Toujours
- * colonne par colonne, que le dévoilement de l'aperçu soit coché ou non :
- * c'est l'objet de cet export ; pour une image fixe, il y a PNG et SVG.
+ * en calques SVG — un seul par étape —, rien n'est rastérisé ici : la webview
+ * d'Excel pour Mac rendait des PNG entièrement transparents —, les deux
+ * premières colonnes d'emblée, les suivantes en fondu à chaque clic — → /
+ * Espace dans le diaporama, ← pour revenir. Toujours colonne par colonne, que
+ * le dévoilement de l'aperçu soit coché ou non : c'est l'objet de cet export ;
+ * pour une image fixe, il y a PNG et SVG.
  */
 async function exportPptx(taille: TailleExport): Promise<void> {
     const w = borneExport(taille.width);

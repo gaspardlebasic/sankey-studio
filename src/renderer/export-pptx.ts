@@ -6,13 +6,23 @@
 // au-delà des deux premières reçoit une animation d'entrée « Fondu » déclenchée
 // au clic. → / Espace avancent, ← recule : c'est PowerPoint qui s'en charge.
 //
-// Pourquoi des calques par CONTENEUR et pas une image par colonne : l'ordre de
-// superposition. Le moteur dessine tous les rubans, puis tous les nœuds, puis
-// toutes les étiquettes (engine.ts, gLinks … gHeaders). Une image « colonne 3 »
-// posée au-dessus d'une image « colonne 2 » recouvrirait de ses rubans les
-// étiquettes de la colonne 2. On coupe donc chaque conteneur en calques (un par
-// étape) et on empile conteneur après conteneur : l'ordre d'empilement des
-// images reproduit celui du SVG, et l'ordre des clics, lui, est indépendant.
+// UNE IMAGE PAR ÉTAPE. Une image a une place FIXE dans la pile de la
+// diapositive : PowerPoint ne change pas l'ordre de superposition pendant un
+// diaporama. Or le moteur peint en plusieurs passes (rubans, bandeaux bio,
+// contours, nœuds, valeurs, étiquettes, entêtes — engine.ts), et un lien
+// appartient à sa colonne la plus à droite : les rubans d'une étape traversent
+// la gouttière où s'écrivent les étiquettes de la colonne précédente. Une image
+// par étape poserait donc ses rubans PAR-DESSUS ces étiquettes — et un lien qui
+// saute une colonne passerait devant les nœuds qu'il traverse. Chaque image
+// reprend donc, au-dessus de ses propres rubans, les éléments déjà montrés des
+// passes supérieures (nœuds, étiquettes…), dans l'ordre du SVG : les copies se
+// superposent exactement à ce qui est déjà peint, et le dessin reste celui de
+// l'écran.
+//
+// Une copie ne s'assombrit que si l'élément est translucide (opacité < 100 %,
+// fond d'étiquette, contour noir) : il se superposerait à lui-même à chaque
+// clic. Dans ce cas seulement, on retombe sur l'empilement d'avant — un calque
+// par passe et par étape, exact pour tous les réglages.
 //
 // Le .pptx est écrit à la main (XML + zip sans compression) : pas de
 // dépendance, et le paquet minimal tient en quelques parties.
@@ -31,7 +41,15 @@ export interface Calque {
 const COLONNES_DE_DEPART = 2;
 
 /** Repère temporaire des éléments de colonne, pour les retrouver dans un clone. */
-const REPERE = "data-calque";
+const REPERE = "data-calque-tete";
+
+/**
+ * Les passes reprises d'une étape à l'autre : tout ce qui se peint AU-DESSUS
+ * des rubans (engine.ts, `data-calque`). Les rubans et leur bandeau bio, eux,
+ * restent dans l'image de leur étape : rien ne se peint dessous, et le
+ * bandeau bio est translucide (il s'assombrirait en étant recopié).
+ */
+const PASSES_REPRISES = new Set(["contours", "noeuds", "valeurs", "etiquettes", "entetes"]);
 
 /**
  * Découpe un dessin (portant ses repères `data-layer`) en calques SVG, dans
@@ -58,19 +76,18 @@ export function calquesDevoilement(svg: SVGSVGElement, largeur: number, hauteur:
     const clics = Math.max(0, colonnes - depart);
     const etapeDe = (couche: number) => couche < depart ? 0 : couche - depart + 1;
 
-    // Conteneurs, dans l'ordre du document = ordre d'empilement.
-    const conteneurs: Element[] = [];
-    tetes.forEach(t => {
-        const c = t.el.parentElement as Element;
-        if (!conteneurs.includes(c)) conteneurs.push(c);
-    });
+    /** La passe peinte d'un élément de tête, posée par le moteur. */
+    const passeDe = (i: number): string =>
+        (tetes[i].el.parentElement as Element).getAttribute("data-calque") || "";
+    /** Cet élément est-il repris dans chaque image d'étape suivante ? */
+    const reprise = (i: number) => PASSES_REPRISES.has(passeDe(i));
 
-    /** Le SVG réduit : `garder(el)` dit si un élément de tête reste. */
-    const calque = (garderTete: (i: number) => boolean, fond: boolean): string => {
+    /** Le SVG réduit : `garder(i)` dit si l'élément de tête n° i reste. */
+    const calque = (garder: (i: number) => boolean, fond: boolean): string => {
         const clone = svg.cloneNode(true) as SVGSVGElement;
         const garde = (el: Element): boolean => {
             const i = el.getAttribute(REPERE);
-            return i !== null && garderTete(Number(i));
+            return i !== null && garder(Number(i));
         };
         const elaguer = (parent: Element) => {
             Array.from(parent.children).forEach(enfant => {
@@ -88,11 +105,13 @@ export function calquesDevoilement(svg: SVGSVGElement, largeur: number, hauteur:
             });
         };
         elaguer(clone);
-        clone.querySelectorAll("[" + REPERE + "], [data-layer], [data-ruban]").forEach(el => {
-            el.removeAttribute(REPERE);
-            el.removeAttribute("data-layer");
-            el.removeAttribute("data-ruban");
-        });
+        clone.querySelectorAll("[" + REPERE + "], [data-layer], [data-ruban], [data-calque]")
+            .forEach(el => {
+                el.removeAttribute(REPERE);
+                el.removeAttribute("data-layer");
+                el.removeAttribute("data-ruban");
+                el.removeAttribute("data-calque");
+            });
         // Sans viewBox, PowerPoint rognerait au lieu de mettre à l'échelle.
         clone.setAttribute("viewBox", "0 0 " + largeur + " " + hauteur);
         clone.setAttribute("width", String(largeur));
@@ -101,25 +120,64 @@ export function calquesDevoilement(svg: SVGSVGElement, largeur: number, hauteur:
             + new XMLSerializer().serializeToString(clone);
     };
 
+    const nomDeLEtape = (etape: number) =>
+        etape === 0 ? "Colonnes 1-" + depart : "Colonne " + (depart + etape);
+
+    /* Un élément repris est redessiné dans l'image de CHAQUE étape suivante :
+       s'il est translucide, il se superpose à sa propre copie et s'assombrit un
+       peu plus à chaque clic. On ne le fait donc que si tout ce qui est repris
+       est opaque — le cas de tous les réglages par défaut. */
+    const translucide = (el: Element): boolean => {
+        const alpha = (nom: string): number => {
+            const v = el.getAttribute(nom);
+            return v === null || v === "" ? 1 : Number(v);
+        };
+        if (!(alpha("opacity") >= 1) || !(alpha("fill-opacity") >= 1)
+            || !(alpha("stroke-opacity") >= 1)) return true;
+        return Array.from(el.children).some(translucide);
+    };
+    const uneImageParEtape = tetes.every((t, i) => !reprise(i) || !translucide(t.el));
+
     // Le fond : tout ce qui n'appartient à aucune colonne (titres, couloirs…).
     const calques: Calque[] = [{ etape: 0, nom: "Fond", svg: calque(() => false, true) }];
-    conteneurs.forEach((c, n) => {
+
+    if (uneImageParEtape) {
+        /* Une couche qui n'a que des nœuds de passage ne peint rien : sans ce
+           test, elle produirait un clic qui ne montre rien (les images
+           cumulatives ne contiendraient que des copies). */
+        const aDuNeuf = (etape: number) => tetes.some(t => etapeDe(t.couche) === etape);
         for (let etape = 0; etape <= clics; etape++) {
-            const indices = new Set<number>();
-            tetes.forEach((t, i) => {
-                if (t.el.parentElement === c && etapeDe(t.couche) === etape) indices.add(i);
-            });
-            if (!indices.size) continue;
-            calques.push({
-                etape,
-                nom: (etape === 0 ? "Colonnes 1-" + depart : "Colonne " + (depart + etape))
-                    + " · calque " + (n + 1),
-                svg: calque(i => indices.has(i), false)
-            });
+            if (!aDuNeuf(etape)) continue;
+            const garder = (i: number) => reprise(i)
+                ? etapeDe(tetes[i].couche) <= etape
+                : etapeDe(tetes[i].couche) === etape;
+            calques.push({ etape, nom: nomDeLEtape(etape), svg: calque(garder, false) });
         }
-    });
+    } else {
+        // L'empilement exact, passe par passe : un calque par conteneur et par
+        // étape (l'ordre des clics reste indépendant de celui de la pile).
+        const conteneurs: Element[] = [];
+        tetes.forEach(t => {
+            const c = t.el.parentElement as Element;
+            if (!conteneurs.includes(c)) conteneurs.push(c);
+        });
+        conteneurs.forEach((c, n) => {
+            for (let etape = 0; etape <= clics; etape++) {
+                const indices = new Set<number>();
+                tetes.forEach((t, i) => {
+                    if (t.el.parentElement === c && etapeDe(t.couche) === etape) indices.add(i);
+                });
+                if (!indices.size) continue;
+                calques.push({
+                    etape,
+                    nom: nomDeLEtape(etape) + " · calque " + (n + 1),
+                    svg: calque(i => indices.has(i), false)
+                });
+            }
+        });
+    }
     tetes.forEach(t => t.el.removeAttribute(REPERE));
-    return { calques, clics };
+    return { calques, clics: calques.filter(c => c.etape > 0).length };
 }
 
 /* ------------------------------ Le paquet ------------------------------ */
