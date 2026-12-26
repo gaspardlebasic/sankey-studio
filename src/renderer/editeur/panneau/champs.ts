@@ -41,10 +41,12 @@ export function fontControls(parent: HTMLElement, o: TextStyle, rr: () => void):
     parent.appendChild(selectField("Police", o.fontFamily, FONT_FAMILIES,
         v => { o.fontFamily = v; rr(); }));
 
+    parent.appendChild(numberField("Taille", o.fontSize, v => { o.fontSize = v; rr(); }));
+    parent.appendChild(colorField("Couleur du texte", o.fontColor, v => { o.fontColor = v; rr(); }));
+
     /* La graisse se règle de deux façons — la liste (quatre paliers) et la
-       bascule [G] (le raccourci de Word). Ce sont deux vues du MÊME `weight` :
-       chacune remet l'autre en accord, sinon la liste afficherait « Normale »
-       sur un texte que [G] vient de mettre en gras. */
+       bascule [G] (le raccourci de Word). Elles tiennent côte à côte en deux
+       demi-colonnes et se remettent mutuellement en accord. */
     let sel: HTMLSelectElement | null = null;
     const gras = toggleBtn("G", "Gras", "bold",
         () => o.weight >= 600,
@@ -54,14 +56,9 @@ export function fontControls(parent: HTMLElement, o: TextStyle, rr: () => void):
         o.weight = parseInt(v, 10);
         gras.sync();
         rr();
-    });
+    }, "half");
     sel = champGraisse.querySelector("select");
     parent.appendChild(champGraisse);
-
-    parent.appendChild(numberField("Taille", o.fontSize, v => { o.fontSize = v; rr(); }));
-    parent.appendChild(colorField("Couleur du texte", o.fontColor, v => { o.fontColor = v; rr(); }));
-    parent.appendChild(rangeField("Opacité du texte (%)", o.opacity, 0, 100,
-        v => { o.opacity = v; rr(); }));
 
     const group = document.createElement("div");
     group.className = "style-toggles";
@@ -70,7 +67,10 @@ export function fontControls(parent: HTMLElement, o: TextStyle, rr: () => void):
         () => o.italic, v => { o.italic = v; }, rr));
     group.appendChild(toggleBtn("AA", "Majuscules", "upper",
         () => o.uppercase, v => { o.uppercase = v; }, rr));
-    parent.appendChild(field("Style", group));
+    parent.appendChild(field("Style", group, "half"));
+
+    parent.appendChild(rangeField("Opacité du texte (%)", o.opacity, 0, 100,
+        v => { o.opacity = v; rr(); }));
 }
 
 /**
@@ -277,7 +277,13 @@ export function rangeField(label: string, value: number, min: number, max: numbe
     i.addEventListener("input", () => onChange(parseFloat(i.value)));
     return field(label, i);
 }
-export function selectField(label: string, value: string, opts: [string, string][], onChange: (v: string) => void): HTMLElement {
+export function selectField(
+    label: string,
+    value: string,
+    opts: [string, string][],
+    onChange: (v: string) => void,
+    modifier?: string
+): HTMLElement {
     const sel = document.createElement("select");
     opts.forEach(([val, txt]) => {
         const o = document.createElement("option");
@@ -287,7 +293,7 @@ export function selectField(label: string, value: string, opts: [string, string]
         sel.appendChild(o);
     });
     sel.addEventListener("change", () => onChange(sel.value));
-    return field(label, sel);
+    return field(label, sel, modifier);
 }
 export function readonly(label: string, value: string): HTMLElement {
     const d = document.createElement("div");

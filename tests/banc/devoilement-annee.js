@@ -54,7 +54,7 @@ module.exports = function enregistrer() {
       };
       await versApercu();
       const toutes = couches();
-      await cocher('Dévoilement', 'Dévoiler colonne par colonne');
+      await cocher('Page et présentation', 'Dévoiler colonne par colonne');
       const depart = couches();
       const partiel = boites();
       const tracesPartiel = tracesRubans();
@@ -96,7 +96,7 @@ module.exports = function enregistrer() {
     "complexe", async p => {
     const r = await p(`
       await versApercu();
-      await cocher('Dévoilement', 'Dévoiler colonne par colonne');
+      await cocher('Page et présentation', 'Dévoiler colonne par colonne');
       const capte = capterExport();
       try {
         [...document.querySelectorAll('#toolbar button')].find(b => b.textContent.includes('HTML')).click();
@@ -219,7 +219,7 @@ module.exports = function enregistrer() {
     "complexe", async p => {
     const r = await p(CLASSEUR_ANNEES + `
       await versApercu();
-      await cocher('Dévoilement', 'Dévoiler colonne par colonne');
+      await cocher('Page et présentation', 'Dévoiler colonne par colonne');
       const capte = capterExport();
       try {
         [...document.querySelectorAll('#toolbar button')].find(b => b.textContent.includes('HTML')).click();
@@ -342,7 +342,7 @@ module.exports = function enregistrer() {
     "complexe", async p => {
     const r = await p(`
       await versApercu();
-      await cocher('Dévoilement', 'Dévoiler colonne par colonne');
+      await cocher('Page et présentation', 'Dévoiler colonne par colonne');
       const capte = capterExport();
       try {
         [...document.querySelectorAll('#toolbar button')].find(b => b.textContent.includes('HTML')).click();
@@ -557,7 +557,7 @@ module.exports = function enregistrer() {
       T.refresh();
       await sleep(120);
       const carte = [...document.querySelectorAll('#sidebar details')]
-        .find(d => /Couloirs/.test(d.querySelector('summary').textContent));
+        .find(d => /Mise en page/.test(d.querySelector('summary').textContent));
       carte.open = true;
       await sleep(60);
       const saisir = (libelle, valeur) => {

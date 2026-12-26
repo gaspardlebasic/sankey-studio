@@ -52,7 +52,7 @@ module.exports = function enregistrer() {
   test("export : « Taille de la fenêtre » rend ce qui est à l'écran, marges comprises",
        "complexe", async p => {
     const r = await p(`
-      await reglerCarte('Cadre du graphique', 'Marge à gauche', '90');
+      await reglerCarte('Page et présentation', 'Marge à gauche', '90');
       const c = capterExport();
       try {
         await versApercu();
@@ -85,7 +85,7 @@ module.exports = function enregistrer() {
       } finally {
         c.rendre();
         await versEdition();
-        await reglerCarte('Cadre du graphique', 'Marge à gauche', '0');
+        await reglerCarte('Page et présentation', 'Marge à gauche', '0');
       }
     `);
     egal(r.fichier.width, r.ecran.width, "le SVG exporté a la largeur du dessin affiché");
@@ -136,8 +136,8 @@ module.exports = function enregistrer() {
 
   test("export : les dimensions personnalisées sont celles du fichier produit", "complexe", async p => {
     const r = await p(`
-      await reglerCarte('Cadre du graphique', 'Largeur (px)', 2400);
-      await reglerCarte('Cadre du graphique', 'Hauteur (px)', 900);
+      await reglerCarte('Page et présentation', 'Largeur (px)', 2400);
+      await reglerCarte('Page et présentation', 'Hauteur (px)', 900);
       const c = capterExport();
       try {
         const lignes = await ouvrirMenuExport('SVG');
@@ -161,15 +161,15 @@ module.exports = function enregistrer() {
           .find(f => f.querySelector('span') && f.querySelector('span').textContent.trim() === 'Largeur (px)')
           .querySelector('input').value);
 
-      await reglerCarte('Cadre du graphique', 'Largeur (px)', 2400);
-      await reglerCarte('Cadre du graphique', 'Hauteur (px)', 900);
+      await reglerCarte('Page et présentation', 'Largeur (px)', 2400);
+      await reglerCarte('Page et présentation', 'Hauteur (px)', 900);
       const surLentilles = largeur();
 
       // Une autre combinaison : les deux filières affichées.
       await basculerFiliere('Blé tendre');
       const carteDesDeux = largeur();
-      await reglerCarte('Cadre du graphique', 'Largeur (px)', 3600);
-      await reglerCarte('Cadre du graphique', 'Hauteur (px)', 1200);
+      await reglerCarte('Page et présentation', 'Largeur (px)', 3600);
+      await reglerCarte('Page et présentation', 'Hauteur (px)', 1200);
 
       // Retour à la combinaison de départ.
       await basculerFiliere('Blé tendre');
@@ -198,12 +198,12 @@ module.exports = function enregistrer() {
 
   test("export : « Reprendre la taille de la fenêtre » efface le réglage", "complexe", async p => {
     const r = await p(`
-      const carte = await carteDuPanneau('Cadre du graphique');
-      await reglerCarte('Cadre du graphique', 'Largeur (px)', 2400);
+      const carte = await carteDuPanneau('Page et présentation');
+      await reglerCarte('Page et présentation', 'Largeur (px)', 2400);
       const avant = (await ouvrirMenuExport('SVG'))[1].detail;
       document.querySelector('.cp-backdrop').remove();
 
-      const c2 = await carteDuPanneau('Cadre du graphique');
+      const c2 = await carteDuPanneau('Page et présentation');
       const lien = [...c2.querySelectorAll('button.linklike')]
         .find(b => b.textContent.indexOf('Reprendre la taille de la fenêtre') >= 0);
       if (!lien) throw new Error('lien de remise à zéro absent');
@@ -273,23 +273,23 @@ module.exports = function enregistrer() {
         clics: g.getAttribute('pointer-events'),
         traces: g.querySelectorAll('path').length
       };
-      await cocher('Filigrane', 'Afficher la marque BASIC en bas à gauche');
-      const champsEteint = [...(await carteDuPanneau('Filigrane')).querySelectorAll('.field span')]
+      await cocher('Page et présentation', 'Afficher la marque BASIC en bas à gauche');
+      const champsEteint = [...(await carteDuPanneau('Page et présentation')).querySelectorAll('.field span')]
         .map(s => s.textContent.trim());
       const eteint = { peint: !!marque(), champs: champsEteint };
-      await cocher('Filigrane', 'Afficher la marque BASIC en bas à gauche');
-      const champsAllume = [...(await carteDuPanneau('Filigrane')).querySelectorAll('.field span')]
+      await cocher('Page et présentation', 'Afficher la marque BASIC en bas à gauche');
+      const champsAllume = [...(await carteDuPanneau('Page et présentation')).querySelectorAll('.field span')]
         .map(s => s.textContent.trim());
-      await reglerCarte('Filigrane', 'Opacité', '55');
+      await reglerCarte('Page et présentation', 'Opacité', '55');
       const c1 = cadre();
       // Par filière : une seule marque pour la page, pas une par diagramme.
       await basculerFiliere('Blé tendre');
-      await cocher('Empilement par filière', 'Un Sankey par filière');
+      await cocher('Mise en page', 'Un Sankey par filière');
       const empile = {
         marques: document.querySelectorAll('#canvas [data-filigrane]').length,
         dessins: document.querySelectorAll('#canvas > g').length - 1
       };
-      await cocher('Empilement par filière', 'Un Sankey par filière');
+      await cocher('Mise en page', 'Un Sankey par filière');
       await basculerFiliere('Blé tendre');
       return { avant, eteint, champsAllume, empile,
                rallume: { peint: !!marque(),
@@ -345,7 +345,7 @@ module.exports = function enregistrer() {
         // Deux PNG identiques au réglage près : leur différence EST le filigrane.
         await ouvrirMenuExport('PNG');
         await choisirDansMenu('Taille de la fenêtre');
-        await cocher('Filigrane', 'Afficher la marque BASIC en bas à gauche');
+        await cocher('Page et présentation', 'Afficher la marque BASIC en bas à gauche');
         await ouvrirMenuExport('PNG');
         await choisirDansMenu('Taille de la fenêtre');
       } finally { c.rendre(); }

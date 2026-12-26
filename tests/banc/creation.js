@@ -250,16 +250,13 @@ module.exports = function enregistrer() {
 
   test("panneau : la reconstruction rend le focus au bon champ, pas à son homonyme",
        "complexe", async p => {
-    // « Contour » existe à l'identique dans les deux cartes de type : un repère
-    // qui ne tiendrait pas compte de la carte rendrait le focus au mauvais champ.
+    // « Taille » existe à l'identique dans « Nœuds » et dans « Mise en page » :
+    // un repère qui ne tiendrait pas compte de la carte rendrait le focus au mauvais champ.
     const r = await p(`
-      // Les DEUX cartes doivent porter un champ « Largeur », sans quoi il n'y a
-      // pas d'homonyme et le test ne prouverait rien.
-      await cocher('Produits / commodités', 'Largeur propre à ce type');
-      await cocher('Industries / étapes', 'Largeur propre à ce type');
-      const carte = await carteDuPanneau('Industries / étapes');
+      await carteDuPanneau('Nœuds');
+      const carte = await carteDuPanneau('Mise en page');
       const champ = [...carte.querySelectorAll('.field')]
-        .find(f => f.querySelector('span') && f.querySelector('span').textContent.trim() === 'Largeur');
+        .find(f => f.querySelector('span') && f.querySelector('span').textContent.trim() === 'Taille');
       const i = champ.querySelector('input');
       i.focus();
       T.refresh();
@@ -271,9 +268,9 @@ module.exports = function enregistrer() {
         ? actif.closest('.field').querySelector('span').textContent.trim() : null;
       return { sonTitre, sonLabel };
     `);
-    egal(r.sonLabel, "Largeur", "le focus doit revenir sur le champ « Largeur »");
-    egal(r.sonTitre, "Industries / étapes",
-         "…et sur celui de la bonne carte, pas sur son homonyme de l'autre type");
+    egal(r.sonLabel, "Taille", "le focus doit revenir sur le champ « Taille »");
+    egal(r.sonTitre, "Mise en page",
+         "…et sur celui de la bonne carte, pas sur son homonyme de « Nœuds »");
   });
 
   test("filière : basculer un nœud vers une filière masquée le retire de la vue", "complexe", async p => {

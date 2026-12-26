@@ -125,7 +125,7 @@ function tronquer(texte: string, max: number): string {
     return (espace > 0 ? coupe.slice(0, espace) : coupe).replace(/[\s-]+$/, "");
 }
 
-/** Ce que la carte « Cadre du graphique » annonce comme portée du réglage. */
+/** Ce que la carte « Page et présentation » annonce comme portée du réglage. */
 export function libelleFilieresAffichees(): string {
     const visibles = distinctFilieres().filter(f => !etat.hiddenFilieres.has(f));
     if (!visibles.length) return "aucune filière affichée";
@@ -178,7 +178,7 @@ export function ouvrirMenuExport(anchor: HTMLElement, format: "png" | "svg" | "p
             label: "Dimensions personnalisées",
             detail: aUneTaillePersonnalisee()
                 ? libelleTaille(perso)
-                : libelleTaille(perso) + " — à régler dans « Cadre du graphique »",
+                : libelleTaille(perso) + " — à régler dans « Page et présentation »",
             onPick: () => { exporter(perso); }
         }
     ];

@@ -181,6 +181,25 @@ html, body {
 /* Intertitre d'un groupe de réglages à l'intérieur d'une carte. */
 .subhead { margin: 2px 0 8px; font-size: 11px; font-weight: 700; text-transform: uppercase;
     letter-spacing: .06em; color: var(--dark); }
+/* Séparateur entre les panneaux contextuels (sélection) et les réglages du diagramme. */
+.zone-head { display: flex; align-items: center; gap: 8px; margin: 16px 0 10px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em;
+    color: var(--muted); }
+.zone-head::after { content: ""; flex: 1 1 auto; height: var(--hairline); background: var(--grey); }
+
+/* Sélecteur segmenté interne d'une carte (ex. Général | Produits | Industries dans Nœuds). */
+.card-segmented { display: grid; grid-template-columns: repeat(3, 1fr);
+    border: 1.5px solid var(--dark); padding: 2px; background: var(--bright);
+    margin-bottom: 12px; }
+.card-segmented .seg-tab { display: inline-flex; align-items: center; justify-content: center;
+    gap: 5px; font: inherit; font-size: 12px; font-weight: 600; line-height: 1.2;
+    padding: 6px 4px; border: none; border-radius: var(--radius); background: none;
+    color: var(--dark); cursor: pointer;
+    transition: background .2s var(--ease), color .2s var(--ease); }
+.card-segmented .seg-tab:hover { background: var(--light); }
+.card-segmented .seg-tab[aria-selected="true"] { background: var(--dark); color: var(--bright); }
+.card-segmented .seg-dot { width: 5px; height: 5px; background: currentColor;
+    display: inline-block; flex: 0 0 auto; }
 
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px;
     font-size: 12px; color: var(--muted); }
@@ -437,11 +456,11 @@ button.linklike:hover { color: var(--dark); }
     border-top: var(--hairline) solid var(--grey);
     font-size: 11px; line-height: 1.45; color: var(--muted); }
 
-/* Gras / italique compactés en bascules, comme dans Word */
+/* Gras / italique / majuscules compactés en demi-colonne, face à la graisse */
 .style-toggles { display: flex; gap: 4px; }
-.style-toggle { width: 32px; height: 30px; padding: 0; font-family: var(--font); font-size: 14px;
-    line-height: 1; border: var(--hairline) solid var(--grey); border-radius: var(--radius);
-    background: var(--bright); color: var(--dark); cursor: pointer;
+.style-toggle { flex: 1 1 0; min-width: 28px; height: 33px; padding: 0; font-family: var(--font);
+    font-size: 14px; line-height: 1; border: var(--hairline) solid var(--grey);
+    border-radius: var(--radius); background: var(--bright); color: var(--dark); cursor: pointer;
     transition: background .25s var(--ease), color .25s var(--ease), border-color .25s var(--ease); }
 .style-toggle.bold { font-weight: 700; }
 .style-toggle.italic { font-style: italic; font-weight: 600; }

@@ -59,33 +59,52 @@ module.exports = function enregistrer() {
     egal(r.plus, "produit", "le « + » du nœud crée un produit lui aussi");
   });
 
-  test("panneau : la carte « Nœuds » réunit la boîte et son étiquette", "complexe", async p => {
-    // Les deux cartes réglaient un seul objet. Fusionnées, aucun réglage ne doit
-    // avoir disparu au passage — c'est ce que ce test compte.
+  test("panneau : 5 cartes ordonnées, onglets dans « Nœuds » et affichage conditionnel", "complexe", async p => {
     const r = await p(`
       const titres = [...document.querySelectorAll('#sidebar details summary')]
         .map(s => s.textContent.trim());
       const c = await carteDuPanneau('Nœuds');
-      const labels = [...c.querySelectorAll('.field')]
+      const onglets = [...c.querySelectorAll('[role="tab"]')].map(b => b.textContent.trim());
+      const labels = () => [...document.querySelectorAll('#sidebar details')[0].querySelectorAll('.field')]
         .map(f => (f.querySelector('span') || f).textContent.trim());
-      return { titres, labels };
+      const defaut = labels();
+      await cocher('Nœuds', 'Arrière-plan');
+      await cocher('Nœuds', 'Retour à la ligne');
+      const etendu = labels();
+      await cocher('Nœuds', 'Arrière-plan');
+      await cocher('Nœuds', 'Retour à la ligne');
+      await cocher('Nœuds', "Afficher l'étiquette");
+      const sansEtiquette = labels();
+      await cocher('Nœuds', "Afficher l'étiquette");
+      // Surcharge sur Produits : le témoin .seg-dot apparaît sur l'onglet Produits.
+      await cocher('Nœuds ▸ Produits', 'Contour');
+      const dotApres = !![...document.querySelectorAll('#sidebar details')[0].querySelectorAll('[role="tab"]')]
+        .find(b => b.textContent.trim() === 'Produits').querySelector('.seg-dot');
+      await cocher('Nœuds ▸ Produits', 'Contour');
+      return { titres, onglets, defaut, etendu, sansEtiquette, dotApres };
     `);
-    egal(r.titres.filter(t => t.indexOf("Étiquettes des nœuds") >= 0).length, 0,
-         "il n'y a plus de carte « Étiquettes des nœuds » séparée");
-    egal(r.titres.filter(t => t.indexOf("Nœuds") >= 0).length, 1,
-         "une seule carte « Nœuds »");
-    // Les réglages des deux anciennes cartes, tous présents dans la nouvelle.
+    egal(r.titres, [
+      "Nœuds", "Liens", "Mise en page", "Page et présentation", "Données du classeur"
+    ], "le panneau regroupe les réglages en 5 cartes dans l'ordre attendu");
+    egal(r.onglets, ["Général", "Produits", "Industries"],
+         "la carte « Nœuds » propose les trois onglets de portée");
     [
       "Couleur par défaut", "Largeur des nœuds", "Espacement vertical",
       "Afficher l'étiquette", "Position", "Afficher la valeur",
-      "Arrière-plan", "Couleur d'arrière-plan", "Opacité de l'arrière-plan (%)",
-      "Retour à la ligne", "Longueur max. par ligne"
+      "Arrière-plan", "Retour à la ligne"
     ].forEach(l => {
-      if (!r.labels.some(x => x.indexOf(l) >= 0)) {
-        throw new Error("réglage perdu à la fusion : « " + l + " »\n      présents : "
-                        + JSON.stringify(r.labels));
-      }
+      attendu(r.defaut.some(x => x.indexOf(l) >= 0),
+        "réglage présent par défaut : « " + l + " »");
     });
+    attendu(!r.defaut.includes("Couleur d'arrière-plan"),
+      "sans arrière-plan, ses sous-options sont masquées");
+    attendu(!r.defaut.includes("Longueur max. par ligne"),
+      "sans retour à la ligne, la longueur max. est masquée");
+    attendu(r.etendu.includes("Couleur d'arrière-plan") && r.etendu.includes("Longueur max. par ligne"),
+      "cocher Arrière-plan / Retour à la ligne fait apparaître leurs sous-options");
+    attendu(!r.sansEtiquette.includes("Position"),
+      "décocher « Afficher l'étiquette » masque tout le bloc d'étiquette");
+    attendu(r.dotApres, "une surcharge active sur Produits affiche un témoin sur son onglet");
   });
 
   test("panneau : régler une option ne renvoie pas le panneau en haut", "complexe", async p => {
@@ -93,13 +112,17 @@ module.exports = function enregistrer() {
     // défilement à zéro. La carte réglée remontait alors hors champ à chaque clic.
     const r = await p(`
       const sb = document.querySelector('#sidebar');
-      // Ouvrir une carte du bas donne de quoi défiler, et de quoi cliquer en bas.
-      await carteDuPanneau('Produits / commodités');
+      // Ouvrir « Nœuds » et « Données du classeur » donne de quoi défiler jusqu'en bas.
+      await carteDuPanneau('Nœuds');
+      await carteDuPanneau('Données du classeur');
       sb.scrollTop = sb.scrollHeight;
       await sleep(60);
       const avant = sb.scrollTop;
-      await cocher('Produits / commodités', 'Contour');
-      return { avant, apres: sb.scrollTop, debordement: sb.scrollHeight - sb.clientHeight };
+      await cocher('Données du classeur', 'Déduire les valeurs inconnues');
+      const apres = sb.scrollTop;
+      const debordement = sb.scrollHeight - sb.clientHeight;
+      await cocher('Données du classeur', 'Déduire les valeurs inconnues');
+      return { avant, apres, debordement };
     `);
     attendu(r.debordement > 40,
             "le panneau doit déborder pour que ce test ait un sens (débordement : "
@@ -146,10 +169,10 @@ module.exports = function enregistrer() {
       chargee[0].kind = 'produit';
       T.refresh();
       await sleep(120);
-      await cocher('Produits / commodités', 'Largeur propre à ce type');
-      await reglerCarte('Produits / commodités', 'Largeur', '0');
-      await cocher('Industries / étapes', 'Largeur propre à ce type');
-      await reglerCarte('Industries / étapes', 'Largeur', '40');
+      await cocher('Nœuds ▸ Produits', 'Largeur propre à ce type');
+      await reglerCarte('Nœuds ▸ Produits', 'Largeur', '0');
+      await cocher('Nœuds ▸ Industries', 'Largeur propre à ce type');
+      await reglerCarte('Nœuds ▸ Industries', 'Largeur', '40');
       await versApercu();
       const rects = rectsApercu();
       await versEdition();
@@ -176,10 +199,10 @@ module.exports = function enregistrer() {
       m.nodes.forEach(n => { n.kind = 'industrie'; });
       T.refresh();
       await sleep(120);
-      await cocher('Industries / étapes', 'Contour');
-      await reglerCarte('Industries / étapes', 'Écart au nœud', '6');
-      await reglerCarte('Industries / étapes', 'Épaisseur du contour', '2');
-      await reglerCarte('Industries / étapes', 'Arrondi', '3');
+      await cocher('Nœuds ▸ Industries', 'Contour');
+      await reglerCarte('Nœuds ▸ Industries', 'Écart au nœud', '6');
+      await reglerCarte('Nœuds ▸ Industries', 'Épaisseur du contour', '2');
+      await reglerCarte('Nœuds ▸ Industries', 'Arrondi', '3');
       await versApercu();
       const rc = document.querySelector('#canvas rect[data-id]');
       const id = rc.getAttribute('data-id');
@@ -226,9 +249,9 @@ module.exports = function enregistrer() {
       m.nodes.forEach(n => { n.kind = 'industrie'; });
       T.refresh();
       await sleep(120);
-      await cocher('Industries / étapes', 'Contour');
-      await reglerCarte('Industries / étapes', 'Écart au nœud', '10');
-      await reglerCarte('Industries / étapes', 'Épaisseur du contour', '4');
+      await cocher('Nœuds ▸ Industries', 'Contour');
+      await reglerCarte('Nœuds ▸ Industries', 'Écart au nœud', '10');
+      await reglerCarte('Nœuds ▸ Industries', 'Épaisseur du contour', '4');
       await versApercu();
       const cadre = document.querySelector('#canvas').getBoundingClientRect();
       const co = [...document.querySelectorAll('#canvas rect[data-outline-for]')]
@@ -254,9 +277,9 @@ module.exports = function enregistrer() {
       m.nodes.forEach(n => { n.kind = 'industrie'; });
       T.refresh();
       await sleep(120);
-      await cocher('Industries / étapes', 'Contour');
-      await reglerCarte('Industries / étapes', 'Couleur du contour', 'noir');
-      await reglerCarte('Industries / étapes', 'Opacité du contour (%)', '30');
+      await cocher('Nœuds ▸ Industries', 'Contour');
+      await reglerCarte('Nœuds ▸ Industries', 'Couleur du contour', 'noir');
+      await reglerCarte('Nœuds ▸ Industries', 'Opacité du contour (%)', '30');
       await versApercu();
       const co = document.querySelector('#canvas rect[data-outline-for]');
       const res = { couleur: co && co.getAttribute('stroke'),
@@ -276,8 +299,8 @@ module.exports = function enregistrer() {
       m.nodes.forEach(n => { n.kind = 'industrie'; n.color = '#c0392b'; });
       T.refresh();
       await sleep(120);
-      await cocher('Industries / étapes', 'Largeur propre à ce type');
-      await reglerCarte('Industries / étapes', 'Largeur', '40');
+      await cocher('Nœuds ▸ Industries', 'Largeur propre à ce type');
+      await reglerCarte('Nœuds ▸ Industries', 'Largeur', '40');
       // D'abord SANS mosaïque : c'est le point de comparaison, sinon rien ne dit
       // que c'est bien l'option qui change la peinture.
       await versApercu();
@@ -288,8 +311,8 @@ module.exports = function enregistrer() {
                       boite: [boite('x'), boite('y'), boite('width'), boite('height')],
                       mosaique: await mesurerMosaique(id, '#c0392b', 10) };
       await versEdition();
-      await cocher('Industries / étapes', 'Mosaïque');
-      await reglerCarte('Industries / étapes', "Côté d'un carré", '10');
+      await cocher('Nœuds ▸ Industries', 'Mosaïque');
+      await reglerCarte('Nœuds ▸ Industries', "Côté d'un carré", '10');
       await versApercu();
       const rc2 = document.querySelector('#canvas rect[data-id="' + id + '"]');
       const boite2 = a => parseFloat(rc2.getAttribute(a));
@@ -351,11 +374,11 @@ module.exports = function enregistrer() {
       visibles.forEach((n, i) => { n.kind = i % 2 ? 'industrie' : 'produit'; });
       T.refresh();
       await sleep(120);
-      await cocher('Industries / étapes', 'Police propre à ce type');
-      await reglerCarte('Industries / étapes', 'Graisse', '300');
-      await basculer('Industries / étapes', 'Italique');
-      await cocher('Produits / commodités', 'Police propre à ce type');
-      await reglerCarte('Produits / commodités', 'Graisse', '700');
+      await cocher('Nœuds ▸ Industries', 'Police propre à ce type');
+      await reglerCarte('Nœuds ▸ Industries', 'Graisse', '300');
+      await basculer('Nœuds ▸ Industries', 'Italique');
+      await cocher('Nœuds ▸ Produits', 'Police propre à ce type');
+      await reglerCarte('Nœuds ▸ Produits', 'Graisse', '700');
       // Vue d'édition : la graisse et l'italique du type habillent le nom du nœud.
       const unNoeud = k => visibles.find(n => n.kind === k);
       const styleEdition = k => {
@@ -409,7 +432,7 @@ module.exports = function enregistrer() {
       const avant = { titre: titreApercu(), etiquette: etiquetteApercu() };
       await versEdition();
 
-      await basculer('Colonnes', 'Majuscules');
+      await basculer('Mise en page', 'Majuscules');
       await basculer('Nœuds', 'Majuscules');
       // La vue d'édition suit elle aussi la casse des étiquettes.
       const edition = { avant: editionAvant, apres: etiquetteEdition() };
@@ -457,7 +480,7 @@ module.exports = function enregistrer() {
                                italique: getComputedStyle(etiquette).fontStyle,
                                texte: etiquette.textContent };
       await versEdition();
-      const c = await carteDuPanneau('Colonnes');
+      const c = await carteDuPanneau('Mise en page');
       const graisse = [...c.querySelectorAll('.field')]
         .find(x => x.querySelector('span') && x.querySelector('span').textContent.trim() === 'Graisse')
         .querySelector('select').value;
@@ -484,8 +507,8 @@ module.exports = function enregistrer() {
       vis.forEach((n, i) => { n.kind = i % 2 ? 'industrie' : 'produit'; });
       T.refresh();
       await sleep(140);
-      await cocher('Industries / étapes', 'Police propre à ce type');
-      await basculer('Industries / étapes', 'Majuscules');
+      await cocher('Nœuds ▸ Industries', 'Police propre à ce type');
+      await basculer('Nœuds ▸ Industries', 'Majuscules');
       await versApercu();
       const texteDe = k => {
         const t = [...document.querySelectorAll('#canvas text[data-kind="' + k + '"]')][0];
@@ -508,16 +531,16 @@ module.exports = function enregistrer() {
   test("police : la bascule [G] et la liste « Graisse » disent la même chose", "complexe", async p => {
     const r = await p(`
       const etat = async () => {
-        const c = await carteDuPanneau('Colonnes');
+        const c = await carteDuPanneau('Mise en page');
         const b = [...c.querySelectorAll('.style-toggle')].find(x => x.title === 'Gras');
         const f = [...c.querySelectorAll('.field')]
           .find(x => x.querySelector('span') && x.querySelector('span').textContent.trim() === 'Graisse');
         return { gras: b.classList.contains('active'), graisse: f.querySelector('select').value };
       };
       const depart = await etat();
-      await basculer('Colonnes', 'Gras');       // la bascule mène
+      await basculer('Mise en page', 'Gras');       // la bascule mène
       const apresBascule = await etat();
-      await reglerCarte('Colonnes', 'Graisse', '300');  // la liste mène
+      await reglerCarte('Mise en page', 'Graisse', '300');  // la liste mène
       const apresListe = await etat();
       return { depart, apresBascule, apresListe };
     `);

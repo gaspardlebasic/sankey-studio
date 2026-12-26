@@ -207,7 +207,7 @@ module.exports = function enregistrer() {
       };
       const sansNom = await abscisse();
       const carte = [...document.querySelectorAll('#sidebar details')]
-        .find(d => /Couloirs/.test(d.querySelector('summary').textContent));
+        .find(d => /Mise en page/.test(d.querySelector('summary').textContent));
       carte.open = true;
       await sleep(60);
       const saisir = (libelle, valeur) => {
@@ -488,7 +488,7 @@ module.exports = function enregistrer() {
       await sleep(120);
 
       const carte = [...document.querySelectorAll('#sidebar details')]
-        .find(d => /Empilement par filière/.test(d.querySelector('summary').textContent));
+        .find(d => /Mise en page/.test(d.querySelector('summary').textContent));
       carte.open = true;
       await sleep(60);
       [...carte.querySelectorAll('.field.check')]

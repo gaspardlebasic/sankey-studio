@@ -191,13 +191,10 @@ module.exports = function enregistrer() {
     egal(r.annule, r.avant, "l'annulation doit rendre la couleur d'avant");
   });
 
-  test("panneau : les champs nombre et couleur tiennent en demi-colonne", "complexe", async p => {
+  test("panneau : les champs nombre, couleur, graisse et style tiennent en demi-colonne", "complexe", async p => {
     const r = await p(`
       await selectNode(one('Féverolle').id);
-      const carte = [...document.querySelectorAll('#sidebar details')]
-          .find(d => /Liens/.test(d.querySelector('summary').textContent));
-      carte.open = true;
-      await sleep(80);
+      const carte = await carteDuPanneau('Nœuds');
       const corps = carte.querySelector('.card-body');
       const largeur = corps.getBoundingClientRect().width;
       const mesure = sel => {
@@ -208,6 +205,8 @@ module.exports = function enregistrer() {
         largeur: Math.round(largeur),
         demiCouleur: mesure('.field.half .color-btn') !== null
           ? Math.round(corps.querySelector('.field.half').getBoundingClientRect().width) : null,
+        demiStyle: mesure('.field.half .style-toggles') !== null
+          ? Math.round(corps.querySelector('.field.half .style-toggles').closest('.field').getBoundingClientRect().width) : null,
         pleinSelect: mesure('.field:not(.half) select'),
         nbDemis: corps.querySelectorAll('.field.half').length
       };
@@ -215,5 +214,7 @@ module.exports = function enregistrer() {
     attendu(r.nbDemis > 0, "la carte doit contenir des champs en demi-colonne");
     attendu(r.demiCouleur < r.largeur * 0.6,
       `un champ demi-colonne doit faire environ la moitié de la carte (${r.demiCouleur} sur ${r.largeur})`);
+    attendu(r.demiStyle !== null && r.demiStyle < r.largeur * 0.6,
+      `le bloc Style [G][i][AA] doit tenir en demi-colonne face à Graisse (${r.demiStyle} sur ${r.largeur})`);
   });
 };

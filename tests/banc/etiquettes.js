@@ -83,10 +83,10 @@ module.exports = function enregistrer() {
       visibles.forEach((n, i) => { n.kind = i % 2 ? 'industrie' : 'produit'; });
       T.refresh();
       await sleep(120);
-      await cocher('Industries / étapes', "Position d'étiquette propre à ce type");
-      await reglerCarte('Industries / étapes', "Position de l'étiquette", 'centre');
-      await cocher('Produits / commodités', "Position d'étiquette propre à ce type");
-      await reglerCarte('Produits / commodités', "Position de l'étiquette", 'dessous');
+      await cocher('Nœuds ▸ Industries', "Position d'étiquette propre à ce type");
+      await reglerCarte('Nœuds ▸ Industries', "Position de l'étiquette", 'centre');
+      await cocher('Nœuds ▸ Produits', "Position d'étiquette propre à ce type");
+      await reglerCarte('Nœuds ▸ Produits', "Position de l'étiquette", 'dessous');
       await versApercu();
       const parId = new Map(etiquettesApercu().map(e => [e.id, e]));
       const cas = rectsApercu().map(rc => {

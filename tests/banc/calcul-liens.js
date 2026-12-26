@@ -178,7 +178,7 @@ module.exports = function enregistrer() {
     excel.trace = TRACE;
     const r = await p(`${POINT_SUR_RUBAN}
       await versApercu();
-      await reglerCarte('Liens', "Au survol d'un lien", 'simplifiee');
+      await reglerCarte('Page et présentation', "Au survol d'un lien", 'simplifiee');
       await finDesAnimations();
       let pt = pointSurRuban();
       if (!pt) return {};
@@ -186,14 +186,14 @@ module.exports = function enregistrer() {
       await sleep(900);
       const simple = bulle() ? bulle().textContent : null;
       bouger(pointVide().x, pointVide().y);
-      await reglerCarte('Liens', "Au survol d'un lien", 'aucune');
+      await reglerCarte('Page et présentation', "Au survol d'un lien", 'aucune');
       await finDesAnimations();
       const titres = document.querySelectorAll('#canvas path[data-ruban] > title').length;
       pt = pointSurRuban();
       bouger(pt.x, pt.y);
       await sleep(900);
       const aucune = !!bulle();
-      await reglerCarte('Liens', "Au survol d'un lien", 'detaillee');
+      await reglerCarte('Page et présentation', "Au survol d'un lien", 'detaillee');
       return { simple, titres, aucune };
     `);
     attendu(r.simple !== null && r.simple !== undefined, "une infobulle en mode simplifié");
@@ -209,7 +209,7 @@ module.exports = function enregistrer() {
     excel.trace = TRACE;
     const r = await p(`${POINT_SUR_RUBAN}
       const exporter = async mode => {
-        await reglerCarte('Liens', "Au survol d'un lien", mode);
+        await reglerCarte('Page et présentation', "Au survol d'un lien", mode);
         const c = capterExport();
         try {
           [...document.querySelectorAll('#toolbar button')].find(b => b.textContent.includes('HTML')).click();
@@ -221,7 +221,7 @@ module.exports = function enregistrer() {
       const detaillee = await exporter('detaillee');
       const aucune = await exporter('aucune');
       const simple = await exporter('simplifiee');
-      await reglerCarte('Liens', "Au survol d'un lien", 'detaillee');
+      await reglerCarte('Page et présentation', "Au survol d'un lien", 'detaillee');
 
       // La page simplifiée, ouverte pour de vrai : survol, puis clic qui épingle.
       const cadre = document.createElement('iframe');

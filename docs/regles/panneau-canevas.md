@@ -40,12 +40,15 @@ exports PNG / SVG / PPT / HTML. En aperçu seulement, et s'il y a lieu : « Nive
 - **Ce focus rendu prend un instantané** (`attachSnapshotOnFocus`) — celui de l'état D'APRÈS la
   modification, dans une fenêtre qui a le focus (Excel). `undo()` saute donc les instantanés égaux
   à l'état présent : sans ça, le premier Cmd+Z après un choix du panneau ne faisait rien.
-- `.card-body` est une grille à 2 colonnes ; `numberField` et `colorField` posent la classe
-  `half`. **Ne pas mettre la grille sur un `<details>`** : le contenu après `<summary>` est
-  enveloppé dans une boîte anonyme qui ignore le placement en grille.
-- **Un réglage sans effet ne reste pas à l'écran** (chiffres significatifs sous un
-  multiplicateur, opacité d'un filigrane éteint, couleur des étiquettes extérieures) : ces choix
-  reconstruisent le panneau.
+- `.card-body` est une grille à 2 colonnes ; `numberField`, `colorField`, la liste « Graisse »
+  et les bascules « Style » `[G][i][AA]` posent la classe `half`. **Ne pas mettre la grille sur
+  un `<details>`** : le contenu après `<summary>` est enveloppé dans une boîte anonyme qui
+  ignore le placement en grille.
+- **Un réglage sans effet ne reste pas à l'écran** : sous-options d'étiquette, arrière-plan,
+  retour à la ligne, courbure en ligne droite, flèches, bordure, part bio, valeurs des liens,
+  en-têtes de colonnes, empilement par filière, opacité du filigrane, chiffres significatifs
+  sous un multiplicateur, couleur des étiquettes extérieures — ces bascules reconstruisent le
+  panneau.
 - **Section « Synchronisation manuelle »** (`buildExcelPanel()`) : rendue **seulement** si
   `envoiAutomatique` est faux — c'est alors le seul moyen d'échanger avec le classeur. Ne pas la
   supprimer sans donner une autre issue aux Excel sans `ExcelApi 1.7`.
@@ -53,29 +56,36 @@ exports PNG / SVG / PPT / HTML. En aperçu seulement, et s'il y a lieu : « Nive
 
 ## Ordre et découpage des cartes
 
+Un séparateur de zone **« Réglages du diagramme »** (`.zone-head`) démarque la sélection des
+réglages globaux. Les cartes restent indépendantes (flux unique, **sans accordéon exclusif**).
+
 - `buildAppearance()` **appelle une fonction par carte** : cette liste EST l'ordre du panneau.
-  De ce qu'on dessine à la page qui le porte : **Nœuds → Produits → Industries → Liens →
-  Colonnes → Couloirs → Empilement par filière → Cadre du graphique → Filigrane → Dévoilement**
-  (le dévoilement, comportement de présentation, ferme la marche).
-  - **Colonnes avant Couloirs** (comme le panneau d'un nœud ; le couloir est facultatif) ;
-    **Produits avant Industries** (ordre de `NODE_KINDS`).
+  Cinq catégories, de ce qu'on dessine à la page et aux données :
+  **Nœuds → Liens → Mise en page → Page et présentation → Données du classeur**.
   - **Ne pas imbriquer les cartes** (toutes naissent repliées : un clic de plus pour rien).
-  - **« Empilement par filière »**, pas « Filières empilées » (confusion avec « Filières
-    affichées »). **« Colonnes »** accueillera un futur réglage de largeur ou d'écart.
-- **Une carte par objet réglé, pas par groupe d'options** :
-  - **Une seule carte « Nœuds »** règle la boîte *puis* son étiquette (« Afficher l'étiquette »,
-    « Afficher la valeur »). Un test compte ses réglages : aucun ne doit disparaître d'une fusion.
-  - **« Valeurs des liens » vit dans « Liens »** sous un `subhead()` (l'intertitre garde le nom
-    sous lequel on la cherche).
-  - **« Origine des chiffres »** (carte « Liens ») porte les **couleurs** des quatre rôles
-    (réglages d'apparence, `links.couleursDonnees`) et le bouton qui peint les remplissages
-    du classeur (cf. [calcul-liens.md](calcul-liens.md)). Le bouton disparaît quand la
-    coquille ne sait pas le faire (`caps().coloriage`).
-  - **« Cadre du graphique »** porte marges **et** taille du canevas, séparées par un `subhead()`
-    (plus de carte « Export »).
-- Tests : `carteDuPanneau()` cherche par **sous-chaîne du titre**. Les cartes gardent leur état
-  d'ouverture pendant toute la session : un test qui veut une carte fermée comme témoin doit la
-  **refermer lui-même**.
+- Contenu de chaque carte :
+  - **« Nœuds »** : un sélecteur segmenté en tête **`[ Général | Produits | Industries ]`**
+    (`.card-segmented`, `role="tablist"` / `role="tab"`). Un seul onglet est monté à la fois
+    (pas d'homonymes dans le DOM, focus préservé via `repereDuControle` qui inclut l'onglet
+    actif). *Général* règle la boîte puis ses étiquettes ; *Produits* et *Industries* portent
+    leurs surcharges propres (ordre de `NODE_KINDS`) et affichent une pastille `.seg-dot` dès
+    qu'une surcharge est active.
+  - **« Liens »** : recentrée sur le dessin des rubans et leurs valeurs affichées (sous un
+    `subhead("Valeurs des liens")`).
+  - **« Mise en page »** : trois sous-sections séparées par des `subhead()` — **En-têtes de
+    colonnes**, **Couloirs horizontaux** (une phrase d'aide tant qu'un seul couloir existe),
+    **Empilement par filière** (titre qui évite la confusion avec « Filières affichées »).
+  - **« Page et présentation »** : **Marges du graphique**, **Taille du canevas** (par
+    combinaison de filières affichées), **Filigrane**, **Aperçu et export HTML** (dévoilement
+    colonne par colonne + infobulles au survol d'un lien).
+  - **« Données du classeur »** : **Valeurs inconnues** (« Déduire les valeurs inconnues ») et
+    **Origine des chiffres** (couleurs `links.couleursDonnees` + bouton qui peint les
+    remplissages du classeur, masqué quand `caps().coloriage` est faux, cf.
+    [calcul-liens.md](calcul-liens.md)).
+- Tests : `carteDuPanneau()` cherche par **sous-chaîne du titre** et accepte `'Nœuds ▸ Produits'`
+  ou `'Nœuds ▸ Industries'` pour activer un onglet. Les cartes gardent leur état d'ouverture
+  pendant toute la session : un test qui veut une carte fermée comme témoin doit la **refermer
+  lui-même**.
 
 ## Surcouches (`ui.ts`)
 

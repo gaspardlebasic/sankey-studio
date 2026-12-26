@@ -135,7 +135,7 @@ module.exports = function enregistrer() {
           modeleCalculee: modele && modele.calculee
         };
         // Décoché, le calcul ne s'applique plus : l'inconnue reste à zéro.
-        await cocher('Liens', 'Déduire les valeurs inconnues');
+        await cocher('Données du classeur', 'Déduire les valeurs inconnues');
         await sleep(100);
         const apres = {
           panneau: document.querySelector('#sidebar').textContent,

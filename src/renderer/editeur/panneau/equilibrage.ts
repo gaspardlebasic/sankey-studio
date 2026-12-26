@@ -35,7 +35,7 @@ export function buildEquilibragePanel(
     if (!actif) {
         s.appendChild(hint(
             "L'équilibrage est désactivé : les valeurs inconnues restent à zéro. "
-            + "Pour l'activer : « Liens ▸ Valeurs des liens ▸ Déduire les valeurs "
+            + "Pour l'activer : « Données du classeur ▸ Déduire les valeurs "
             + "inconnues »."
         ));
         touche.slice(0, MAX).forEach(e => {

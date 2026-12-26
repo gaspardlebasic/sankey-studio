@@ -234,12 +234,24 @@ const typeField = async (label, texte) => {
  * changement d'option, l'élément précédent est alors détaché.
  */
 const carteDuPanneau = async nom => {
-    const d = [...document.querySelectorAll('#sidebar details')]
-        .find(x => x.querySelector('summary').textContent.indexOf(nom) >= 0);
-    if (!d) throw new Error('carte introuvable : ' + nom);
+    const [titre, onglet] = nom.split(' ▸ ');
+    const trouver = () => [...document.querySelectorAll('#sidebar details')]
+        .find(x => x.querySelector('summary').textContent.indexOf(titre) >= 0);
+    const d = trouver();
+    if (!d) throw new Error('carte introuvable : ' + titre);
     d.open = true;
     await sleep(60);
-    return d;
+    const tabs = [...d.querySelectorAll('[role="tab"]')];
+    if (tabs.length) {
+        const cible = onglet || 'Général';
+        const t = tabs.find(b => b.textContent.trim().indexOf(cible) >= 0);
+        if (!t) throw new Error('onglet introuvable : ' + cible);
+        if (t.getAttribute('aria-selected') !== 'true') {
+            t.click();
+            await sleep(60);
+        }
+    }
+    return trouver();
 };
 /** Bascule une case à cocher d'une carte, repérée par son intitulé exact. */
 const cocher = async (nomCarte, label) => {

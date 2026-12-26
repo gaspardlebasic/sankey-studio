@@ -26,11 +26,8 @@ import { formatValue } from "../utilitaires";
 
 /**
  * Repère STABLE d'un contrôle du panneau, qui survit à une reconstruction :
- * le titre de sa carte, son intitulé, et son rang parmi ses homonymes.
- *
- * Le titre de carte est indispensable : « Contour », « Largeur », « Police »
- * existent à l'identique dans « Produits / commodités » et dans
- * « Industries / étapes ». Le rang ne sert qu'en dernier recours.
+ * le titre de sa carte, son onglet éventuel, son intitulé, et son rang parmi
+ * ses homonymes.
  */
 function repereDuControle(el: Element): string | null {
     const champ = el.closest(".field");
@@ -39,12 +36,15 @@ function repereDuControle(el: Element): string | null {
     const titre = carte
         ? (carte.querySelector("summary, h3")?.textContent || "").trim()
         : "";
+    const onglet = carte
+        ? (carte.querySelector("[role='tab'][aria-selected='true']")?.textContent || "").trim()
+        : "";
     const intitule = (champ.querySelector("span")?.textContent || "").trim();
     const parents = carte ? carte.querySelectorAll(".field") : dom.sidebar.querySelectorAll(".field");
     const memes = Array.prototype.slice.call(parents).filter(
         (f: Element) => (f.querySelector("span")?.textContent || "").trim() === intitule
     );
-    return titre + " ‖ " + intitule + " ‖ " + memes.indexOf(champ as Element);
+    return titre + (onglet ? " ▸ " + onglet : "") + " ‖ " + intitule + " ‖ " + memes.indexOf(champ as Element);
 }
 
 /** Le contrôle que désigne un repère, dans le panneau tel qu'il est maintenant. */
@@ -172,7 +172,7 @@ export function buildSidebar(): void {
                         "Valeur du flux", "Inconnue — équilibrage désactivé"));
                     s.appendChild(hint(
                         "Case vide dans le classeur. Pour la déduire de l'équilibre du "
-                        + "nœud : « Liens ▸ Valeurs des liens ▸ Déduire les valeurs inconnues »."
+                        + "nœud : « Données du classeur ▸ Déduire les valeurs inconnues »."
                     ));
                 } else if (l.inconnue) {
                     if (resolu && resolu.calculee) {
@@ -257,7 +257,11 @@ export function buildSidebar(): void {
         dom.sidebar.appendChild(s);
     }
 
-    // Section apparence globale
+    // Section apparence globale (séparée visuellement de la sélection)
+    const entete = document.createElement("div");
+    entete.className = "zone-head";
+    entete.textContent = "Réglages du diagramme";
+    dom.sidebar.appendChild(entete);
     dom.sidebar.appendChild(buildAppearance());
 
     // Le focus d'abord, le défilement ensuite : `focus()` défile de lui-même
@@ -295,7 +299,7 @@ function buildFilierePanel(): HTMLElement | null {
             if (v) etat.hiddenFilieres.delete(f);
             else etat.hiddenFilieres.add(f);
             render();
-            // Le panneau se refait : « Cadre du graphique » porte les dimensions de
+            // Le panneau se refait : « Page et présentation » porte les dimensions de
             // la combinaison de filières AFFICHÉES, qui vient de changer. Sans
             // ça elle montrerait encore celles de la combinaison précédente.
             buildSidebar();

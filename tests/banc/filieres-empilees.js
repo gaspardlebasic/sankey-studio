@@ -17,7 +17,7 @@ module.exports = function enregistrer() {
       await sleep(120);
       // active l'empilement
       const carte = [...document.querySelectorAll('#sidebar details')]
-        .find(d => /Empilement par filière/.test(d.querySelector('summary').textContent));
+        .find(d => /Mise en page/.test(d.querySelector('summary').textContent));
       carte.open = true;
       await sleep(60);
       const bascule = [...carte.querySelectorAll('.field.check')]
@@ -48,7 +48,7 @@ module.exports = function enregistrer() {
         .dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await sleep(120);
       const carte = [...document.querySelectorAll('#sidebar details')]
-        .find(d => /Empilement par filière/.test(d.querySelector('summary').textContent));
+        .find(d => /Mise en page/.test(d.querySelector('summary').textContent));
       carte.open = true;
       await sleep(60);
       [...carte.querySelectorAll('.field.check')]
@@ -65,7 +65,7 @@ module.exports = function enregistrer() {
       };
       // Point bas : marge nulle
       const carte0 = [...document.querySelectorAll('#sidebar details')]
-        .find(d => /Empilement par filière/.test(d.querySelector('summary').textContent));
+        .find(d => /Mise en page/.test(d.querySelector('summary').textContent));
       carte0.open = true;
       await sleep(60);
       const champ0 = [...carte0.querySelectorAll('.field')]
@@ -76,7 +76,7 @@ module.exports = function enregistrer() {
       const avant = await lire();
       // La bascule reconstruit le panneau : il faut retrouver la carte.
       const carte2 = [...document.querySelectorAll('#sidebar details')]
-        .find(d => /Empilement par filière/.test(d.querySelector('summary').textContent));
+        .find(d => /Mise en page/.test(d.querySelector('summary').textContent));
       carte2.open = true;
       await sleep(60);
       const champ = [...carte2.querySelectorAll('.field')]
@@ -99,7 +99,7 @@ module.exports = function enregistrer() {
         .find(b => /Tout afficher/.test(b.textContent)).dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await sleep(120);
       const carte = () => [...document.querySelectorAll('#sidebar details')]
-        .find(d => /Empilement par filière/.test(d.querySelector('summary').textContent));
+        .find(d => /Mise en page/.test(d.querySelector('summary').textContent));
       const coche = (libelle) => {
         const c = carte(); c.open = true;
         return [...c.querySelectorAll('.field.check')]
@@ -165,7 +165,7 @@ module.exports = function enregistrer() {
       };
       const avant = await hautDuRendu();
       const carte = [...document.querySelectorAll('#sidebar details')]
-        .find(d => /Cadre du graphique/.test(d.querySelector('summary').textContent));
+        .find(d => /Page et présentation/.test(d.querySelector('summary').textContent));
       carte.open = true; await sleep(60);
       const champ = [...carte.querySelectorAll('.field')]
         .find(f => /Marge en haut/.test(f.textContent)).querySelector('input');
@@ -182,10 +182,10 @@ module.exports = function enregistrer() {
   test("marges du graphique : les côtés resserrent le dessin", "complexe", async p => {
     const r = await p(`
       // La marge en haut peut traîner d'un test précédent : on part de zéro.
-      await reglerCarte('Cadre du graphique', 'Marge en haut', '0');
+      await reglerCarte('Page et présentation', 'Marge en haut', '0');
       const marges = async (gauche, droite) => {
-        await reglerCarte('Cadre du graphique', 'Marge à gauche', String(gauche));
-        await reglerCarte('Cadre du graphique', 'Marge à droite', String(droite));
+        await reglerCarte('Page et présentation', 'Marge à gauche', String(gauche));
+        await reglerCarte('Page et présentation', 'Marge à droite', String(droite));
         await versApercu();
         const rects = rectsApercu();
         const largeur = parseFloat(document.querySelector('#canvas').getAttribute('width'));
@@ -238,8 +238,8 @@ module.exports = function enregistrer() {
     const r = await p(`
       const parTitre = re => [...document.querySelectorAll('#sidebar details')]
         .find(d => re.test(d.querySelector('summary').textContent));
-      const carte = () => parTitre(/Empilement par filière/);
-      const temoin = () => parTitre(/Colonnes/);
+      const carte = () => parTitre(/Mise en page/);
+      const temoin = () => parTitre(/Données du classeur/);
       // Le témoin est REFERMÉ ici, et pas seulement supposé fermé : les cartes
       // gardent leur état d'ouverture pendant toute la session, donc un test
       // précédent a pu ouvrir n'importe laquelle d'entre elles.
@@ -272,7 +272,7 @@ module.exports = function enregistrer() {
       await sleep(150);
       // active l'empilement
       const marges = [...document.querySelectorAll('#sidebar details')]
-        .find(d => /Empilement par filière/.test(d.querySelector('summary').textContent));
+        .find(d => /Mise en page/.test(d.querySelector('summary').textContent));
       marges.open = true; await sleep(60);
       [...marges.querySelectorAll('.field.check')]
         .find(f => /Un Sankey par filière/.test(f.textContent)).querySelector('input').click();

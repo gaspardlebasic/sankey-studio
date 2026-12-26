@@ -12,7 +12,7 @@ page HTML exportée emporte les mêmes infobulles, telles que réglées.
 
 ## Le réglage : détaillée, simplifiée, aucune
 
-`options.links.infobulles` (carte « Liens », « Infobulles des liens »), rangé dans l'apparence,
+`options.links.infobulles` (carte « Page et présentation », « Aperçu et export HTML »), rangé dans l'apparence,
 **détaillée** par défaut (`normaliserLiens` → `modeInfobulle`). Il règle l'infobulle de
 l'éditeur **et** celle de la page exportée (ce qu'on voit au survol est ce qu'on exporte) :
 
@@ -117,7 +117,7 @@ voisines (`decrire`) :
   sur un ruban **ne filtre pas** (le filtre reste l'affaire des nœuds). Titres natifs retirés.
 - Une ligne sans calcul embarqué (illisible, ou case vide) le dit dans l'infobulle.
 
-## Colorer l'origine des chiffres (carte « Liens »)
+## Colorer l'origine des chiffres (carte « Données du classeur »)
 
 Le bouton « Colorer les données du classeur », sous l'intertitre « Origine des chiffres »,
 peint les **remplissages** des onglets de modélisation. Il ne change ni les valeurs ni les
@@ -159,7 +159,7 @@ avec un délai de garde de 120 s : il parcourt tout le classeur, ce n'est pas un
 
 Tests : `tests/coloriage.test.js` (classement pur et normalisation de la palette),
 `tests/addin-coloriage.test.js` (lecture, palette choisie et remplissages sur le faux
-classeur), `tests/banc/coloriage.js` (champs de couleur, bouton dans la carte « Liens »,
+classeur), `tests/banc/coloriage.js` (champs de couleur, bouton dans la carte « Données du classeur »,
 palette transmise au volet et bilan dans la barre d'état).
 
 ## Tests
